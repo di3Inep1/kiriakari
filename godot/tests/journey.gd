@@ -196,11 +196,169 @@ func run() -> void:
 	var saved: Variant = game.load_json(game.SAVE_PATH)
 	var reloaded := StoryRules.new(rules.maps)
 	require(reloaded.restore(saved) and reloaded.state.solved == StoryRules.PUZZLES, "Autosave restores chapter progression")
+	verify_rules_boundaries()
+	verify_all_zones_reachability()
+	verify_preferences_and_calm_mode()
+	verify_back_navigation_and_touch_feedback()
 	verify_recovery(saved)
 	await verify_backup(saved)
 	if not failed:
 		print("Native journey completed across all 9 connected scenes.")
 	quit(int(failed))
+
+func verify_rules_boundaries() -> void:
+	var check := StoryRules.new(rules.maps)
+	require(check.state.zone == "station" and not check.can_visit("town") and not check.can_visit("river"),
+		"New game starts at station and locks later zones")
+	require(not check.solve("station", StoryRules.ANSWERS.station),
+		"Cannot solve station puzzle before lighting the lantern")
+	require(not check.can_end("departure") and not check.can_end("dawn"),
+		"Cannot trigger endings before solving the clock tower")
+	check.state.flags.lantern = true
+	require(not check.solve("station", [0, 0, 0, 0]) and check.state.solved.is_empty(),
+		"Wrong puzzle answers never advance progression")
+	require(not check.solve("shrine", StoryRules.ANSWERS.shrine) and check.state.solved.is_empty(),
+		"Cannot bypass earlier puzzles")
+	for puzzle_id: String in StoryRules.PUZZLES:
+		require(check.solve(puzzle_id, StoryRules.ANSWERS[puzzle_id]),
+			"Valid answer solves puzzle in order: " + puzzle_id)
+	require(check.can_end("departure") and not check.can_end("dawn") and check.missing_for_dawn().size() == 7,
+		"True ending remains locked and reports missing memories and promises")
+
+	# Malformed and tampered saves
+	var bad_flag := check.state.duplicate(true)
+	bad_flag.flags.broken = 123
+	require(not StoryRules.new(rules.maps).restore(bad_flag), "Rejects saves with non-bool flags")
+
+	var bad_coord := check.state.duplicate(true)
+	bad_coord.player = [NAN, 5]
+	require(not StoryRules.new(rules.maps).restore(bad_coord), "Rejects saves with non-finite coordinates")
+
+	var tampered := StoryRules.new(rules.maps).state.duplicate(true)
+	tampered.flags = {"lampFound": true, "matchesFound": true, "parcelTaken": true, "threadTaken": true}
+	tampered.items = ["guideLamp", "guideLamp", "foreignItem"]
+	tampered.memories = ["photo", "photo", "foreignMemory"]
+	tampered.solved = ["station", "shrine"]
+	tampered.zone = "river"
+	tampered.player = [0, 0]
+	tampered.ending = "dawn"
+	var healed := StoryRules.new(rules.maps)
+	require(healed.restore(tampered), "Sanitizes tampered save safely")
+	require(healed.state.solved.is_empty() and healed.state.zone == "station" and healed.state.ending.is_empty(),
+		"Tampered save cannot bypass lantern gate or reach locked zones and endings")
+	require(healed.state.items.size() == 4 and "foreignItem" not in healed.state.items
+		and healed.has("dryMatches") and healed.has("oldParcel") and healed.has("redThread"),
+		"Restore filters foreign items and recovers unspent unique quest materials")
+	require(healed.state.memories == ["photo"], "Restore deduplicates memories and drops foreign IDs")
+	require(healed.is_open(healed.state.zone, StoryRules.cell(healed.state.player)),
+		"Restore relocates blocked player coordinates to an open spawn tile")
+
+func verify_all_zones_reachability() -> void:
+	var probe := StoryRules.new(rules.maps)
+	probe.state.flags.lantern = true
+	probe.state.solved = StoryRules.PUZZLES.duplicate()
+	var checked := 0
+	for zone_id: String in game.story.zones:
+		probe.state.zone = zone_id
+		probe.state.player = rules.maps[zone_id].spawn.duplicate()
+		require(probe.is_open(zone_id, StoryRules.cell(probe.state.player)),
+			"Spawn tile is walkable in " + zone_id)
+		for phase_name: String in ["present", "echo"]:
+			probe.state.phase = phase_name
+			for obj: Dictionary in game.story.zones[zone_id].objects:
+				if not probe.visible_object(obj):
+					continue
+				var route := path_for(probe, obj)
+				require(not route.is_empty(), "Reachable path to %s (%s) in %s" % [obj.id, phase_name, zone_id])
+				checked += 1
+	require(checked > 50, "Verified reachability across all 9 zones (%d object checks)" % checked)
+
+func verify_preferences_and_calm_mode() -> void:
+	game.score.apply_preferences({"sound": false})
+	require(game.score.ambience_mode == "off" and not game.score.sfx_enabled,
+		"Legacy sound=false preference disables both ambience and sfx")
+	game.score.apply_preferences({"sound": true})
+	require(game.score.ambience_mode == "normal" and game.score.sfx_enabled,
+		"Legacy sound=true preference restores ambience and sfx")
+	game.score.set_ambience_mode("off")
+	game.score.set_sfx_enabled(true)
+	require(game.score.ambience_mode == "off" and game.score.sfx_enabled,
+		"Ambience and sfx can be configured independently")
+
+	game.show_pause()
+	press("动画与光雾 · 正常")
+	require(game.reduced_motion and game.map.reduced_motion
+		and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("calm")), 1.0),
+		"Calm mode toggles map and atmosphere shader parameters")
+	var saved_prefs: Variant = game.load_json(game.PREF_PATH)
+	require(saved_prefs is Dictionary and saved_prefs.get("reduced_motion") == true
+		and saved_prefs.get("ambience") == "off" and saved_prefs.get("sfx") == true,
+		"Preferences persist ambience, sfx, and calm mode")
+	press("动画与光雾 · 静稳")
+	require(not game.reduced_motion and not game.map.reduced_motion, "Calm mode can be turned back off")
+	game.score.set_enabled(false)
+	game.hud.close()
+
+func verify_back_navigation_and_touch_feedback() -> void:
+	# Touch highlight feedback on HUD buttons
+	var bag_btn: Button
+	for btn: Button in game.hud.touch_actions:
+		if game.hud.touch_actions[btn] == "bag":
+			bag_btn = btn
+			break
+	require(bag_btn != null, "Bag HUD button is registered for touch")
+	var center := bag_btn.get_global_rect().get_center()
+	touch(center, 1, true)
+	require(bag_btn.modulate != Color.WHITE, "Touch press highlights HUD button")
+	var slide_out := InputEventScreenDrag.new()
+	slide_out.index = 1
+	slide_out.position = center + Vector2(-200, 200)
+	root.push_input(slide_out, true)
+	require(bag_btn.modulate == Color.WHITE, "Dragging off HUD button clears highlight")
+	touch(slide_out.position, 1, false)
+	require(not game.hud.panel_open, "Releasing outside HUD button cancels activation")
+
+	# Gameplay back stack: item -> bag -> play
+	game.show_bag()
+	game.show_item("guideLamp")
+	require(game.hud.on_back.is_valid(), "Item detail sets back target to bag")
+	game.handle_back()
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from item detail returns to bag")
+	game.handle_back()
+	require(not game.hud.panel_open, "Back from bag returns to gameplay")
+
+	# Gameplay back stack: CG replay -> journal -> map -> journal -> play
+	game.show_journal("memories")
+	press("重看 · 第一簇火")
+	require(game.hud.panel_open and game.hud.on_back.is_valid(), "CG replay from journal sets back target")
+	game.handle_back()
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from CG replay returns to journal")
+	game.show_map()
+	game.handle_back()
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from map returns to journal")
+	game.handle_back()
+	require(not game.hud.panel_open, "Back from journal closes panel")
+
+	# Gameplay back stack: play -> pause -> backup -> pause -> play
+	game.handle_back()
+	require(game.hud.panel_open, "Back during gameplay opens pause menu")
+	press("存档备份")
+	game.handle_back()
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from backup returns to pause menu")
+	game.handle_back()
+	require(not game.hud.panel_open, "Back from pause resumes gameplay")
+
+	# Title screen back stack: gallery -> title -> quit confirm -> title
+	game.show_home()
+	press("结局之书")
+	require(game.hud.on_back.is_valid(), "Gallery sets back target to title")
+	game.handle_back()
+	require(not game.playing and not game.hud.on_back.is_valid(), "Back from gallery returns to title")
+	game.handle_back()
+	require(game.hud.on_back.is_valid(), "Back on title root opens quit confirmation")
+	game.handle_back()
+	require(not game.playing and not game.hud.on_back.is_valid(), "Back on quit confirmation returns to title")
+	game.begin_play(false)
 
 func verify_recovery(saved: Dictionary) -> void:
 	var path := "user://qa-recovery.json"
@@ -340,9 +498,12 @@ func inspect(action: String, dismiss := true) -> void:
 		drain()
 
 func path_to(target: Dictionary) -> Array[Vector2i]:
-	if target.is_empty() or not rules.visible_object(target):
+	return path_for(rules, target)
+
+func path_for(probe: StoryRules, target: Dictionary) -> Array[Vector2i]:
+	if target.is_empty() or not probe.visible_object(target):
 		return []
-	var start := StoryRules.cell(rules.state.player)
+	var start := StoryRules.cell(probe.state.player)
 	var queue: Array[Vector2i] = [start]
 	var seen := {start: start}
 	var goals := {}
@@ -359,7 +520,7 @@ func path_to(target: Dictionary) -> Array[Vector2i]:
 			return trace
 		for direction: Vector2i in StoryRules.DIRECTIONS:
 			var next := at + direction
-			if not seen.has(next) and rules.is_open(rules.state.zone, next):
+			if not seen.has(next) and probe.is_open(probe.state.zone, next):
 				seen[next] = at
 				queue.append(next)
 	return []

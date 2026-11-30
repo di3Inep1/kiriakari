@@ -48,6 +48,7 @@ var actions: StoryActions
 var puzzles: PuzzlePanel
 var playing := false
 var app_paused := false
+var reduced_motion := false
 var from := Vector2i.ZERO
 var destination := Vector2i.ZERO
 var progress := -1.0
@@ -76,14 +77,25 @@ func _ready() -> void:
 	hud.action.connect(on_action)
 	var preferences: Variant = load_json(PREF_PATH)
 	if preferences is Dictionary:
-		score.enabled = preferences.get("sound", true) == true
+		score.apply_preferences(preferences)
+		reduced_motion = preferences.get("reduced_motion", false) == true
+	map.set_reduced_motion(reduced_motion)
 	var collected: Variant = load_json(GALLERY_PATH)
 	if collected is Array:
 		for id: String in StoryRules.ENDINGS:
 			if id in collected:
 				gallery.append(id)
 	show_home()
-	hud.play_opening()
+	if not reduced_motion:
+		hud.play_opening()
+
+func save_preferences() -> bool:
+	return write_json(PREF_PATH, {
+		"sound": score.ambience_mode != "off" or score.sfx_enabled,
+		"ambience": score.ambience_mode,
+		"sfx": score.sfx_enabled,
+		"reduced_motion": reduced_motion
+	})
 
 func load_json(path: String) -> Variant:
 	if PROFILE_FIELDS.has(path):
@@ -137,14 +149,24 @@ func show_home() -> void:
 			start_fresh()
 		else:
 			hud.panel("重新踏入雾中", false, false)
+			hud.on_back = show_home
 			hud.paragraph("重新开始会替换自动存档，已收录的结局会保留。")
 			hud.option("开始新旅程", start_fresh)
 			hud.option("返回标题", show_home))
 	hud.option("结局之书", show_gallery)
 	hud.option("存档备份", show_backup_menu)
 
+func show_quit_confirm() -> void:
+	hud.panel("离开雾灯町", false, false)
+	hud.on_back = show_home
+	hud.paragraph("已保存的旅程与结局都会留着。")
+	hud.option("退出", func(): get_tree().quit())
+	hud.option("留下来", show_home)
+
 func show_backup_menu() -> void:
+	var return_to: Callable = show_pause if playing else show_home
 	hud.panel("存档备份", false, false)
+	hud.on_back = return_to
 	hud.paragraph("把备份复制到剪贴板。你可以把文字保存在备忘录，也可以在新版游戏中读取。")
 	var clipboard := DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD)
 	hud.option("复制备份", func():
@@ -161,10 +183,11 @@ func show_backup_menu() -> void:
 			hud.paragraph("剪贴板里没有可用的雾灯町备份。")
 		else:
 			confirm_backup_import(incoming), not clipboard)
-	hud.option("返回", show_pause if playing else show_home)
+	hud.option("返回", return_to)
 
 func confirm_backup_import(incoming: Dictionary) -> void:
 	hud.panel("恢复备份", false, false)
+	hud.on_back = show_backup_menu
 	if incoming.journey is Dictionary:
 		var candidate := StoryRules.new(content.maps)
 		if candidate.restore(incoming.journey):
@@ -215,7 +238,7 @@ func clear_input() -> void:
 	held_keys.clear()
 	queued_inspection = ""
 	hud.stick.clear()
-	hud.pressed.clear()
+	hud.clear_pressed()
 
 func current_zone() -> Dictionary:
 	return story.zones[rules.state.zone]
@@ -302,9 +325,14 @@ func land_step() -> void:
 		on_action("inspect")
 
 func _input(event: InputEvent) -> void:
-	if not playing or app_paused or not event is InputEventKey:
+	if app_paused or not event is InputEventKey:
 		return
 	var code: int = event.physical_keycode
+	if code == KEY_ESCAPE and event.pressed and not event.echo:
+		handle_back()
+		return
+	if not playing:
+		return
 	var index := movement_key(code)
 	if index >= 0:
 		if not event.pressed:
@@ -321,11 +349,30 @@ func _input(event: InputEvent) -> void:
 		KEY_Q: on_action("phase")
 		KEY_B: on_action("bag")
 		KEY_J: on_action("journal")
-		KEY_ESCAPE: on_action("close" if hud.panel_open else "pause")
 
 func movement_key(code: int) -> int:
 	var index := KEYS.find(code)
 	return index if index >= 0 else ARROWS.find(code)
+
+func handle_back() -> void:
+	if is_instance_valid(hud.opening):
+		hud.opening.dismiss()
+		return
+	if not playing:
+		if hud.on_back.is_valid():
+			hud.on_back.call()
+		else:
+			show_quit_confirm()
+		return
+	if hud.dialog or not rules.state.ending.is_empty():
+		return
+	if hud.panel_open:
+		if hud.on_back.is_valid():
+			hud.on_back.call()
+		else:
+			hud.close()
+	else:
+		on_action("pause")
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED:
@@ -334,8 +381,8 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		app_paused = false
 		score.set_suspended(false)
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and playing:
-		on_action("close" if hud.panel_open else "pause")
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		handle_back()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and playing:
 		reposition()
 		update_focus()
@@ -447,22 +494,24 @@ func next_line() -> void:
 		after_dialogue = Callable()
 		callback.call()
 
-func show_cg(id: String) -> void:
+func show_cg(id: String, after := Callable()) -> void:
 	var cg: Array = CG[id]
 	rules.add_unique(rules.state.seen, "cg-" + id)
 	score.cue()
 	save()
+	var dismiss_cg: Callable = after if after.is_valid() else hud.close
 	hud.panel(cg[0], false, false)
+	hud.on_back = dismiss_cg
 	hud.illustration(load("res://content/" + cg[1] + ".png"), clampf(hud.root.size.y * .53, 140, 430))
 	hud.paragraph(cg[2], GameHUD.GOLD)
-	hud.option("继续", hud.close, false, hud.footer)
+	hud.option("继续", dismiss_cg, false, hud.footer)
 
 func show_bag() -> void:
 	hud.panel("背包", false, true, true)
 	if rules.state.items.is_empty():
 		hud.paragraph("背包里只有姐姐的来信。")
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	hud.body.add_child(grid)
@@ -479,6 +528,7 @@ func show_bag() -> void:
 
 func show_item(id: String) -> void:
 	hud.panel(StoryRules.ITEMS[id], false, true, true)
+	hud.on_back = show_bag
 	var icon: int = StoryRules.ITEMS.keys().find(id)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -527,13 +577,14 @@ func show_journal(tab := "journey") -> void:
 			if tab == "memories":
 				for id: String in CG:
 					if "cg-" + id in rules.state.seen:
-						hud.option("重看 · " + CG[id][0], func(): show_cg(id))
+						hud.option("重看 · " + CG[id][0], func(): show_cg(id, func(): show_journal("memories")))
 		"bonds":
 			for key: String in StoryRules.DAWN_FLAGS:
 				hud.paragraph(("已完成 · " if rules.flag(key) else "待完成 · ") + StoryRules.DAWN_FLAGS[key])
 
 func show_map() -> void:
 	hud.panel("雾灯町地图")
+	hud.on_back = show_journal
 	for id: String in ["station", "town", "shrine", "archive", "tower-trail", "tower", "river"]:
 		var zone: Dictionary = story.zones[id]
 		var target := "tower-trail" if id == "tower" and "tower-reached" not in rules.state.seen else id
@@ -551,6 +602,7 @@ func show_pause() -> void:
 	var manual: Variant = load_json(MANUAL_PATH)
 	hud.option("读取手动存档", func():
 		hud.panel("回到存档的时刻")
+		hud.on_back = show_pause
 		hud.paragraph("读取后，当前的自动存档将更新为这份进度。")
 		hud.option("读取存档", func():
 			if rules.restore(manual):
@@ -559,9 +611,18 @@ func show_pause() -> void:
 				hud.paragraph("无法读取这份存档。"))
 		hud.option("取消", show_pause), manual == null)
 	hud.option("存档备份", show_backup_menu)
-	hud.option("声音 · " + ("开启" if score.enabled else "关闭"), func():
-		score.set_enabled(not score.enabled)
-		write_json(PREF_PATH, {"sound": score.enabled})
+	hud.option("声音 · " + score.ambience_label(), func():
+		score.cycle_ambience_mode()
+		save_preferences()
+		show_pause())
+	hud.option("提示音 · " + ("开启" if score.sfx_enabled else "关闭"), func():
+		score.set_sfx_enabled(not score.sfx_enabled)
+		save_preferences()
+		show_pause())
+	hud.option("动画与光雾 · " + ("静稳" if reduced_motion else "正常"), func():
+		reduced_motion = not reduced_motion
+		map.set_reduced_motion(reduced_motion)
+		save_preferences()
 		show_pause())
 	hud.option("返回标题", show_home)
 
@@ -604,9 +665,11 @@ func ending_text(id: String) -> void:
 
 func show_gallery() -> void:
 	hud.panel("结局之书", false, false)
+	hud.on_back = show_home
 	for id: String in StoryRules.ENDINGS:
 		var ending: Dictionary = story.endings[id]
 		hud.option(ending.number + " · " + (ending.name if id in gallery else "尚未发现"), func():
 			ending_text(id)
+			hud.on_back = show_gallery
 			hud.option("返回结局之书", show_gallery), id not in gallery)
 	hud.option("返回标题", show_home)

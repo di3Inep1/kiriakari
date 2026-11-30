@@ -6,10 +6,15 @@ const HARMONICS := preload("res://content/score-echo.wav")
 const CHIME := preload("res://content/chime.wav")
 const BELL := preload("res://content/bell.wav")
 
+const AMBIENCE_MODES := ["normal", "soft", "off"]
+const AMBIENCE_LABELS := {"normal": "正常", "soft": "轻声", "off": "关闭"}
+
 var primary := AudioStreamPlayer.new()
 var memory := AudioStreamPlayer.new()
 var effects := AudioStreamPlayer.new()
 var enabled := true
+var ambience_mode := "normal"
+var sfx_enabled := true
 var echo := false
 
 func _ready() -> void:
@@ -27,8 +32,25 @@ func _loop(player: AudioStreamPlayer, source: AudioStreamWAV) -> void:
 	player.volume_db = -60.0
 	add_child(player)
 
+func apply_preferences(preferences: Dictionary) -> void:
+	var saved_ambience: Variant = preferences.get("ambience")
+	if saved_ambience is String and saved_ambience in AMBIENCE_MODES:
+		ambience_mode = saved_ambience
+	elif preferences.has("sound"):
+		ambience_mode = "normal" if preferences.sound == true else "off"
+	if preferences.has("sfx"):
+		sfx_enabled = preferences.sfx == true
+	elif preferences.has("sound") and not preferences.has("ambience"):
+		sfx_enabled = preferences.sound == true
+	enabled = ambience_mode != "off" or sfx_enabled
+	if ambience_mode == "off":
+		primary.stop()
+		memory.stop()
+	if not sfx_enabled:
+		effects.stop()
+
 func start() -> void:
-	if enabled and not primary.playing:
+	if ambience_mode != "off" and not primary.playing:
 		primary.play()
 		memory.play()
 
@@ -38,20 +60,50 @@ func set_suspended(suspended: bool) -> void:
 			player.stream_paused = suspended
 
 func set_enabled(value: bool) -> void:
+	ambience_mode = "normal" if value else "off"
+	sfx_enabled = value
 	enabled = value
-	if enabled:
+	if value:
 		start()
 	else:
 		primary.stop()
 		memory.stop()
 		effects.stop()
 
+func set_ambience_mode(mode: String) -> void:
+	if mode not in AMBIENCE_MODES:
+		return
+	ambience_mode = mode
+	enabled = ambience_mode != "off" or sfx_enabled
+	if ambience_mode == "off":
+		primary.stop()
+		memory.stop()
+	else:
+		start()
+
+func cycle_ambience_mode() -> String:
+	var next_index := (AMBIENCE_MODES.find(ambience_mode) + 1) % AMBIENCE_MODES.size()
+	set_ambience_mode(AMBIENCE_MODES[next_index])
+	return ambience_mode
+
+func ambience_label() -> String:
+	return AMBIENCE_LABELS.get(ambience_mode, "正常")
+
+func set_sfx_enabled(value: bool) -> void:
+	sfx_enabled = value
+	enabled = ambience_mode != "off" or sfx_enabled
+	if not sfx_enabled:
+		effects.stop()
+
 func cue(bell: bool = false) -> void:
-	if enabled:
+	if sfx_enabled:
 		effects.stream = BELL if bell else CHIME
 		effects.play()
 
 func _process(delta: float) -> void:
-	var target := -3.0 if echo else -60.0
+	if ambience_mode == "off" or not primary.playing or primary.stream_paused:
+		return
+	var base_db := 0.0 if ambience_mode == "normal" else -9.0
+	var target := (base_db - 3.0) if echo else -60.0
 	memory.volume_db = move_toward(memory.volume_db, target, delta * 75.0)
-	primary.volume_db = move_toward(primary.volume_db, 0.0, delta * 80.0)
+	primary.volume_db = move_toward(primary.volume_db, base_db, delta * 80.0)

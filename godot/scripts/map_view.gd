@@ -25,6 +25,8 @@ var star_texture: ImageTexture
 var hero_frames: Array[AtlasTexture] = []
 var lamp_frames: Array[AtlasTexture] = []
 var atmosphere := ShaderMaterial.new()
+var water_material: ShaderMaterial
+var reduced_motion := false
 var memory_mix := 0.0
 var previous_echo := false
 var reveal := 0.0
@@ -105,7 +107,14 @@ func static_light(at: Vector2, radius: float, strength: float, depth: float) -> 
 	glow.material = blend
 	return glow
 
+func set_reduced_motion(value: bool) -> void:
+	reduced_motion = value
+	atmosphere.set_shader_parameter("calm", float(reduced_motion))
+	if water_material != null:
+		water_material.set_shader_parameter("calm", float(reduced_motion))
+
 func draw_water(map: Dictionary) -> void:
+	water_material = null
 	if map.water.is_empty():
 		return
 	var width := int(map.width)
@@ -119,6 +128,8 @@ func draw_water(map: Dictionary) -> void:
 	var shimmer := ShaderMaterial.new()
 	shimmer.shader = WATER
 	shimmer.set_shader_parameter("grid_size", Vector2(width, height))
+	shimmer.set_shader_parameter("calm", float(reduced_motion))
+	water_material = shimmer
 	ripples.material = shimmer
 
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable) -> void:
@@ -183,7 +194,7 @@ func set_focus(id: String, cell: Vector2i) -> void:
 		focus_ring.z_index = roundi((map_size.y + 2.0) * 2.0)
 
 func begin_arrival() -> void:
-	arrival = 1.0
+	arrival = 0.0 if reduced_motion else 1.0
 
 static func cropped(sheet: Texture2D, columns: int, rows: int, col: int, row: int) -> AtlasTexture:
 	var atlas := AtlasTexture.new()
@@ -198,14 +209,21 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var is_echo: bool = rules.state.phase == "echo"
 	if is_echo != previous_echo:
 		previous_echo = is_echo
-		reveal = 1.0
-	memory_mix = move_toward(memory_mix, float(is_echo), dt * 1.7)
-	reveal = move_toward(reveal, 0.0, dt * 1.4)
-	arrival = move_toward(arrival, 0.0, dt * 3.5)
+		reveal = 0.0 if reduced_motion else 1.0
+	if reduced_motion:
+		memory_mix = float(is_echo)
+		reveal = 0.0
+		arrival = 0.0
+		tint = ECHO if is_echo else PRESENT
+	else:
+		memory_mix = move_toward(memory_mix, float(is_echo), dt * 1.7)
+		reveal = move_toward(reveal, 0.0, dt * 1.4)
+		arrival = move_toward(arrival, 0.0, dt * 3.5)
+		tint = tint.lerp(ECHO if is_echo else PRESENT, minf(1.0, dt * 5.0))
 	atmosphere.set_shader_parameter("memory", memory_mix)
 	atmosphere.set_shader_parameter("reveal", reveal)
 	atmosphere.set_shader_parameter("arrival", arrival)
-	tint = tint.lerp(ECHO if is_echo else PRESENT, minf(1.0, dt * 5.0))
+	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
 	var frame: int = 1 if step < 0 else mini(2, int(step * 3))
 	var anchor := feet(cell)
@@ -215,19 +233,26 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	hero.z_index = roundi(anchor.y * 2)
 	lamp.visible = rules.flag("lampFound")
 	var hand: Vector2 = anchor + HANDS[facing]
-	if step >= 0:
+	if step >= 0 and not reduced_motion:
 		hand.y += sin(step * PI) * 1.4
 	var lamp_frame := 0
 	if rules.flag("lantern"):
-		lamp_frame = 2 + int(time * 7.0) % 3 if is_echo else 1
+		if reduced_motion:
+			lamp_frame = 2 if is_echo else 1
+		else:
+			lamp_frame = 2 + int(time * 7.0) % 3 if is_echo else 1
 	lamp.texture = lamp_frames[lamp_frame]
 	lamp.position = (hand - Vector2(5,9)).round()
 	lamp.z_index = hero.z_index + (-1 if facing == 3 else 1)
 	light.position = (hand - Vector2(48,48)).round()
-	light.self_modulate.a = (.40 + sin(time * 5) * .035 if is_echo else .11) if rules.flag("lantern") else 0.0
+	var echo_glow := .40 if reduced_motion else .40 + sin(time * 5) * .035
+	light.self_modulate.a = (echo_glow if is_echo else .11) if rules.flag("lantern") else 0.0
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
-		marker.self_modulate.a = 1.0 if id == focus_id else .62 + sin(time * 3.8 + float(marker.get_meta("phase"))) * .32
+		if reduced_motion:
+			marker.self_modulate.a = 1.0 if id == focus_id else .82
+		else:
+			marker.self_modulate.a = 1.0 if id == focus_id else .62 + sin(time * 3.8 + float(marker.get_meta("phase"))) * .32
 	var half := get_viewport_rect().size * .5
 	var focus := anchor - Vector2(0, 30)
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)

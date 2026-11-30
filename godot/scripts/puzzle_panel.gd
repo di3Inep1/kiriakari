@@ -260,11 +260,12 @@ func light(symbol: String) -> void:
 	var art := lamp_art[index]
 	var prior := art.modulate
 	refresh_lamp(index)
-	var lit := art.modulate
-	art.modulate = prior
-	var animation := art.create_tween()
-	animation.tween_property(art, "modulate", lit, .28)
-	lamp_animations[index] = animation
+	if not game.reduced_motion:
+		var lit := art.modulate
+		art.modulate = prior
+		var animation := art.create_tween()
+		animation.tween_property(art, "modulate", lit, .28)
+		lamp_animations[index] = animation
 	refresh_help()
 
 func swap(index: int) -> void:
@@ -287,7 +288,7 @@ func turn(index: int) -> void:
 	for dial_index: int in range(dials.size()):
 		var dial := dials[dial_index]
 		if dial_index == index or dial_index == next:
-			dial.update_value(values[dial_index], true, true)
+			dial.update_value(values[dial_index], true, not game.reduced_motion)
 		else:
 			dial.clear_highlight()
 	refresh_help()

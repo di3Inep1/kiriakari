@@ -24,6 +24,7 @@ var touch_actions := {}
 var pressed := {}
 var dialog := false
 var panel_open := false
+var on_back := Callable()
 var opening: OpeningVeil
 
 func _ready() -> void:
@@ -143,21 +144,37 @@ func button_on(host: Control, text: String, key: String, extent: Vector2, offset
 	touch_actions[button] = key
 	return button
 
+func set_touch_highlight(button: Button, active: bool) -> void:
+	if is_instance_valid(button):
+		button.modulate = Color(1.24, 1.18, 1.06, 1.0) if active else Color.WHITE
+
+func clear_pressed() -> void:
+	for button: Button in pressed.values():
+		set_touch_highlight(button, false)
+	pressed.clear()
+
 func _input(event: InputEvent) -> void:
-	if not event is InputEventScreenTouch or panel_open or not play.visible:
+	if panel_open or not play.visible:
 		return
-	if event.pressed:
-		for button: Button in touch_actions:
-			if button.get_global_rect().has_point(event.position) and not button.disabled:
-				pressed[event.index] = button
-				get_viewport().set_input_as_handled()
-				return
-	elif pressed.has(event.index):
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			for button: Button in touch_actions:
+				if button.get_global_rect().has_point(event.position) and not button.disabled:
+					pressed[event.index] = button
+					set_touch_highlight(button, true)
+					get_viewport().set_input_as_handled()
+					return
+		elif pressed.has(event.index):
+			var button: Button = pressed[event.index]
+			pressed.erase(event.index)
+			set_touch_highlight(button, false)
+			get_viewport().set_input_as_handled()
+			if not event.canceled and button.get_global_rect().has_point(event.position) and not button.disabled:
+				action.emit(touch_actions[button])
+	elif event is InputEventScreenDrag and pressed.has(event.index):
 		var button: Button = pressed[event.index]
-		pressed.erase(event.index)
+		set_touch_highlight(button, button.get_global_rect().has_point(event.position) and not button.disabled)
 		get_viewport().set_input_as_handled()
-		if not event.canceled and button.get_global_rect().has_point(event.position) and not button.disabled:
-			action.emit(touch_actions[button])
 
 func show_notice(message: String) -> void:
 	toast.text = message
@@ -168,12 +185,14 @@ func close() -> void:
 		opening.process_mode = Node.PROCESS_MODE_DISABLED
 		opening.hide()
 		opening.queue_free()
+	clear_pressed()
 	for child: Node in overlay.get_children():
 		overlay.remove_child(child)
 		child.queue_free()
 	overlay.hide()
 	panel_open = false
 	dialog = false
+	on_back = Callable()
 	footer = null
 	play.show()
 
@@ -239,7 +258,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	dialog = dialogue
 	panel_open = true
 	stick.clear()
-	pressed.clear()
+	clear_pressed()
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()

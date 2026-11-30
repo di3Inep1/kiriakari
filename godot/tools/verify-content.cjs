@@ -3,7 +3,8 @@
 // 雾灯町 · 第十三次钟声 —— 不依赖引擎的内容校验。
 // 用法：node godot/tools/verify-content.cjs
 // 覆盖：world.json 结构、地图网格、地面/物件/CG 素材引用、资源 .import 完整性、
-//       脚本里的字面量 res:// 路径。任何 FAIL 以非 0 退出码结束。
+//       未使用素材告警、脚本字面量 res:// 路径、导出预设版本一致、内置字库字形覆盖。
+//       任何 FAIL 以非 0 退出码结束。
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -168,10 +169,140 @@ function checkProject() {
   const projectText = fs.readFileSync(path.join(root, 'project.godot'), 'utf8');
   const features = projectText.match(/config\/features=PackedStringArray\("([^"]+)"/);
   const main = projectText.match(/run\/main_scene="([^"]+)"/);
+  const versionMatch = projectText.match(/config\/version="([^"]+)"/);
   if (!main || !has(main[1])) fail('project.godot 的 main_scene 不存在');
-  ok('project.godot：引擎 ' + (features ? features[1] : '?') + '，主场景 ' + (main ? main[1] : '?'));
+  ok('project.godot：引擎 ' + (features ? features[1] : '?') + '，版本 ' + (versionMatch ? versionMatch[1] : '?') + '，主场景 ' + (main ? main[1] : '?'));
   if (!/renderer\/rendering_method="gl_compatibility"/.test(projectText)) {
     warn('渲染器不是 gl_compatibility，与文档记录的基线不一致');
+  }
+  const presetsPath = path.join(root, 'export_presets.cfg');
+  if (versionMatch && fs.existsSync(presetsPath)) {
+    const presetsText = fs.readFileSync(presetsPath, 'utf8');
+    const presetVersions = [...presetsText.matchAll(/version\/name="([^"]+)"/g)].map((m) => m[1]);
+    const mismatched = presetVersions.filter((v) => v !== versionMatch[1]);
+    if (mismatched.length) {
+      fail('export_presets.cfg 中存在与 project.godot (' + versionMatch[1] + ') 不一致的版本号：' + [...new Set(mismatched)].join(', '));
+    } else if (presetVersions.length) {
+      ok('export_presets.cfg：' + presetVersions.length + ' 个导出预设版本号一致（' + versionMatch[1] + '）');
+    }
+  }
+}
+
+function readTtfCodepoints(ttfPath) {
+  const buf = fs.readFileSync(ttfPath);
+  const numTables = buf.readUInt16BE(4);
+  let cmapOffset = 0;
+  for (let i = 0; i < numTables; i++) {
+    const off = 12 + i * 16;
+    if (buf.toString('ascii', off, off + 4) === 'cmap') {
+      cmapOffset = buf.readUInt32BE(off + 8);
+      break;
+    }
+  }
+  if (!cmapOffset) return null;
+  const numSub = buf.readUInt16BE(cmapOffset + 2);
+  const codepoints = new Set();
+  for (let i = 0; i < numSub; i++) {
+    const rec = cmapOffset + 4 + i * 8;
+    const platform = buf.readUInt16BE(rec);
+    const subOff = cmapOffset + buf.readUInt32BE(rec + 4);
+    const format = buf.readUInt16BE(subOff);
+    if (format === 4 && (platform === 3 || platform === 0)) {
+      const segCount = buf.readUInt16BE(subOff + 6) / 2;
+      const endOff = subOff + 14;
+      const startOff = endOff + segCount * 2 + 2;
+      const deltaOff = startOff + segCount * 2;
+      const rangeOff = deltaOff + segCount * 2;
+      for (let s = 0; s < segCount; s++) {
+        const end = buf.readUInt16BE(endOff + s * 2);
+        const start = buf.readUInt16BE(startOff + s * 2);
+        if (start === 0xFFFF) break;
+        const delta = buf.readInt16BE(deltaOff + s * 2);
+        const ro = buf.readUInt16BE(rangeOff + s * 2);
+        for (let cp = start; cp <= end; cp++) {
+          let gid = 0;
+          if (ro === 0) {
+            gid = (cp + delta) & 0xFFFF;
+          } else {
+            const addr = rangeOff + s * 2 + ro + (cp - start) * 2;
+            gid = buf.readUInt16BE(addr);
+            if (gid !== 0) gid = (gid + delta) & 0xFFFF;
+          }
+          if (gid !== 0) codepoints.add(cp);
+        }
+      }
+    } else if (format === 12 && (platform === 3 || platform === 0)) {
+      const nGroups = buf.readUInt32BE(subOff + 12);
+      for (let g = 0; g < nGroups; g++) {
+        const go = subOff + 16 + g * 12;
+        const start = buf.readUInt32BE(go);
+        const end = buf.readUInt32BE(go + 4);
+        for (let cp = start; cp <= end; cp++) codepoints.add(cp);
+      }
+    }
+  }
+  return codepoints;
+}
+
+function checkFontGlyphs() {
+  const fontPath = path.join(contentDir, 'KiriakariUI.ttf');
+  if (!fs.existsSync(fontPath)) { fail('缺少内置字体 content/KiriakariUI.ttf'); return; }
+  const glyphs = readTtfCodepoints(fontPath);
+  if (!glyphs || !glyphs.size) { fail('无法解析 KiriakariUI.ttf 的 cmap 字形表'); return; }
+  const sources = [
+    path.join(root, 'project.godot'),
+    path.join(contentDir, 'world.json'),
+    ...fs.readdirSync(path.join(root, 'scripts'))
+      .filter((name) => name.endsWith('.gd'))
+      .map((name) => path.join(root, 'scripts', name)),
+  ];
+  const missing = new Map();
+  for (const file of sources) {
+    const rel = path.relative(root, file);
+    const text = fs.readFileSync(file, 'utf8');
+    // Skip GDScript full-line comments when checking UI glyph coverage.
+    const lines = file.endsWith('.gd')
+      ? text.split(/\r?\n/).filter((line) => !line.trim().startsWith('#')).join('\n')
+      : text;
+    for (const ch of lines) {
+      const cp = ch.codePointAt(0);
+      if (cp >= 0x20 && cp !== 0x7F && !glyphs.has(cp)) {
+        if (!missing.has(ch)) missing.set(ch, rel);
+      }
+    }
+  }
+  if (missing.size) {
+    const preview = [...missing.entries()].slice(0, 20).map(([ch, where]) => `${ch}(${where})`).join(' ');
+    fail('内置字库 KiriakariUI.ttf 缺少 ' + missing.size + ' 个字符：' + preview);
+  } else {
+    ok('内置字库 KiriakariUI.ttf 覆盖全部项目文案（' + glyphs.size + ' 个字形）');
+  }
+}
+
+function checkUnusedAssets(world) {
+  const used = new Set(['world.json', 'KiriakariUI.ttf', 'NotoSansSC-OFL.txt']);
+  const proj = fs.readFileSync(path.join(root, 'project.godot'), 'utf8');
+  for (const m of proj.matchAll(/res:\/\/content\/([A-Za-z0-9_.-]+)/g)) used.add(m[1]);
+  for (const [zone, map] of Object.entries(world.maps || {})) {
+    used.add(zone + '-ground.png');
+    for (const group of ['scenery', 'buildings', 'props']) {
+      for (const asset of (map[group] || [])) {
+        if (asset && asset.art) used.add(asset.art + '.png');
+        if (asset && asset.variant) used.add(asset.variant + '.png');
+      }
+    }
+  }
+  for (const name of fs.readdirSync(path.join(root, 'scripts')).filter((f) => f.endsWith('.gd'))) {
+    const src = fs.readFileSync(path.join(root, 'scripts', name), 'utf8');
+    for (const m of src.matchAll(/res:\/\/content\/([A-Za-z0-9_.-]+)/g)) used.add(m[1]);
+    for (const m of src.matchAll(/"(cg-[a-z-]+)"/g)) used.add(m[1] + '.png');
+  }
+  const actual = fs.readdirSync(contentDir).filter((f) => !f.endsWith('.import') && !f.endsWith('.uid'));
+  const unused = actual.filter((f) => !used.has(f));
+  if (unused.length) {
+    warn('content/ 存在 ' + unused.length + ' 个未引用素材：' + unused.join(', '));
+  } else {
+    ok('content/ 下 ' + actual.length + ' 个文件均被引用（无冗余素材）');
   }
 }
 
@@ -182,6 +313,8 @@ if (world) {
   checkProject();
   checkScriptAssets();
   checkImportFiles();
+  checkFontGlyphs();
+  checkUnusedAssets(world);
 }
 
 console.log('');

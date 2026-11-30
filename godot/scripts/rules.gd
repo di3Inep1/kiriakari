@@ -49,7 +49,8 @@ func add_unique(list: Array, value: String) -> void:
 		list.append(value)
 
 func add_item(item: String) -> void:
-	add_unique(state.items, item)
+	if ITEMS.has(item):
+		add_unique(state.items, item)
 
 func pickup(key: String) -> void:
 	state.flags[key] = true
@@ -166,17 +167,54 @@ func restore(raw: Variant) -> bool:
 		for id: Variant in raw[key]:
 			if not id is String:
 				return false
+	for flag_key: Variant in raw.flags:
+		if not flag_key is String or not raw.flags[flag_key] is bool:
+			return false
 	var loaded_solved: Array = raw.solved
+	var loaded_items: Array = raw.items
+	var loaded_clues: Array = raw.clues
+	var loaded_memories: Array = raw.memories
+	var loaded_seen: Array = raw.seen
 	state = raw.duplicate(true)
+	state.items = []
+	for item: String in loaded_items:
+		if ITEMS.has(item):
+			add_unique(state.items, item)
+	state.clues = []
+	for clue: String in loaded_clues:
+		add_unique(state.clues, clue)
+	state.memories = []
+	for memory: String in loaded_memories:
+		if MEMORY_NAMES.has(memory):
+			add_unique(state.memories, memory)
+	state.seen = []
+	for seen_id: String in loaded_seen:
+		add_unique(state.seen, seen_id)
 	state.solved = []
-	for puzzle: String in PUZZLES:
-		if puzzle not in loaded_solved:
-			break
-		state.solved.append(puzzle)
+	if flag("lantern"):
+		for puzzle: String in PUZZLES:
+			if puzzle not in loaded_solved:
+				break
+			state.solved.append(puzzle)
+	if "archive" in state.solved:
+		state.flags.truth = true
+	if flag("lampFound"):
+		add_item("guideLamp")
+	if flag("matchesFound") and not flag("lantern"):
+		add_item("dryMatches")
+	if flag("parcelTaken") and not flag("parcelDelivered"):
+		add_item("oldParcel")
+	if flag("parcelDelivered"):
+		add_item("routeCard")
+	if flag("threadTaken") and not flag("helpedNagi"):
+		add_item("redThread")
 	if not can_visit(state.zone):
 		state.zone = "station"
-	if not is_open(state.zone, cell(state.player)):
+	var tile := cell(state.player)
+	if not is_open(state.zone, tile):
 		state.player = maps[state.zone].spawn.duplicate()
+	else:
+		state.player = [tile.x, tile.y]
 	state.facing = clampi(int(state.facing), 0, 3)
 	state.phase = "echo" if flag("lantern") and state.phase == "echo" else "present"
 	if not can_end(state.ending):
