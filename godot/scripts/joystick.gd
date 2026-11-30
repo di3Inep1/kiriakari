@@ -1,13 +1,14 @@
 class_name ThumbStick
 extends Control
 
-# Floating thumb stick: press anywhere in the lower-left band and the base snaps
-# under the finger, so a slightly off thumb still steers. Pressing inside the
-# drawn ring keeps the classic fixed base.
-const DEAD_ZONE := .16      # of radius; below this the stick reports no direction
+# Responsive 4-way tile-friendly virtual stick:
+# - Tighter hysteresis (0.92) prevents sticky overshooting when turning into 1-tile doorways.
+# - Pressing inside the control ring steers immediately from the fixed ring center;
+#   pressing outside in the lower-left grab band anchors cleanly under the thumb.
+const DEAD_ZONE := .18      # of radius; crisp dead zone so neutral taps don't drift
 const TRAVEL := .36         # knob travel as a share of the radius
-const HYSTERESIS := .75     # axes must clearly beat each other before switching
-const GRAB_WIDTH := .60     # lower-left band, as a share of the viewport
+const HYSTERESIS := .92     # crisp 4-way turn response without diagonal flicker
+const GRAB_WIDTH := .56     # lower-left band, as a share of the viewport
 const GRAB_TOP := .38
 
 var direction := Vector2i.ZERO
@@ -33,20 +34,45 @@ func local_point(position_on_screen: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse() * position_on_screen
 
 func _draw() -> void:
-	var radius := size.x * .48
-	var center := origin if finger >= 0 or mouse_held else home()
-	if finger < 0 and not mouse_held:
-		draw_circle(center, radius, Color("#16272dd9"), true, -1.0, true)
-		draw_arc(center, radius - 1, 0, TAU, 64, Color("#b0a07396"), 1.0, true)
-		for axis: Vector2i in StoryRules.DIRECTIONS:
-			var point := center + Vector2(axis) * radius * .74
-			var side := Vector2(axis.y, -axis.x) * 3.0
-			draw_polyline(PackedVector2Array([point - side, point + Vector2(axis) * 3.0, point + side]),
-				Color("#d2be8c"), 1.0, true)
-	draw_circle(center, radius + 6.0, Color("#0d1a2066"), true, -1.0, true)
-	draw_arc(center, radius + 6.0, 0, TAU, 48, Color("#b0a07340"), 1.0, true)
-	draw_circle(center + offset, radius * .40, Color("#52655f"), true, -1.0, true)
-	draw_arc(center + offset, radius * .39, 0, TAU, 32, Color("#ddc58c"), 1.0, true)
+	var active := finger >= 0 or mouse_held
+	var radius := size.x * .47
+	var center := origin if active else home()
+	# Soft outer shadow halo
+	draw_circle(center + Vector2(0, 2), radius + 5.0, Color("#040b1070"), true, -1.0, true)
+	# Nocturnal indigo glass dial base
+	draw_circle(center, radius, Color("#0c1a24dd" if active else "#0c1a24b8"), true, -1.0, true)
+	# Subtle inner recessed ring
+	draw_arc(center, radius - 5.5, 0, TAU, 48, Color("#c8a46426"), 1.0, true)
+	# Highlight active cardinal sector wedge when steering
+	if direction != Vector2i.ZERO:
+		var base_angle := Vector2(direction).angle()
+		var wedge := PackedVector2Array([center])
+		for step: int in range(13):
+			var a := base_angle - PI * .22 + (PI * .44) * float(step) / 12.0
+			wedge.append(center + Vector2.from_angle(a) * (radius - 2.0))
+		draw_colored_polygon(wedge, Color("#dfba7638"))
+		draw_arc(center, radius - 1.2, base_angle - PI * .22, base_angle + PI * .22, 16, Color("#f0cf88d8"), 2.2, true)
+	# Subtle crosshairs dividing 4 cardinal zones
+	for diag: float in [PI * .25, PI * .75, -PI * .25, -PI * .75]:
+		var dir_v := Vector2.from_angle(diag)
+		draw_line(center + dir_v * (radius * .46), center + dir_v * (radius - 4.0), Color("#b99a6222"), 1.0, true)
+	# Outer antique-brass rim
+	draw_arc(center, radius - 1.0, 0, TAU, 64, Color("#d4b170b0" if active else "#b4935b78"), 1.4, true)
+	# Cardinal chevrons — active direction lights up warm lantern gold
+	for axis: Vector2i in StoryRules.DIRECTIONS:
+		var is_dir := direction == axis
+		var tip := center + Vector2(axis) * (radius * .79)
+		var side := Vector2(axis.y, -axis.x) * (4.0 if is_dir else 3.2)
+		var col := Color("#ffe5a6") if is_dir else Color("#c9b08090")
+		draw_polyline(PackedVector2Array([tip - Vector2(axis) * 3.5 - side, tip, tip - Vector2(axis) * 3.5 + side]),
+			col, 1.8 if is_dir else 1.2, true)
+	# Tactile thumb puck (dark obsidian glass core + warm brass bevel)
+	var knob_pos := center + offset
+	var knob_r := radius * .36
+	draw_circle(knob_pos + Vector2(0, 2), knob_r, Color("#03090d75"), true, -1.0, true)
+	draw_circle(knob_pos, knob_r, Color("#243942" if active else "#192b33"), true, -1.0, true)
+	draw_circle(knob_pos, knob_r * .52, Color("#d4b27248" if active else "#b4935b24"), true, -1.0, true)
+	draw_arc(knob_pos, knob_r - .5, 0, TAU, 36, Color("#f0cf88e8" if active else "#cfa968aa"), 1.5, true)
 
 func clear() -> void:
 	pending = Vector2i.ZERO
@@ -68,7 +94,7 @@ func take_direction() -> Vector2i:
 
 func grab(position_on_screen: Vector2) -> void:
 	var point := local_point(position_on_screen)
-	floating = point.distance_to(home()) > size.x * .46
+	floating = point.distance_to(home()) > size.x * .54
 	origin = point if floating else home()
 	aim_at(point)
 

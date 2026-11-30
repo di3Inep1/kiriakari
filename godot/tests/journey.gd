@@ -118,12 +118,19 @@ func run() -> void:
 	game._process(.3)
 	require(rules.state.zone == "station", "Walking into the office doorway returns to the platform")
 	drain()
-	# Walking UP directly into the aligned open station doorway [6,7] must enter station-office seamlessly.
-	game.kbd_axis = Vector2i.UP
+	# Walking UP from [7,8] (1 tile right of the glowing doorway [6,7]) must trigger doorway slide assist smoothly!
+	game.kbd_axis = Vector2i.RIGHT
 	game._process(.01)
 	game.kbd_axis = Vector2i.ZERO
-	game._process(.3)
-	require(rules.state.zone == "station-office", "Walking straight into the open station doorway enters the office")
+	game._process(.18)
+	require(StoryRules.cell(rules.state.player) == Vector2i(7, 8), "Stepped 1 tile right of station doorway")
+	game.kbd_axis = Vector2i.UP
+	game._process(.01)
+	game._process(.18)
+	require(StoryRules.cell(rules.state.player) == Vector2i(6, 8), "Pushing UP beside the doorway glides 1 tile to align")
+	game._process(.18)
+	game.kbd_axis = Vector2i.ZERO
+	require(rules.state.zone == "station-office", "Continuing UP glides smoothly into the station office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	inspect("old-lantern")
 	require(not game.map.markers.has("old-lantern"), "Collecting the lamp clears its world marker")

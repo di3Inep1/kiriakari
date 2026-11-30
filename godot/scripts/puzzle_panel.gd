@@ -83,8 +83,11 @@ func key(host: Container, text: String, callback: Callable, disabled := false) -
 	var button := Button.new()
 	button.text = text
 	button.disabled = disabled
-	button.custom_minimum_size.y = 45
+	button.custom_minimum_size.y = 42
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if disabled:
+		button.add_theme_color_override("font_disabled_color", GameHUD.GOLD_BRIGHT)
+		button.add_theme_stylebox_override("disabled", GameHUD.skin(Color("#44331ce8"), Color("#e2be79d0"), 8, 7, 1, 2))
 	button.pressed.connect(callback)
 	host.add_child(button)
 	return button
@@ -102,7 +105,7 @@ func build() -> void:
 	var notebook := PanelContainer.new()
 	notebook.custom_minimum_size.x = 200
 	notebook.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	notebook.add_theme_stylebox_override("panel", GameHUD.skin(Color("#0b1d23"), Color("#74644781"), 8, 10))
+	notebook.add_theme_stylebox_override("panel", GameHUD.skin(Color("#08151ee8"), Color("#c8a46482"), 8, 10, 1, 3))
 	layout.add_child(notebook)
 	var notes := VBoxContainer.new()
 	notes.add_theme_constant_override("separation", 8)
@@ -119,7 +122,7 @@ func build() -> void:
 		"station":
 			hud.paragraph("转动数字轮，找回约好的归期。", GameHUD.IVORY, mechanism)
 			var band := row(mechanism)
-			var drum := GameHUD.skin(Color("#232927"), Color("#97764d"), 5, 8)
+			var drum := GameHUD.skin(Color("#13222bf0"), Color("#cfa968b8"), 7, 8, 1, 2)
 			for index: int in range(4):
 				var column := VBoxContainer.new()
 				column.size_flags_horizontal = Control.SIZE_EXPAND_FILL

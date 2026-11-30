@@ -4,16 +4,48 @@ extends CanvasLayer
 signal action(name: String)
 
 const FONT := preload("res://content/KiriakariUI.ttf")
-const IVORY := Color("#efe5cc")
-const GOLD := Color("#d4b681")
+const IVORY := Color("#f2e8d2")
+const GOLD := Color("#dfc083")
+const GOLD_BRIGHT := Color("#f2d699")
+const SLATE_BG := Color("#0c1a23f0")
+const SLATE_PANEL := Color("#0b1822f4")
 const TITLE := preload("res://content/title.png")
+
+class OrnateFrame extends Control:
+	var accent := Color("#d4b17088")
+	var corner := 8.0
+	var inset := 5.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		if size.x < 24.0 or size.y < 24.0:
+			return
+		var r := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
+		draw_rect(r, Color(accent.r, accent.g, accent.b, accent.a * .34), false, 1.0)
+		var c := Color(accent.r, accent.g, accent.b, minf(1.0, accent.a * 1.15))
+		var pts := [
+			[r.position, Vector2(corner, 0), Vector2(0, corner)],
+			[Vector2(r.end.x, r.position.y), Vector2(-corner, 0), Vector2(0, corner)],
+			[Vector2(r.position.x, r.end.y), Vector2(corner, 0), Vector2(0, -corner)],
+			[r.end, Vector2(-corner, 0), Vector2(0, -corner)]
+		]
+		for item: Array in pts:
+			var p: Vector2 = item[0]
+			draw_line(p, p + item[1], c, 1.6)
+			draw_line(p, p + item[2], c, 1.6)
+
 var root := Control.new()
 var play := Control.new()
 var overlay := Control.new()
 var stick := ThumbStick.new()
 var area: Label
 var hint: Label
+var hint_plate: PanelContainer
 var toast: Label
+var toast_plate: PanelContainer
 var phase: Button
 var inspect: Button
 var toast_timer := Timer.new()
@@ -42,54 +74,136 @@ func _ready() -> void:
 	theme.default_font_size = 16
 	theme.set_color("font_color", "Label", IVORY)
 	theme.set_color("font_color", "Button", IVORY)
-	theme.set_color("font_disabled_color", "Button", Color("#929589"))
-	for pair: Array in [["normal", "#14272ded"], ["hover", "#264048"], ["pressed", "#38534f"], ["disabled", "#172329cd"], ["focus", "#3f534c"]]:
-		theme.set_stylebox(pair[0], "Button", skin(Color(pair[1]), Color("#b292595e"), 9, 9))
+	theme.set_color("font_hover_color", "Button", GOLD_BRIGHT)
+	theme.set_color("font_pressed_color", "Button", GOLD_BRIGHT)
+	theme.set_color("font_disabled_color", "Button", Color("#8c9699b8"))
+	theme.set_stylebox("normal", "Button", skin(Color("#10222de8"), Color("#b8955a78"), 8, 9, 1, 3))
+	theme.set_stylebox("hover", "Button", skin(Color("#1c3442f2"), Color("#dfc083b8"), 8, 9, 1, 4))
+	theme.set_stylebox("pressed", "Button", skin(Color("#2a4245f8"), Color("#f2d699e0"), 8, 9, 2, 2))
+	theme.set_stylebox("disabled", "Button", skin(Color("#0d1820b8"), Color("#6b797e42"), 8, 9, 1, 0))
+	theme.set_stylebox("focus", "Button", skin(Color("#223a44f0"), Color("#e6c484c8"), 8, 9, 1, 3))
 	root.theme = theme
 	fill(root, play)
-	area = text_label("雾灯车站", 21, GOLD)
-	play.add_child(area)
-	area.position = Vector2(23, 18)
-	button_on(play, "背包", "bag", Vector2(57,44), Vector2(-135,16), Control.PRESET_TOP_RIGHT)
-	button_on(play, "手记", "journal", Vector2(57,44), Vector2(-72,16), Control.PRESET_TOP_RIGHT)
+
+	# Top-left nocturnal brass area plaque
+	var area_plate := PanelContainer.new()
+	area_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0a1620d4"), Color("#c8a46484"), 10, 14, 6))
+	play.add_child(area_plate)
+	area_plate.position = Vector2(18, 14)
+	var area_row := HBoxContainer.new()
+	area_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_row.add_theme_constant_override("separation", 8)
+	area_plate.add_child(area_row)
+	var dot := ColorRect.new()
+	dot.color = GOLD
+	dot.custom_minimum_size = Vector2(4, 16)
+	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_row.add_child(dot)
+	area = text_label("雾灯车站", 19, GOLD_BRIGHT)
+	area.autowrap_mode = TextServer.AUTOWRAP_OFF
+	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_row.add_child(area)
+
+	# Top-right compact utility pills
+	var bag_btn := button_on(play, "背包", "bag", Vector2(62, 40), Vector2(-146, 14), Control.PRESET_TOP_RIGHT)
+	var journal_btn := button_on(play, "手记", "journal", Vector2(62, 40), Vector2(-76, 14), Control.PRESET_TOP_RIGHT)
+	for top_btn: Button in [bag_btn, journal_btn]:
+		top_btn.add_theme_font_size_override("font_size", 15)
+		top_btn.add_theme_stylebox_override("normal", skin(Color("#0c1b25d8"), Color("#c8a46482"), 10, 6, 1, 4))
+		top_btn.add_theme_stylebox_override("hover", skin(Color("#19303de8"), Color("#e8c888c0"), 10, 6, 1, 4))
+		top_btn.add_theme_stylebox_override("pressed", skin(Color("#2a4245f2"), Color("#f2d699e0"), 10, 6, 1, 2))
+
+	# Bottom-left responsive virtual stick
 	play.add_child(stick)
 	stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	stick.position += Vector2(22, -133)
-	stick.size = Vector2(112,112)
-	phase = button_on(play, "引灯", "phase", Vector2(64,64), Vector2(-164,-96), Control.PRESET_BOTTOM_RIGHT)
-	inspect = button_on(play, "调查", "inspect", Vector2(78,78), Vector2(-88,-112), Control.PRESET_BOTTOM_RIGHT)
-	for button: Button in [phase, inspect]:
-		button.add_theme_font_size_override("font_size", 17)
-		for state: String in ["normal", "hover", "pressed", "disabled"]:
-			var round_style := theme.get_stylebox(state, "Button").duplicate() as StyleBoxFlat
-			round_style.set_corner_radius_all(35)
-			button.add_theme_stylebox_override(state, round_style)
-	hint = text_label("", 14)
+	stick.position += Vector2(20, -138)
+	stick.size = Vector2(118, 118)
+
+	# Bottom-right round tactile action buttons
+	phase = button_on(play, "引灯", "phase", Vector2(64, 64), Vector2(-168, -94), Control.PRESET_BOTTOM_RIGHT)
+	inspect = button_on(play, "调查", "inspect", Vector2(78, 78), Vector2(-90, -110), Control.PRESET_BOTTOM_RIGHT)
+	phase.add_theme_font_size_override("font_size", 16)
+	inspect.add_theme_font_size_override("font_size", 18)
+	set_phase_visual(false, false)
+	set_inspect_visual(false, "调查")
+
+	# Bottom-center focused target badge (auto-hides when empty)
+	hint_plate = PanelContainer.new()
+	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0a1620d8"), Color("#c8a4648a"), 13, 14, 4))
+	play.add_child(hint_plate)
+	hint_plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	hint_plate.offset_left = -110
+	hint_plate.offset_right = 110
+	hint_plate.offset_top = -46
+	hint_plate.offset_bottom = -16
+	hint_plate.hide()
+	hint = text_label("", 14, GOLD_BRIGHT)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.add_theme_color_override("font_shadow_color", Color.BLACK)
-	hint.add_theme_constant_override("outline_size", 5)
-	hint.add_theme_color_override("font_outline_color", Color("#0a161b"))
-	play.add_child(hint)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_left = 155
-	hint.offset_right = -178
-	hint.offset_top = -48
-	hint.offset_bottom = -19
-	toast = text_label("", 14, GOLD)
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_plate.add_child(hint)
+
+	# Top-center atmospheric notification ribbon (auto-hides when empty)
+	toast_plate = PanelContainer.new()
+	toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0b1822e0"), Color("#d4b17096"), 10, 14, 5))
+	play.add_child(toast_plate)
+	toast_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	toast_plate.offset_left = 186
+	toast_plate.offset_right = -160
+	toast_plate.offset_top = 15
+	toast_plate.offset_bottom = 53
+	toast_plate.hide()
+	toast = text_label("", 14, GOLD_BRIGHT)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.add_theme_constant_override("outline_size", 5)
-	toast.add_theme_color_override("font_outline_color", Color("#09171b"))
-	play.add_child(toast)
-	toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	toast.offset_left = 190
-	toast.offset_right = -150
-	toast.offset_top = 19
-	toast.offset_bottom = 61
+	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_plate.add_child(toast)
+
 	add_child(toast_timer)
 	toast_timer.one_shot = true
-	toast_timer.timeout.connect(func(): toast.text = "")
+	toast_timer.timeout.connect(func():
+		toast.text = ""
+		toast_plate.hide())
 	fill(root, overlay)
 	overlay.hide()
+
+func set_hint(text: String) -> void:
+	hint.text = text
+	hint_plate.visible = not text.is_empty()
+
+func set_phase_visual(lit: bool, is_echo: bool) -> void:
+	phase.disabled = false
+	phase.text = "回忆" if is_echo else "引灯"
+	var base := Color.WHITE if lit else Color(0.76, 0.80, 0.84, 0.82)
+	phase.set_meta("base_modulate", base)
+	phase.modulate = base
+	var normal_bg := Color("#4c371be8") if is_echo else (Color("#162c38e6") if lit else Color("#0c1820c8"))
+	var normal_edge := Color("#f2ce85e8") if is_echo else (Color("#cfa968b0") if lit else Color("#8a7c6066"))
+	var hover_bg := Color("#614722f2") if is_echo else Color("#203a47f0")
+	var press_bg := Color("#745529f8") if is_echo else Color("#2d4a52f5")
+	phase.add_theme_stylebox_override("normal", round_skin(normal_bg, normal_edge, 34, 2 if is_echo else 1, 5))
+	phase.add_theme_stylebox_override("hover", round_skin(hover_bg, Color("#f2d699e0"), 34, 2, 5))
+	phase.add_theme_stylebox_override("pressed", round_skin(press_bg, GOLD_BRIGHT, 34, 2, 2))
+	phase.add_theme_stylebox_override("disabled", round_skin(Color("#0d1820a8"), Color("#6b797e40"), 34, 1, 0))
+
+func set_inspect_visual(active: bool, label_text: String) -> void:
+	inspect.text = label_text
+	inspect.disabled = not active
+	inspect.set_meta("base_modulate", Color.WHITE)
+	inspect.modulate = Color.WHITE
+	if active:
+		inspect.add_theme_color_override("font_color", Color("#fff4d6"))
+		inspect.add_theme_stylebox_override("normal", round_skin(Color("#4c381de8"), Color("#e6c37ee8"), 40, 2, 6))
+		inspect.add_theme_stylebox_override("hover", round_skin(Color("#634925f4"), GOLD_BRIGHT, 40, 2, 7))
+		inspect.add_theme_stylebox_override("pressed", round_skin(Color("#78592cf8"), Color("#fff0c2"), 40, 2, 3))
+	else:
+		inspect.add_theme_color_override("font_color", Color("#9aa6aa99"))
+		inspect.add_theme_stylebox_override("normal", round_skin(Color("#0c1820b8"), Color("#7c878c48"), 40, 1, 2))
+	inspect.add_theme_stylebox_override("disabled", round_skin(Color("#0c1820a8"), Color("#6f7b803e"), 40, 1, 0))
 
 func update_safe_area() -> void:
 	if not OS.has_feature("android"):
@@ -104,15 +218,29 @@ func update_safe_area() -> void:
 	root.offset_right = (safe.end.x - display.x) * ratio.x
 	root.offset_bottom = (safe.end.y - display.y) * ratio.y
 
-static func skin(background: Color, edge: Color, radius: int, padding: int) -> StyleBoxFlat:
+static func skin(background: Color, edge: Color, radius: int, padding: int,
+	border := 1, shadow := 0) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = background
 	box.border_color = edge
-	box.set_border_width_all(1)
+	box.set_border_width_all(border)
 	box.set_corner_radius_all(radius)
+	if shadow > 0:
+		box.shadow_color = Color("#03090e94")
+		box.shadow_size = shadow
+		box.shadow_offset = Vector2(0, 2)
 	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		box.set_content_margin(side, padding)
 	return box
+
+static func pill_skin(background: Color, edge: Color, radius: int, pad_x: int, pad_y: int) -> StyleBoxFlat:
+	var box := skin(background, edge, radius, pad_y, 1, 4)
+	box.set_content_margin(SIDE_LEFT, pad_x)
+	box.set_content_margin(SIDE_RIGHT, pad_x)
+	return box
+
+static func round_skin(background: Color, edge: Color, radius: int, border := 1, shadow := 4) -> StyleBoxFlat:
+	return skin(background, edge, radius, 6, border, shadow)
 
 static func fill(parent: Control, child: Control) -> void:
 	parent.add_child(child)
@@ -179,7 +307,9 @@ func _input(event: InputEvent) -> void:
 
 func show_notice(message: String, duration := 3.8) -> void:
 	toast.text = message
-	toast_timer.start(duration)
+	toast_plate.visible = not message.is_empty()
+	if not message.is_empty():
+		toast_timer.start(duration)
 
 func close() -> void:
 	if is_instance_valid(opening):
@@ -211,13 +341,13 @@ func title_screen() -> void:
 
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0, .32, .52, .75, 1])
-	gradient.colors = PackedColorArray([Color("#050e14"), Color("#050e14ec"),
-		Color("#050e1499"), Color("#050e1410"), Color("#050e1420")])
+	gradient.offsets = PackedFloat32Array([0, .34, .54, .76, 1])
+	gradient.colors = PackedColorArray([Color("#050d14f2"), Color("#050e15e6"),
+		Color("#050e1488"), Color("#050e140e"), Color("#050e1422")])
 	var texture := GradientTexture2D.new()
 	texture.width = 256
 	texture.gradient = gradient
-	texture.fill_to = Vector2(1,0)
+	texture.fill_to = Vector2(1, 0)
 	shade.texture = texture
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fill(overlay, shade)
@@ -231,16 +361,19 @@ func title_screen() -> void:
 	menu.offset_bottom = -10
 	menu.alignment = BoxContainer.ALIGNMENT_CENTER
 	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	menu.add_theme_constant_override("separation", 6)
-	menu.add_child(text_label("雾灯町", 46, GOLD))
-	menu.add_child(text_label("第十三次钟声", 19))
+	menu.add_theme_constant_override("separation", 7)
+	var title_lbl := text_label("雾灯町", 46, GOLD_BRIGHT)
+	title_lbl.add_theme_color_override("font_shadow_color", Color("#03080de0"))
+	title_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	menu.add_child(title_lbl)
+	menu.add_child(text_label("第十三次钟声", 19, IVORY))
 	var rule := ColorRect.new()
-	rule.color = Color("#b2925966")
-	rule.custom_minimum_size = Vector2(84,1)
+	rule.color = Color("#cfa96894")
+	rule.custom_minimum_size = Vector2(96, 2)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	menu.add_child(rule)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 7)
+	body.add_theme_constant_override("separation", 8)
 	body.set_meta("title_actions", true)
 	menu.add_child(body)
 
@@ -252,7 +385,6 @@ func play_opening() -> void:
 	opening.mouse_filter = Control.MOUSE_FILTER_STOP
 	opening.z_index = 10
 
-
 func panel(title: String, dialogue := false, dismissible := true, bottom_sheet := false,
 	portrait: Texture2D = null, has_choices := false) -> VBoxContainer:
 	close()
@@ -263,67 +395,100 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color("#06121a24") if dialogue else Color("#07151ddc")
+	dim.color = Color("#050f161e") if dialogue else Color("#050f16d4")
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	var card := PanelContainer.new()
+	if dialogue and not has_choices:
+		dim.gui_input.connect(func(event: InputEvent):
+			if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+				action.emit("inspect"))
+
+	var card := Control.new()
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.anchor_top = (.55 if has_choices else .63) if dialogue else .36 if bottom_sheet else 0.0
+	card.anchor_top = (.54 if has_choices else .63) if dialogue else .34 if bottom_sheet else 0.0
 	card.anchor_bottom = 1.0
-	card.anchor_left = .06 if dialogue else .12 if bottom_sheet else .04
-	card.anchor_right = .94 if dialogue else .88 if bottom_sheet else .96
+	card.anchor_left = .05 if dialogue else .10 if bottom_sheet else .04
+	card.anchor_right = .95 if dialogue else .90 if bottom_sheet else .96
 	card.offset_left = 0.0
 	card.offset_right = 0.0
 	card.offset_top = 12 if not dialogue and not bottom_sheet else 0
 	card.offset_bottom = -8 if dialogue else -12
-	card.add_theme_stylebox_override("panel", skin(Color("#0d1d24eb") if dialogue else Color("#11242af9"),
-		Color("#c7a66ab0") if dialogue else Color("#a98b5490"), 11, 9 if dialogue else 12))
-	var shell: Container = card
+
+	var bg := PanelContainer.new()
+	bg.add_theme_stylebox_override("panel", skin(
+		Color("#0a1721f0") if dialogue else SLATE_PANEL,
+		Color("#d2ae6cc8") if dialogue else Color("#b8955aa8"),
+		10, 13 if dialogue else 15, 2 if dialogue else 1, 8))
+	fill(card, bg)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+
 	var structure := VBoxContainer.new()
-	structure.add_theme_constant_override("separation", 5 if dialogue else 7)
+	structure.add_theme_constant_override("separation", 5 if dialogue else 8)
 	structure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if dialogue and portrait:
 		var split := HBoxContainer.new()
-		split.add_theme_constant_override("separation", 11)
+		split.add_theme_constant_override("separation", 12)
 		split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		shell.add_child(split)
+		bg.add_child(split)
 		var portrait_box := PanelContainer.new()
 		portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		portrait_box.add_theme_stylebox_override("panel", skin(Color("#08141c"), Color("#c7a66ab8"), 7, 3))
+		portrait_box.add_theme_stylebox_override("panel", skin(Color("#07121a"), Color("#dfc083cc"), 7, 3, 2, 4))
 		split.add_child(portrait_box)
 		var avatar := TextureRect.new()
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(68, 68)
+		avatar.custom_minimum_size = Vector2(72, 72)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait_box.add_child(avatar)
 		split.add_child(structure)
 	else:
-		shell.add_child(structure)
+		bg.add_child(structure)
+
+	# Decorative inner brass frame & corner brackets cleanly positioned 5px inside card border
+	var frame := OrnateFrame.new()
+	frame.accent = Color("#dfc083a8" if dialogue else "#c8a46482")
+	frame.inset = 5.0
+	frame.corner = 9.0
+	fill(card, frame)
+
 	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 12)
+	header.add_theme_constant_override("separation", 10)
 	structure.add_child(header)
-	if portrait and not dialogue:
+	if dialogue:
+		var marker := ColorRect.new()
+		marker.color = GOLD_BRIGHT
+		marker.custom_minimum_size = Vector2(4, 15)
+		marker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(marker)
+	elif portrait:
 		var avatar := TextureRect.new()
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(39,39)
+		avatar.custom_minimum_size = Vector2(40, 40)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		header.add_child(avatar)
-	var heading := text_label(title, 17 if dialogue else 22, GOLD)
+	var heading := text_label(title, 17 if dialogue else 21, GOLD_BRIGHT)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	if dismissible:
 		close_button = Button.new()
 		close_button.text = "关闭"
+		close_button.custom_minimum_size = Vector2(64, 34)
+		close_button.add_theme_font_size_override("font_size", 15)
 		close_button.pressed.connect(func(): action.emit("close"))
 		header.add_child(close_button)
+
+	var divider := ColorRect.new()
+	divider.color = Color("#c8a46444")
+	divider.custom_minimum_size.y = 1
+	structure.add_child(divider)
+
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -331,39 +496,46 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	var sheet := MarginContainer.new()
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# Keep content clear of the overlaid vertical scrollbar on short landscape cards.
+	sheet.add_theme_constant_override("margin_top", 2)
 	sheet.add_theme_constant_override("margin_right", 14)
 	sheet.add_theme_constant_override("margin_bottom", 4)
 	scroll.add_child(sheet)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 9)
+	body.add_theme_constant_override("separation", 7 if dialogue else 9)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sheet.add_child(body)
 	footer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 9)
+	footer.add_theme_constant_override("separation", 10)
 	structure.add_child(footer)
 	footer.hide()
 	return body
 
 func paragraph(content: String, color := IVORY, host: Container = null) -> void:
-	(body if host == null else host).add_child(text_label(content, 16, color))
+	var lbl := text_label(content, 16, color)
+	lbl.add_theme_constant_override("line_spacing", 3)
+	(body if host == null else host).add_child(lbl)
 
 func option(caption: String, on_press: Callable, disabled := false, host: Container = null) -> Button:
 	var destination: Container = body if host == null else host
 	var result := Button.new()
 	result.text = caption
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.custom_minimum_size.y = (34 if dialog else 39) if destination == footer else 42
+	result.custom_minimum_size.y = (32 if dialog else 38) if destination == footer else (38 if dialog else 42)
 	result.disabled = disabled
 	result.pressed.connect(on_press)
 	if destination == footer:
-		result.custom_minimum_size.x = 118
+		result.custom_minimum_size.x = 110
 		footer.show()
+		if caption in ["继续", "确认", "使用"]:
+			result.add_theme_stylebox_override("normal", skin(Color("#4c381de8"), Color("#e2be79d8"), 8, 7, 1, 3))
+			result.add_theme_stylebox_override("hover", skin(Color("#634925f4"), GOLD_BRIGHT, 8, 7, 1, 4))
+			result.add_theme_stylebox_override("pressed", skin(Color("#78592cf8"), Color("#fff0c2"), 8, 7, 2, 2))
 	if destination.get_meta("title_actions", false) and destination.get_child_count() == 0:
-		result.add_theme_stylebox_override("normal", skin(Color("#594629"), Color("#c69e60"), 8, 8))
-		result.add_theme_stylebox_override("hover", skin(Color("#735b35"), Color("#dfba7c"), 8, 8))
+		result.add_theme_stylebox_override("normal", skin(Color("#543f21f0"), Color("#dfb872e8"), 8, 9, 2, 5))
+		result.add_theme_stylebox_override("hover", skin(Color("#6d522bf5"), GOLD_BRIGHT, 8, 9, 2, 5))
+		result.add_theme_stylebox_override("pressed", skin(Color("#806133f8"), Color("#fff0c2"), 8, 9, 2, 2))
 	destination.add_child(result)
 	return result
 
@@ -379,8 +551,11 @@ func illustration(art: Texture2D, height: float) -> void:
 func item_slot(grid: GridContainer, caption: String, art: Texture2D, open_item: Callable) -> void:
 	var slot := Button.new()
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot.custom_minimum_size.y = 75
+	slot.custom_minimum_size.y = 76
 	slot.tooltip_text = caption
+	slot.add_theme_stylebox_override("normal", skin(Color("#0d1e28e6"), Color("#b8955a6e"), 8, 6, 1, 2))
+	slot.add_theme_stylebox_override("hover", skin(Color("#19313ef2"), Color("#e2be79c8"), 8, 6, 1, 3))
+	slot.add_theme_stylebox_override("pressed", skin(Color("#2a4245f8"), GOLD_BRIGHT, 8, 6, 2, 1))
 	slot.pressed.connect(open_item)
 	grid.add_child(slot)
 	var stack := VBoxContainer.new()

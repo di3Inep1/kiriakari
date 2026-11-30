@@ -7,7 +7,7 @@ const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
 const SPEAKERS := ["澪", "栞", "莲", "凪婆婆"]
-const MOVE_TIME := .135
+const MOVE_TIME := .155
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
 	"ignition": ["第一簇火", "cg-first-flame", "这一次，是你亲手护住了灯火。"],
@@ -246,12 +246,7 @@ func current_zone() -> Dictionary:
 func refresh() -> void:
 	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
 	hud.area.text = current_zone().name
-	hud.area.size.x = 245
-	hud.phase.disabled = false
-	var phase_tint := Color.WHITE if rules.flag("lantern") else Color(0.68, 0.72, 0.73, 0.78)
-	hud.phase.set_meta("base_modulate", phase_tint)
-	hud.phase.modulate = phase_tint
-	hud.phase.text = "回忆" if rules.state.phase == "echo" else "引灯"
+	hud.set_phase_visual(rules.flag("lantern"), rules.state.phase == "echo")
 	score.echo = rules.state.phase == "echo"
 	update_focus()
 
@@ -269,10 +264,27 @@ func update_focus() -> void:
 				focused = object
 				front = from
 				break
-	hud.hint.text = "" if focused.is_empty() else actions.display_name(focused)
-	hud.inspect.disabled = focused.is_empty()
-	hud.inspect.text = "进入" if focused.get("mark") == "exit" else ("对话" if focused.has("character") else "调查")
+	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
+	var action_label := "进入" if focused.get("mark") == "exit" else ("对话" if focused.has("character") else "调查")
+	hud.set_inspect_visual(not focused.is_empty(), action_label)
 	map.set_focus(focused.get("id", ""), front, focused.has("character"))
+
+func doorway_slide(axis: Vector2i) -> Vector2i:
+	# Classic 2D RPG doorway corner-slide assist: if pushing into a wall right beside an exit doorway
+	# or a 1-tile framed passage (like the unlocked ticket gate), smoothly glide 1 tile sideways.
+	var perp := Vector2i(axis.y, axis.x)
+	for sign_dir: int in [-1, 1]:
+		var side := perp * sign_dir
+		var beside := from + side
+		var target := beside + axis
+		if not rules.is_open(rules.state.zone, beside) or not rules.is_open(rules.state.zone, target):
+			continue
+		if not rules.is_open(rules.state.zone, target + side):
+			return side
+		for object: Dictionary in current_zone().objects:
+			if object.get("mark", "") == "exit" and rules.can_investigate(object, target):
+				return side
+	return Vector2i.ZERO
 
 func _process(delta: float) -> void:
 	if not playing or app_paused:
@@ -295,6 +307,13 @@ func _process(delta: float) -> void:
 			if rules.is_open(rules.state.zone, from + axis):
 				destination = from + axis
 				progress = minf(remaining / MOVE_TIME, .999)
+			else:
+				var slide := doorway_slide(axis)
+				if slide != Vector2i.ZERO:
+					facing = LOCKS.find(slide)
+					rules.state.facing = facing
+					destination = from + slide
+					progress = minf(remaining / MOVE_TIME, .999)
 			update_focus()
 	if walk_save_dirty:
 		walk_save_elapsed += delta
