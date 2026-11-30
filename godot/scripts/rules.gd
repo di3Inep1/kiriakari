@@ -168,7 +168,7 @@ func restore(raw: Variant) -> bool:
 			if not id is String:
 				return false
 	for flag_key: Variant in raw.flags:
-		if not flag_key is String or not raw.flags[flag_key] is bool:
+		if not (flag_key is String or flag_key is StringName) or not raw.flags[flag_key] is bool:
 			return false
 	var loaded_solved: Array = raw.solved
 	var loaded_items: Array = raw.items
