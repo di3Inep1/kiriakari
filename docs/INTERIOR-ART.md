@@ -1,6 +1,8 @@
 # 生活化室内新增家具素材
 
-均由内置 image_gen 生成，原图透明通道保留，文件保存于 E:/jrpg/assets/。
+均由内置 image_gen 生成，原图透明通道保留。
+
+这些是**构建期源图**：文件已从 `assets/` 移到 `art-src/`（导入脚本读取，发布包不再分发原图）。本文及其它美术文档中写作 `assets/<源图>.png` 的路径，都按 `art-src/<源图>.png` 理解；导入产物仍在 `assets/interior-native-32.png`、`assets/interior-native-48.png`。
 
 ## interior-furnishings.png（4 列 × 3 行）
 
