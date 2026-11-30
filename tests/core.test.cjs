@@ -61,7 +61,47 @@ test('malformed saves cannot strand the player, inject markup, or bypass prerequ
 test('tile collision blocks walls and river water, not the bridge', () => {
   for (const zone of C.ZONES) { const m = M.maps[zone]; assert.equal(M.walkable(zone, ...m.spawn), true); assert.equal(M.walkable(zone, -1, 5), false); }
   assert.equal(M.walkable('river', 15, 15), false); assert.equal(M.walkable('river', 15, 11), true);
-  assert.equal(M.walkable('archive', 9, 7), false); assert.equal(M.walkable('station', 3, 6), false);
+  assert.equal(M.walkable('archive',4,4),false); assert.equal(M.walkable('station', 3, 6), false);
+});
+test('plants stay on land and bridge lamps stand on solid stone', () => {
+  for (const map of Object.values(M.maps)) {
+    for (const plant of map.scenery) {
+      const cell = Math.round(plant.y)*map.w + Math.round(plant.x);
+      assert.notEqual(map.materials[cell], 'water', `${map.id}: plant at ${plant.x},${plant.y}`);
+    }
+  }
+  const river = M.maps.river;
+  for (const {x,y} of river.lights.filter(light=>light.bridge)) {
+    assert.equal(river.materials[y*river.w+x], 'stone');
+    assert.equal(M.walkable('river',x,y), false);
+    assert.ok(river.props.some(prop=>prop.x===x&&prop.y===y&&prop.kind==='riverLamp'));
+  }
+  const memorial = river.props.find(prop=>prop.id==='river-name-stone');
+  assert.deepEqual(M.interactionCells('river',{support:memorial.id}),[{x:18,y:4}]);
+  assert.equal(M.walkable('river',18,5),true);
+  assert.equal(M.walkable('river',18,4),false);
+  assert.equal(M.walkable('river',18,8),true);
+  for(const x of [16,20])assert.equal(M.walkable('river',x,8),false);
+});
+test('clocktower trail opens with the archive and connects both entrances',()=>{
+  const s=C.newGame();
+  assert.equal(C.canVisit(s,'tower-trail'),false);
+  C.setFlag(s,'lantern');
+  for(const id of ['station','shrine','archive'])assert.equal(C.solvePuzzle(s,id,solutions[id]),true);
+  assert.equal(C.canVisit(s,'tower-trail'),true);
+  const trail=M.maps['tower-trail'];
+  for(const id of ['to-archive','to-tower']){
+    const [x,y]=trail.anchors[id];
+    assert.ok(M.findPath('tower-trail',{x:trail.spawn[0],y:trail.spawn[1]},{x,y},s.solved).length);
+  }
+  s.zone='tower-trail';s.player={x:12,y:7,facing:3};
+  assert.equal(C.restore(s).zone,'tower-trail');
+});
+test('archive evidence persists and the rebuilt reading aisles remain connected',()=>{
+  const s=C.newGame();C.setFlag(s,'lantern');C.solvePuzzle(s,'station',solutions.station);C.solvePuzzle(s,'shrine',solutions.shrine);s.zone='archive';
+  assert.match(C.objective(s)[1],/0 \/ 3/);for(const clue of ['archiveMail','archiveLamp','archiveGate'])assert.equal(C.addClue(s,clue),true);assert.match(C.objective(s)[1],/三份记录已找到/);
+  C.solvePuzzle(s,'archive',solutions.archive);C.addClue(s,'archiveAfterword');const restored=C.restore(s);assert.ok(restored.clues.includes('archiveAfterword'));assert.match(C.objective(restored)[1],/录音机/);
+  const map=M.maps.archive,from={x:map.spawn[0],y:map.spawn[1]};for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++)if(M.walkable('archive',x,y))assert.ok(x===from.x&&y===from.y||M.findPath('archive',from,{x,y}).length,'No isolated reading aisle');
 });
 test('every object, character and exit has a reachable adjacent tile', () => {
   const fs = require('node:fs'), vm = require('node:vm');
@@ -258,7 +298,21 @@ test('native interior sheets contain fixed complete sprite rectangles at both di
   assert.deepEqual(art.sizes,[32,48]);
   for(const [kind,def] of Object.entries(F.catalog)){
     const frames=art.sprites[kind];assert.equal(frames.length,Number.isInteger(def.completedSprite)?2:1);
-    for(const f of frames){assert.equal(f.w,def.w);assert.equal(f.h,def.h);assert.ok(f.w<=art.cell&&f.h<=art.cell);assert.ok(f.col<art.columns&&f.row<art.rows);}
+    const aw=Array.isArray(def.art)?def.art[0]:def.w,ah=Array.isArray(def.art)?def.art[1]:def.h;
+    // Drawn size may differ from the collision footprint, but must stay integral at every tile size.
+    assert.ok(Number.isInteger(aw*16)&&Number.isInteger(ah*16),kind+' art box must sit on a sixteenth of a cell so 32px and 48px frames stay integral');
+    for(const f of frames){assert.equal(f.w,aw);assert.equal(f.h,ah);assert.ok(f.col*art.cell+f.w<=art.columns*art.cell&&f.h<=art.cell);assert.ok(f.col<art.columns&&f.row<art.rows);}
   }
   for(const tile of art.sizes){const png=fs.readFileSync(path.join(__dirname,'../assets/interior-native-'+tile+'.png'));assert.equal(png.readUInt32BE(16),art.columns*art.cell*tile);assert.equal(png.readUInt32BE(20),art.rows*art.cell*tile);assert.equal(png[25],6);}
+});
+
+test('library reception has an accessible staff opening and distinct counter investigations',()=>{
+ const fs=require('node:fs'),vm=require('node:vm'),sandbox={KiriMaps:M};vm.runInNewContext(fs.readFileSync(require.resolve('../data.js'),'utf8'),sandbox);
+ const objs=sandbox.KiriData.zones.archive.objects,mail=objs.find(o=>o.id==='mail-page'),lamp=objs.find(o=>o.id==='lamp-page');
+ assert.ok(M.findPath('archive',{x:10,y:15},{x:4,y:12}).length);
+ for(const [x,y] of [[2,11],[2,12],[7,11],[7,12],[4,13]])assert.equal(M.walkable('archive',x,y),false);
+ assert.equal(M.canInvestigate('archive',{x:3,y:14,facing:3},mail),true);assert.equal(M.canInvestigate('archive',{x:3,y:14,facing:3},lamp),false);
+ assert.equal(M.canInvestigate('archive',{x:6,y:14,facing:3},lamp),true);assert.equal(M.canInvestigate('archive',{x:6,y:14,facing:3},mail),false);
+ const A=require('../interior-art.js'),frames=Object.values(A.sprites).flat();
+ for(let i=0;i<frames.length;i++)for(let j=i+1;j<frames.length;j++){const a=frames[i],b=frames[j];assert.equal(a.col*A.cell<b.col*A.cell+b.w&&a.col*A.cell+a.w>b.col*A.cell&&a.row*A.cell<b.row*A.cell+b.h&&a.row*A.cell+a.h>b.row*A.cell,false,'Atlas frames must not overlap, including wide counter');}
 });

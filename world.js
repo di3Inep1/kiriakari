@@ -10,7 +10,11 @@
   const craneImage=new Image();craneImage.src='assets/hanging-crane.png';
   const explorationImage=new Image();explorationImage.src='assets/exploration-props.png';
   const explorationCleared=new Image();explorationCleared.src='assets/exploration-props-cleared.png';
-  const nativeFurniture={};for(const size of [32,48]){const sheet=new Image();sheet.src='assets/interior-native-'+size+'.png?v=shrine-architecture-20261117';nativeFurniture[size]=sheet;}
+  const nativeFurniture={},towerFloors={};
+  for(const size of [32,48]){
+    const sheet=new Image();sheet.src='assets/interior-native-'+size+'.png?v=tower-drive-v2';nativeFurniture[size]=sheet;
+    const floor=new Image();floor.src='assets/tower-worn-floor-native-'+size+'.png';towerFloors[size]=floor;
+  }
   const nativeItems={};for(const size of [12,16]){const sheet=new Image();sheet.src='assets/item-icons-'+size+'.png';nativeItems[size]=sheet;}
   const floorGrains=new Image();floorGrains.src='assets/shrine-library-materials.png';
   const shrineHalls={};for(const size of [32,48]){const sheet=new Image();sheet.src='assets/shrine-hall-native-'+size+'.png';shrineHalls[size]=sheet;}
@@ -85,7 +89,7 @@
     timberCache.set(key,unit);return unit;
   }
   function groundMaterial(map,index){
-    if(map.id==='shrine'&&map.materials[index]==='stone')return 'shrine-stone';
+    if((map.id==='shrine'||map.id==='tower-trail')&&map.materials[index]==='stone')return 'shrine-stone';
     if(map.id==='archive'&&map.tiles[index]===31)return 'library-exit';
     if(map.id==='archive'&&map.materials[index]==='wood')return 'library-wood';
     if(map.id==='tower'&&map.materials[index]==='slate')return 'tower-stone';
@@ -104,10 +108,19 @@
     const b=tatamiBounds;map.tatami.forEach(mat=>pen.drawImage(tatamiImage,b.x,b.y,b.w,b.h,mat.x*size-originX,mat.y*size-originY,mat.width*size,mat.height*size));
   }
   function texture(pen, tile, x, y, size, material, originX=0,originY=0) {
-    if(material==='shrine-stone'&&shrinePaving[view.tile].naturalWidth){
+    const nativeFloor=material==='shrine-stone'?shrinePaving[view.tile]:material==='tower-stone'?towerFloors[view.tile]:null;
+    if(nativeFloor?.naturalWidth){
       let patterns=contextPatterns.get(pen);if(!patterns){patterns=new Map();contextPatterns.set(pen,patterns);}
-      const key='shrine-paving:'+size+':'+view.tile,source=shrinePaving[view.tile];
-      if(!patterns.has(key)){if(size===view.tile)patterns.set(key,pen.createPattern(source,'repeat'));else{const small=document.createElement('canvas');small.width=small.height=size*6;const p=small.getContext('2d');p.imageSmoothingEnabled=false;p.drawImage(source,0,0,small.width,small.height);patterns.set(key,pen.createPattern(small,'repeat'));}}
+      const key=material+':native:'+size+':'+view.tile;
+      if(!patterns.has(key)){
+        let source=nativeFloor;
+        if(size!==view.tile){
+          source=document.createElement('canvas');
+          source.width=source.height=Math.round(nativeFloor.naturalWidth*size/view.tile);
+          const p=source.getContext('2d');p.imageSmoothingEnabled=false;p.drawImage(nativeFloor,0,0,source.width,source.height);
+        }
+        patterns.set(key,pen.createPattern(source,'repeat'));
+      }
       const pattern=patterns.get(key);pattern.setTransform(new DOMMatrix().translate(-originX,-originY));pen.fillStyle=pattern;pen.fillRect(x,y,size,size);return;
     }
     if(material==='shrine-stone'||material==='library-wood'||material==='tower-stone'){
@@ -137,7 +150,7 @@
     pen.drawImage(source,(id%columns)*sw+inset,Math.floor(id/columns)*sh+inset,sw-inset*2,sh-inset*2,x,y,size,size);
   }
   function blendEdge(pen,map,x,y,px,py) {
-    if(map.id==='shrine')return; // The shrine uses a continuous two-sided moss fringe below.
+    if(map.id==='shrine'||map.id==='tower-trail')return; // These paths use the continuous moss fringe below.
     const index=y*map.w+x, material=map.materials[index], size=view.tile;
     if(material!=='stone'&&material!=='dirt') return;
     [[0,-1], [1,0], [0,1], [-1,0]].forEach(([dx,dy], side)=>{
@@ -152,7 +165,7 @@
     });
   }
   function drawShrineEdges(pen,map,size,originX=0,originY=0){
-    const source=shrineFringe[view.tile];if(map.id!=='shrine'||!source.naturalWidth)return;
+    const source=shrineFringe[view.tile];if(!['shrine','tower-trail'].includes(map.id)||!source.naturalWidth)return;
     // Draw after every ground cell: the fringe spans both sides of the boundary.
     // Its source position follows world coordinates, including opposite-facing edges.
     for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){
@@ -172,6 +185,75 @@
     // Small low-contrast scratches cover only a few pixels of an occasional tile.
     pen.strokeStyle='rgba(13,30,33,.12)';pen.lineWidth=1;pen.beginPath();pen.moveTo(fx,fy);
     pen.lineTo(fx+size*.075,fy+size*.025);pen.lineTo(fx+size*.12,fy-size*.02);pen.stroke();
+  }
+  function drawLateChapterGround(pen,map,size){
+    if(!['archive','tower','river'].includes(map.id))return;
+    const tile=size===32?32:48, sheet=nativeFurniture[tile], art=root.KiriInteriorArt;
+    if(!sheet.complete||!sheet.naturalWidth)return;
+    const frame=kind=>{
+      const entry=art.sprites[kind][0];
+      return {source:sheet,rect:{x:entry.col*art.cell*tile,y:entry.row*art.cell*tile,w:entry.w*tile,h:entry.h*tile}};
+    };
+    const strip=(kind,start,end,baseline)=>{
+      const image=frame(kind),width=image.rect.w/tile*size,height=image.rect.h/tile*size;
+      pen.save();
+      pen.beginPath();pen.rect(Math.round(start*size),Math.round((baseline-height/size)*size),Math.round((end-start)*size),height);pen.clip();
+      for(let x=Math.floor(start*size/width)*width;x<end*size;x+=width){
+        drawGridFrame(pen,image,x,Math.round(baseline*size-height),width,height);
+      }
+      pen.restore();
+    };
+    const verticalStrip=(kind,x,top,bottom,turn)=>{
+      pen.save();
+      pen.translate(Math.round(x*size),Math.round((turn>0?top:bottom)*size));
+      pen.rotate(turn*Math.PI/2);
+      strip(kind,0,bottom-top,.12);
+      pen.restore();
+    };
+    if(map.id==='river'){
+      const {x,y,w}=map.memorialPier,east=x+w;
+      strip('riverBankNorth',0,x,6.28);strip('riverBankNorth',east,map.w,6.28);
+      strip('riverBankSouth',0,map.w,16.62);
+      strip('stoneFooting',0,x,8.22);strip('stoneFooting',east,map.w,8.22);
+      strip('stoneFooting',0,map.w,14.28);
+      strip('bridgeRailing',1.5,x-.5,8.49);strip('bridgeRailing',east+.5,34.5,8.49);
+      strip('bridgeRailing',1.5,34.5,13.85);
+      verticalStrip('stoneFooting',x+.12,y+2,8.21,-1);
+      verticalStrip('stoneFooting',east-.12,y+2,8.21,1);
+      return;
+    }
+    if(map.id==='archive'){
+      strip('archiveSkirting',1,19,3.14);
+      strip('archiveSkirting',1,10,16.17);strip('archiveSkirting',11,19,16.17);
+      verticalStrip('archiveSkirting',2.06,3,16,-1);
+      verticalStrip('archiveSkirting',17.94,3,4,1);
+      verticalStrip('archiveSkirting',17.94,6,16,1);
+      return;
+    }
+    // Clip repeating masonry to the connected wall and keep the floor separate.
+    pen.save();
+    pen.beginPath();
+    for(let y=1;y<map.h-1;y++)for(let x=1;x<map.w-1;x++){
+      if(map.tiles[y*map.w+x]===22)pen.rect(x*size,y*size,size,size);
+    }
+    pen.clip();
+    pen.fillStyle='#303840';pen.fillRect(0,0,map.w*size,map.h*size);
+    const blocks=frame('towerMasonry');
+    for(let y=1;y<map.h;y+=2)for(let x=1;x<map.w;x+=5){
+      drawGridFrame(pen,blocks,x*size,y*size,5*size,2*size);
+    }
+    pen.restore();
+    const insideWidth=map.w-4,south=map.h-2;
+    pen.fillStyle='rgba(66,77,85,.45)';pen.fillRect(2*size,5*size,insideWidth*size,(south-5)*size);
+    const shade=pen.createLinearGradient(0,5*size,0,6.35*size);
+    shade.addColorStop(0,'rgba(7,13,19,.45)');shade.addColorStop(1,'rgba(7,13,19,0)');
+    pen.fillStyle=shade;pen.fillRect(2*size,5*size,insideWidth*size,1.35*size);
+    strip('stoneFooting',1,map.w-1,5.1);
+    const westDoor=map.anchors['to-tower-trail'][0],eastDoor=map.anchors['to-river'][0];
+    strip('stoneFooting',1,westDoor,south+.23);
+    strip('stoneFooting',westDoor+1,eastDoor,south+.23);
+    strip('stoneFooting',eastDoor+1,map.w-1,south+.23);
+    strip('stoneFooting',6.5,12.5,6.16);
   }
   function propFrame(prop,solved=[],progress={}){
     if(prop.atlas==='items'){const size=view.tile===32?12:16;return {source:nativeItems[size],sprite:prop.sprite,native:true,nativeItem:true,rect:{x:prop.sprite%4*size,y:Math.floor(prop.sprite/4)*size,w:size,h:size}};}
@@ -264,7 +346,7 @@
         pen.imageSmoothingEnabled=false;pen.clearRect(0,0,node.width,node.height);
         if(prop.grid||frame.nativeItem)drawGridFrame(pen,frame,0,0,node.width,node.height);else{const sw=source.naturalWidth/columns,sh=source.naturalHeight/rows;pen.drawImage(source,(sprite%columns)*sw+4,Math.floor(sprite/columns)*sh+4,sw-8,sh-8,0,0,256,256);}item.painted=key;
       }
-      if(prop.grid){const g=prop.grid;node.style.left=Math.round((g.x-view.x)*view.tile)+'px';node.style.top=Math.round((g.top-view.y)*view.tile)+'px';node.style.width=g.w*view.tile+'px';node.style.height=g.h*view.tile+'px';return;}
+      if(prop.grid){const g=prop.grid;node.style.left=Math.round((g.x-view.x)*view.tile)+'px';node.style.top=Math.round((g.top-view.y-(prop.drawLift||0))*view.tile)+'px';node.style.width=g.w*view.tile+'px';node.style.height=g.h*view.tile+'px';return;}
       const pose=root.KiriMaps.attachmentPose(map.id,prop),surface=root.KiriMaps.surfacePose(map.id,prop),p=surface?project(surface):pose?project({x:pose.x-.5,y:pose.bottomY-.92}):project(prop);
       node.style.left=p.x+'px';node.style.top=p.y+'px';
       if(thread){const a=project({x:pose.x-.5,y:pose.threadY-.92});thread.style.left=a.x+'px';thread.style.top=a.y+'px';thread.style.height=Math.max(0,(pose.bottomY-prop.size*.5-pose.threadY)*view.tile)+'px';}
@@ -299,7 +381,7 @@
   }
   function groundCacheKey(map,size){
     const ready=img=>!!(img&&img.complete&&img.naturalWidth);
-    return [map.id,size,ready(image),ready(stoneGrain),ready(woodGrain),ready(floorGrains),ready(stationKit),ready(tatamiImage),ready(shrinePaving[size]),ready(shrineFringe[size])].join('|');
+    return [map.id,size,ready(image),ready(stoneGrain),ready(woodGrain),ready(floorGrains),ready(stationKit),ready(tatamiImage),ready(shrinePaving[size]),ready(shrineFringe[size]),ready(nativeFurniture[size]),map.id==='tower'&&ready(towerFloors[size])].join('|');
   }
   // The static ground is baked once per zone and tile size, then blitted whole each frame.
   // Textures are anchored to world coordinates, so we bake at origin (0,0) and translate on blit.
@@ -312,6 +394,9 @@
       const idx=y*map.w+x,id=map.tiles[idx],px=x*size,py=y*size;
       const building=buildingAt(map,x,y);
       texture(pen,building?map.floor:id,px,py,size,building?'grass':groundMaterial(map,idx),0,0);
+      if(map.id==='river'&&map.materials[idx]==='water'){
+        pen.fillStyle='rgba(12,29,35,.22)';pen.fillRect(px,py,size,size);
+      }
       blendEdge(pen,map,x,y,px,py);
       fineWear(pen,map,x,y,px,py);
       if(map.materials[idx]!=='object'&&y>0&&[17,21,22,25,28].includes(map.tiles[(y-1)*map.w+x])){
@@ -320,6 +405,7 @@
       }
     }
     drawShrineEdges(pen,map,size,0,0);drawTatami(pen,map,size,0,0);drawPlatform(pen,map,size,0,0);
+    drawLateChapterGround(pen,map,size);
     // Keep recent scenes warm without retaining every desktop/mobile map bitmap.
     for(const oldKey of groundCache.keys())if(oldKey.startsWith(map.id+'|'+size+'|'))groundCache.delete(oldKey);
     groundCache.set(key,canvas);while(groundCache.size>4)groundCache.delete(groundCache.keys().next().value);return canvas;
@@ -348,13 +434,17 @@
     ctx.drawImage(bakeGround(map, view.tile), -originX, -originY);
     drawWater(ctx, map, time, originX, originY);
     ctx.fillStyle = phase === 'echo' ? 'rgba(226,210,174,.07)' : 'rgba(5,22,38,.22)'; ctx.fillRect(0, 0, view.width, view.height);
-    map.lights.forEach(({x,y})=>{
-      const p = project({ x, y: y - .35 }), radius = view.tile * 1.7;
-      if (p.x < -radius || p.x > view.width + radius || p.y < -radius || p.y > view.height + radius) return;
+    const clockRunning = solved.includes('tower');
+    const onBridge = progress.seen?.includes('bridge-crossing');
+    for(const {x,y,clockwork,bridge,radius:spread=1.7,power=(clockwork||bridge ? .42 : .20)} of map.lights){
+      if(clockwork&&!clockRunning)continue;
+      if(bridge&&!onBridge&&player.x<x-2)continue;
+      const p = project({ x, y: y - (bridge ? y===8?1.31:.95 : .35) }), radius = view.tile * spread;
+      if (p.x < -radius || p.x > view.width + radius || p.y < -radius || p.y > view.height + radius) continue;
       const gradient = ctx.createRadialGradient(p.x, p.y, 1, p.x, p.y, radius);
-      gradient.addColorStop(0, 'rgba(255,194,93,.20)'); gradient.addColorStop(1, 'rgba(255,194,93,0)');
+      gradient.addColorStop(0, `rgba(255,193,93,${power})`); gradient.addColorStop(1, 'rgba(255,194,93,0)');
       ctx.fillStyle = gradient; ctx.fillRect(p.x - radius, p.y - radius, radius * 2, radius * 2);
-    });
+    }
     drawBuildingLayer(map,phase);drawScenery(map,solved,progress);
   }
   function thumbnail(zone, output,solved=[],progress={}) {
@@ -363,7 +453,7 @@
     const pen = output.getContext('2d'); pen.imageSmoothingEnabled = false;
     if (!image.complete || !image.naturalWidth) return;
     map.tiles.forEach((tile, i) => {const x=i%map.w,y=Math.floor(i/map.w),building=buildingAt(map,x,y);texture(pen,building?map.floor:tile,x*size,y*size,size,building?'grass':groundMaterial(map,i));});
-    drawShrineEdges(pen,map,size);drawTatami(pen,map,size);drawPlatform(pen,map,size);
+    drawShrineEdges(pen,map,size);drawTatami(pen,map,size);drawPlatform(pen,map,size);drawLateChapterGround(pen,map,size);
     const layers=map.buildings.map(b=>({z:depth(b.frontY-.92),draw:()=>paintBuilding(pen,map,b,size,0,0)}));
     if(foliage.complete&&foliage.naturalWidth) {
       const sw=foliage.naturalWidth/4,sh=foliage.naturalHeight/4;
@@ -372,8 +462,8 @@
         pen.drawImage(foliage,p.sprite%4*sw,Math.floor(p.sprite/4)*sh,sw,sh,(p.x+.5)*size-extent*.5,(p.y+.92)*size-extent*.96,extent,extent);
       }}));
     }
-    map.props.filter(p=>root.KiriCore.inPhase(progress,p.phase)).forEach(p=>{const pose=root.KiriMaps.attachmentPose(zone,p),g=p.grid;layers.push({z:pose?depth(pose.building.frontY-.92,1):depth(root.KiriMaps.propGroundY(zone,p),p.surfaceOn?1:g?0:-1),draw:()=>{const frame=propFrame(p,solved,progress),{source,columns,rows,sprite}=frame;if(!source.complete||!source.naturalWidth)return;if(g){drawGridFrame(pen,frame,g.x*size,g.top*size,g.w*size,g.h*size);return;}if(frame.nativeItem){const extent=p.size*size,surface=root.KiriMaps.surfacePose(zone,p),x=(surface?surface.x+.5:p.x+.5)*size,y=(surface?surface.y+.92:p.y+.92)*size;drawGridFrame(pen,frame,x-extent/2,y-(surface?extent/2:extent),extent,extent);return;}const sw=source.naturalWidth/columns,sh=source.naturalHeight/rows,extent=p.size*size,x=pose?pose.x:p.x+.5,y=pose?pose.bottomY:p.y+.92;pen.drawImage(source,sprite%columns*sw+4,Math.floor(sprite/columns)*sh+4,sw-8,sh-8,x*size-extent*.5,y*size-extent*.985,extent,extent);}});});
+    map.props.filter(p=>root.KiriCore.inPhase(progress,p.phase)).forEach(p=>{const pose=root.KiriMaps.attachmentPose(zone,p),g=p.grid;layers.push({z:pose?depth(pose.building.frontY-.92,1):depth(root.KiriMaps.propGroundY(zone,p),p.surfaceOn?1:g?0:-1),draw:()=>{const frame=propFrame(p,solved,progress),{source,columns,rows,sprite}=frame;if(!source.complete||!source.naturalWidth)return;if(g){drawGridFrame(pen,frame,g.x*size,(g.top-(p.drawLift||0))*size,g.w*size,g.h*size);return;}if(frame.nativeItem){const extent=p.size*size,surface=root.KiriMaps.surfacePose(zone,p),x=(surface?surface.x+.5:p.x+.5)*size,y=(surface?surface.y+.92:p.y+.92)*size;drawGridFrame(pen,frame,x-extent/2,y-(surface?extent/2:extent),extent,extent);return;}const sw=source.naturalWidth/columns,sh=source.naturalHeight/rows,extent=p.size*size,x=pose?pose.x:p.x+.5,y=pose?pose.bottomY:p.y+.92;pen.drawImage(source,sprite%columns*sw+4,Math.floor(sprite/columns)*sh+4,sw-8,sh-8,x*size-extent*.5,y*size-extent*.985,extent,extent);}});});
     layers.sort((a,b)=>a.z-b.z).forEach(layer=>layer.draw());
   }
-  root.KiriRenderer = { view, resize, draw, project, unproject, thumbnail, depth, assetsReady:()=>[image,foliage,mountedImage,worldProps,stoneGrain,stationKit,craneImage,explorationImage,explorationCleared,...Object.values(nativeFurniture),...Object.values(nativeItems),...Object.values(shrinePaving),...Object.values(shrineFringe),...Object.values(shrineHalls),floorGrains,woodGrain,tatamiImage].every(i=>i.complete&&i.naturalWidth>0)&&!!root.KiriLighting?.assetsReady() };
+  root.KiriRenderer = { view, resize, draw, project, unproject, thumbnail, depth, assetsReady:()=>[image,foliage,mountedImage,worldProps,stoneGrain,stationKit,craneImage,explorationImage,explorationCleared,...Object.values(towerFloors),...Object.values(nativeFurniture),...Object.values(nativeItems),...Object.values(shrinePaving),...Object.values(shrineFringe),...Object.values(shrineHalls),floorGrains,woodGrain,tatamiImage].every(i=>i.complete&&i.naturalWidth>0)&&!!root.KiriLighting?.assetsReady() };
 })(globalThis);

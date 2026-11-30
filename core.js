@@ -8,10 +8,10 @@
   const VERSION = 2;
   const Maps = typeof module === 'object' && module.exports ? require('./maps.js') : globalThis.KiriMaps;
   const MAP_ZONES = ['station', 'town', 'shrine', 'archive', 'tower', 'river'];
-  const ZONES = [...MAP_ZONES,'station-office','town-workshop'];
+  const ZONES = [...MAP_ZONES,'station-office','town-workshop','tower-trail'];
   const PUZZLES = ['station', 'shrine', 'archive', 'tower'];
   const MEMORIES = ['photo', 'crane', 'tape', 'names'];
-  const CLUES = ['date', 'lanternOrder', 'chronology', 'clockMarks','dutyLog','repairRecipe','rescueRoute','festivalNotice'];
+  const CLUES = ['date', 'lanternOrder', 'chronology', 'clockMarks','dutyLog','repairRecipe','rescueRoute','festivalNotice','archiveMail','archiveLamp','archiveGate','archiveAfterword'];
   const FLAGS = ['lantern', 'promisedRen', 'helpedNagi', 'heardShiori', 'truth','renMet','lampFound','matchesFound','nagiMet','repairRequested','threadTaken','parcelTaken','parcelDelivered','windTried','shelteredFlame'];
   const ITEMS=['guideLamp','lockerKey','dryMatches','redThread','waterJar','ricePaste','oldParcel','routeCard'];
   const ENDINGS = ['departure', 'keeper', 'nameless', 'dawn'];
@@ -25,7 +25,7 @@
     if(zone==='town-workshop')return state.solved.includes('station');
     if (zone === 'town' || zone === 'shrine') return state.solved.includes('station');
     if (zone === 'archive') return state.solved.includes('shrine');
-    if (zone === 'tower') return state.solved.includes('archive');
+    if (zone === 'tower' || zone === 'tower-trail') return state.solved.includes('archive');
     if (zone === 'river') return state.solved.includes('tower');
     return false;
   }
@@ -120,8 +120,14 @@
       if(state.zone==='town-workshop'&&state.flags.repairRequested&&!state.flags.helpedNagi)return ['第二章 · 断线的纸灯',!hasItem(state,'redThread')?'在东侧民居的针线篮寻找红线。现世看不见时，试试引灯。':!hasItem(state,'ricePaste')?(hasItem(state,'waterJar')?'把清水带到铺内的糨糊台，在背包中使用，或调查台上的米糊碗。':'到主街南边的石井取清水，再回铺内调开米糊。'):'红线与米糊已经备好。面向修灯台使用材料，或调查纸灯；也可稍后再来。'];
       return ['第二章 · 灯火记得归路',state.clues.includes('lanternOrder')?'归舟歌已记下。沿主街往北，到月见神社调查祭灯台。':'沿主街往北进入月见神社。用引灯调查绘马架，寻找归舟歌；修灯可以稍后回来完成。'];
     }
-    if (!state.solved.includes('archive')) return ['第三章 · 被划去的那一页', '前往旧校书库，重排祭典之夜的四份记录。'];
-    if (!state.solved.includes('tower')) return ['第四章 · 第十三次钟声', '登上钟楼，读懂回忆里的刻痕，让时间重新流动。'];
+    if (!state.solved.includes('archive')){const found=['archiveMail','archiveLamp','archiveGate'].filter(id=>state.clues.includes(id)).length;return ['第三章 · 被划去的那一页',state.zone==='archive'?(found<3?`调查书库的寄信登记、借灯簿和旧闸报告（${found} / 3）。褪色墨迹需要引灯，值日手记留着记录柜的用法。`:'三份记录已找到。到北侧记录柜，把寄信、借灯、开闸、敲钟排回原来的先后。'):'旧校书库已开放。沿灯见街向东，寻找祭典之夜散落的记录。'];}
+    if(state.zone==='archive'&&!state.memories.includes('tape'))return ['第三章 · 没说完的话','记录柜已经打开。用引灯调查柜里的最后一页，再听东南阅览桌的录音机；通往钟楼的门也已开放。'];
+    if (!state.solved.includes('tower')){
+      if(state.zone==='tower')return ['第四章 · 第十三次钟声','试拨钟芯，看看哪些轮会一起转。用引灯读清守钟人的手记，再启动钟芯。'];
+      if(state.zone==='tower-trail')return ['第四章 · 第十三次钟声','沿林间石径上行，钟楼入口在小路尽头。'];
+      return ['第四章 · 第十三次钟声','从书库东侧出去，沿林间小路前往钟楼。'];
+    }
+    if (state.zone==='river') return ['终章 · 在天亮以前',state.memories.includes('names')?'沿桥去见栞。作出选择前，仍可循手记补齐旧事。':'桥中央向北的纪念台立着姓名碑。可以用引灯调查，再继续沿桥去见栞。'];
     return ['终章 · 在天亮以前', '前往渡灯桥作出选择。离开前，还可以寻找遗漏的回忆。'];
   }
   function restore(raw) {

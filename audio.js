@@ -44,6 +44,16 @@
     },
     phase(value) { echo = value; this.tone(echo ? 659.25 : 440, 2, .16); },
     chime() { [0, 4, 7, 12].forEach((note, i) => this.tone(440 * 2 ** (note / 12), 2.8, .15, i * .16)); },
+    clockStart() {
+      this.tone(110, .42, .23, 0, 'triangle');
+      this.tone(160, .18, .13, .23, 'triangle');
+      this.tone(125, .21, .13, .61, 'triangle');
+    },
+    bell() {
+      this.tone(146.83, 3.8, .42);
+      this.tone(311, 2.9, .17);
+      this.tone(466, 1.7, .10);
+    },
     click() { this.tone(880, .12, .06); }
   };
   document.addEventListener('visibilitychange', () => {

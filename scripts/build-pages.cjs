@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const root = path.resolve(__dirname, '..');
-const out = path.join(root, 'dist');
+const out = process.argv[2] ? path.resolve(process.argv[2]) : path.join(root, 'dist');
 const files = ['index.html', 'style.css', 'scenery.js', 'furniture.js', 'interior-art.js', 'maps.js', 'movement.js', 'core.js', 'data.js', 'exploration.js', 'world.js', 'audio.js', 'lighting.js', 'game.js'];
 fs.mkdirSync(out, { recursive: true });
 for (const name of files) fs.copyFileSync(path.join(root, name), path.join(out, name));

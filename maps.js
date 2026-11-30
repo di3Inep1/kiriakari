@@ -66,22 +66,76 @@
   furniture.place(m,'shrine-altar','shrineAltar',13,13);
   m.put(19, 15, 10, true);
   [[3, 4], [22, 4], [2, 14], [24, 14], [4, 21], [23, 21]].forEach(([x, y]) => m.put(x, y, 33, true));
-  m = create('archive', 26, 22, 4, [13, 18]); m.border(15); m.rect(1, 1, 24, 2, 17, true); m.rect(2, 3, 22, 1, 21, true);
-  m.rect(2, 4, 2, 14, 21, true); m.rect(22, 7, 2, 11, 21, true); m.rect(9, 7, 3, 2, 21, true); m.rect(14, 11, 3, 2, 21, true);
-  m.rect(1, 20, 24, 1, 17, true); m.put(13, 20, 31); m.put(23, 5, 61); m.put(13, 5, 49, true);
-  m.prop('ledger-desk',1,7,14,2.15,[[-1,0],[0,0],[1,0]]);
-  m.prop('recorder-desk',2,19,15,2.15,[[-1,0],[0,0],[1,0]]);
-  m.put(6, 16, 48, true); m.put(19, 8, 48, true); m.put(12, 2, 63, true); m.put(6, 5, 40, true); m.put(20, 5, 40, true);
-  m = create('tower', 24, 22, 3, [12, 18]); m.border(15); m.rect(1, 1, 22, 3, 22, true); m.put(12, 2, 63, true);
-  m.rect(2, 5, 1, 13, 22, true); m.rect(21, 5, 1, 13, 22, true);
-  [6, 10, 14].forEach(y => { m.put(3, y, 46, true); m.put(20, y, 46, true); });
-  m.put(12, 5, 53, true); m.put(12, 7, 46, true); m.put(6, 12, 43, true); m.put(17, 13, 3, true);
-  m.rect(10, 11, 4, 6, 5); m.put(12, 14, 62); m.put(6, 20, 61); m.put(20, 18, 61); m.put(5, 5, 40, true); m.put(18, 5, 40, true);
-  [[8,10],[16,10],[8,17],[16,17]].forEach(([x,y]) => m.put(x,y,40,true));
+  m = create('archive',20,18,4,[10,15]);m.border(15);m.rect(1,1,18,2,17,true);m.rect(1,3,1,13,17,true);m.rect(18,3,1,13,17,true);m.rect(1,16,18,1,17,true);m.put(10,16,31);m.put(17,5,61);
+  // Continuous central aisle; storage west, registration southwest, reading east.
+  m.areas={stacks:{x:2,y:3,width:6,height:6},registration:{x:2,y:10,width:6,height:4},reading:{x:12,y:6,width:6,height:9},aisle:{x:8,y:3,width:4,height:13}};
+  [4,8].forEach((y,row)=>[2,4,6].forEach((x,col)=>furniture.place(m,'book-bank-'+row+'-'+col,'libraryShelf',x,y)));
+  furniture.place(m,'archive-case','recordCabinet',13,4);
+  furniture.place(m,'ledger-desk','readingDeskSet',12,6);furniture.place(m,'recorder-desk','recordingDeskSet',12,12);
+  furniture.place(m,'library-front-desk','libraryReception',2,11);
+  furniture.place(m,'librarian-chair','readingChairSouth',5,12);
+  furniture.place(m,'return-trolley','bookTrolley',2,5);
+  furniture.place(m,'shelf-ladder','bookLadder',7,5);
+  furniture.place(m,'gate-files','cardCatalogue',3,10);
+  furniture.place(m,'library-bulletin','libraryBoard',9,2);
+  furniture.place(m,'library-window-west','shojiWindow',11,1);furniture.place(m,'library-window-east','shojiWindow',16,1);
+  [2,14].forEach((x,i)=>{furniture.place(m,'library-wall-light-'+i,'wallLamp',x,1);m.lights.push({x,y:1.4});});
+  furniture.place(m,'library-clock','wallClock',8,1);
+  furniture.place(m,'library-fern','fern',17,15);furniture.place(m,'library-fern-west','fern',3,15);
+  [[15,6],[12,9],[15,9],[15,12]].forEach(([x,y],i)=>furniture.place(m,'empty-reading-'+i,'emptyReadingSet',x,y));
+  m.put(17,5,4);
+  furniture.place(m,'archive-tower-door','archiveDoor',18,4);
+  m.anchors={'to-tower-trail':[17,5],'to-town':[10,16]};
+  Object.entries({records:'archive-case','last-page':'archive-case',ledger:'ledger-desk',tape:'recorder-desk','recorder-present':'recorder-desk','mail-page':'library-front-desk','lamp-page':'library-front-desk','gate-page':'gate-files','archive-board':'library-bulletin'}).forEach(([id,support])=>{const prop=m.props.find(p=>p.id===support);m.anchors[id]=[prop.x,prop.y];});
+  m = create('tower', 19, 16, 3, [6, 13]);
+  m.border(15);
+  m.rect(1,1,17,4,22,true);
+  m.rect(1,5,1,10,22,true);m.rect(17,5,1,10,22,true);
+  m.rect(1,14,17,1,22,true);
+  m.put(4,14,3);m.put(14,14,3);
+  furniture.place(m,'clockwork-engine','towerClockwork',7,5);
+  furniture.place(m,'clockwork-window','towerWindow',8,1);
+  furniture.place(m,'clockwork-notes','towerLedger',6,8);
+  furniture.place(m,'clockwork-service-bench','maintenanceBench',3,8);
+  furniture.place(m,'clockwork-tool-cubby','clockToolCabinet',2,6);
+  furniture.place(m,'clock-spare-weight','clockCounterweight',13,6);
+  furniture.place(m,'clockwork-chain-guard','towerChainGuard',13,3);
+  furniture.place(m,'tower-archive-door','towerDoor',4,13);
+  furniture.place(m,'tower-river-door','towerDoor',14,13);
+  furniture.place(m,'tower-entry-lamp','wallLamp',2,3);
+  furniture.place(m,'tower-service-lamp','wallLamp',5,3);
+  furniture.place(m,'tower-south-lamp','wallLamp',12,14);
+  m.lights.push({x:2,y:3,radius:1.4,power:.12},{x:5,y:3,radius:1.5,power:.14},{x:12,y:14,radius:1.5,power:.12});
+  m.lights.push({x:9,y:5,radius:3.7,power:.57,clockwork:true},{x:13,y:6,radius:1.75,power:.22,clockwork:true});
+  m.anchors={'tower-shiori':[13,9],'to-tower-trail':[4,14],'to-river':[14,14]};
+  for(const [id,support] of Object.entries({gears:'clockwork-engine',marks:'clockwork-notes',counterweight:'clock-spare-weight','clock-tools':'clockwork-tool-cubby'})){
+    const prop=m.props.find(p=>p.id===support);
+    m.anchors[id]=[prop.x,prop.y];
+  }
   m = create('river', 36, 20, 7, [5, 11]); m.rect(0, 0, 36, 6, 1, true); m.rect(0, 16, 36, 4, 1, true);
-  m.rect(1, 9, 34, 4, 2); m.rect(1, 8, 34, 1, 56, true); m.rect(1, 13, 34, 1, 56, true);
-  m.rect(10, 5, 3, 4, 61); m.put(11, 5, 45, true); m.put(26, 11, 2, true);
-  [4, 16, 28, 33].forEach(x => { m.put(x, 8, 40, true); m.put(x, 13, 40, true); });
+  m.rect(0,8,36,6,2);
+  m.rect(0,8,1,6,2,true);m.rect(35,8,1,6,2,true);
+  const pier={x:17,y:4,w:3,d:5};
+  m.memorialPier=pier;
+  const east=pier.x+pier.w;
+  m.rect(pier.x,pier.y,pier.w,1,1);
+  m.rect(pier.x,pier.y+1,pier.w,pier.d-1,2);
+  const memorial=furniture.place(m,'river-name-stone','riverMemorial',pier.x,pier.y);
+  m.anchors={names:[memorial.x,memorial.y],'river-shiori':[26,11],'to-town':[2,11],'to-tower':[33,11]};
+  const bridgeLamps=new Set([4,12,24,32]);
+  for(const y of [8,13]){
+    for(let x=1;x<35;x++){
+      if(y===8&&x>=pier.x&&x<east)continue;
+      if(bridgeLamps.has(x)){
+        furniture.place(m,`crossing-lamp-${x}-${y}`,'riverLamp',x,y).drawLift=y===8?.49:.13;
+        m.lights.push({x,y,bridge:true});
+        continue;
+      }
+      if(x===34||(y===8&&x===pier.x-1))furniture.place(m,`crossing-end-${x}-${y}`,'riverRailEndReverse',x,y).drawLift=y===8?.36:0;
+      else if(x===1||(y===8&&x===east))furniture.place(m,`crossing-end-${x}-${y}`,'riverRailEnd',x,y).drawLift=y===8?.36:0;
+      else m.solids[y*m.w+x]=true;
+    }
+  }
   // Each placement names a prefab and its top-left floor cell. No independent scaling.
   const furnish=(id,kind,x,y,anchor)=>{const prop=furniture.place(m,id,kind,x,y);if(anchor)m.anchors[anchor]=[prop.x,prop.y];return prop;};
   const wallLight=(id,x)=>{furnish(id,'wallLamp',x,2);m.lights.push({x,y:2});};
@@ -127,6 +181,17 @@
   furnish('workshop-shoji-window','shojiWindow',4,1);
   furnish('workshop-pattern-board','routeBoard',8,1);
   furnish('workshop-entry-fern','fern',7,8);
+  m = create('tower-trail',18,18,1,[4,15]);
+  m.border(34);
+  m.rect(3,15,4,2,2);m.rect(6,11,2,5,2);
+  m.rect(6,10,4,2,2);m.rect(8,8,2,3,2);m.rect(8,7,6,2,2);
+  m.rect(11,6,3,2,2);
+  furniture.place(m,'tower-trail-facade','towerFacade',10,4);
+  const libraryRear=m.house(1,11,5,4,18,'trail-library-rear');
+  m.solids[libraryRear.door.y*m.w+libraryRear.door.x]=false;
+  m.put(10,9,43,true);
+  [[5,15],[14,7]].forEach(([x,y])=>m.put(x,y,40,true));
+  m.anchors={'to-archive':[libraryRear.door.x,libraryRear.door.y],'to-tower':[12,6],'trail-sign':[10,9]};
   // Furniture is a transparent layer over the actual floor, never a baked floor tile.
   const detached = {40:[0,1.3],41:[7,1.35],43:[1,1.2],45:[2,1.25],46:[3,1.2],48:[4,1.5],49:[5,1.5],53:[6,1.25]};
   Object.values(maps).forEach(map=>{
@@ -137,7 +202,7 @@
       const counts=new Map();neighbors.forEach(t=>counts.set(t,(counts.get(t)||0)+1));
       const floor=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]??map.floor;
       map.tiles[i]=floor;map.props.push({id:`prop-${x}-${y}`,atlas:'world',sprite,x,y,size});
-      if(tile===40) map.lights.push({x,y});
+      if(tile===40&&!map.lights.some(light=>light.x===x&&light.y===y)) map.lights.push({x,y});
     });
   });
   const scenery = typeof module === 'object' && module.exports ? require('./scenery.js') : globalThis.KiriScenery;
@@ -165,6 +230,7 @@
   function interactionCells(zone,object){
     const prop=maps[zone].props.find(p=>p.id===object.support),g=prop?.grid;
     if(prop?.surfaceOn){const p=surfacePose(zone,prop);if(p)return [{x:Math.floor(p.x+.5),y:Math.floor(p.y+.92)}];}
+    if(g&&(object.interaction||prop.interaction)){const r=object.interaction||prop.interaction,cells=[];for(let y=0;y<r.d;y++)for(let x=0;x<r.w;x++)cells.push({x:g.x+r.x+x,y:g.y+r.y+y});return cells;}
     if(g){const cells=[];for(let y=g.d?g.y:g.y+g.h-1;y<(g.d?g.y+g.d:g.y+g.h);y++)for(let x=g.x;x<g.x+g.w;x++)cells.push({x,y});return cells;}
     return prop?.cells||[{x:object.x,y:object.y}];
   }
@@ -192,10 +258,14 @@
     const prop=maps[zone].props.find(p=>p.id===object.support),pose=prop&&attachmentPose(zone,prop);
     const surface=prop&&surfacePose(zone,prop);if(surface)return surface;
     if(pose)return {x:pose.x-.5,y:pose.bottomY-.92-prop.size*.45};
-    if(prop?.grid){const g=prop.grid,f=prop.focus||[.5,.4];return {x:g.x+g.w*f[0]-.5,y:g.top+g.h*f[1]-.92};}
+    if(prop?.grid){const g=prop.grid,f=object.focus||prop.focus||[.5,.4];return {x:g.x+g.w*f[0]-.5,y:g.top+g.h*f[1]-.92};}
     return {x:object.x+(object.focusOffset?.x||0),y:object.y+(object.focusOffset?.y||0)};
   }
-  function propGroundY(zone,prop){const parent=prop.surfaceOn&&maps[zone].props.find(p=>p.id===prop.surfaceOn),g=prop.grid||parent?.grid;return g?g.y+(g.d||1)-.92:prop.y;}
+  function propGroundY(zone,prop){
+    const parent=prop.surfaceOn&&maps[zone].props.find(p=>p.id===prop.surfaceOn);
+    const support=parent||prop,g=support.grid;
+    return g?g.y+(g.d||1)-(support.walkableForeground||0)-.92:prop.y;
+  }
   function surfacePose(zone,prop){const parent=prop.surfaceOn&&maps[zone].props.find(p=>p.id===prop.surfaceOn),g=parent?.grid;if(!g)return null;const [x,y]=prop.surfaceAnchor||[.5,.5];return {x:g.x+g.w*x-.5,y:g.top+g.h*y-.92};}
   return { LAYOUT_VERSION,maps,walkable,findPath,approach,nearestFloor,attachmentPose,focusPoint,frontCell,interactionCells,canInvestigate,propGroundY,surfacePose };
 });

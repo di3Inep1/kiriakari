@@ -13,13 +13,15 @@
   let dialogueLines = [], dialogueIndex = 0, dialogueEnd = null, typeTimer = null, typing = false, currentText = '';
   let toastTimer = null, splashTimer = null, transitionTimer = null, transitioning = false, puzzle = null, storageWarning = false;
   const keys = new Set();
+  const moveStick = $('move-stick');
+  let stickPointer = null, stickDirection = null;
   const settings = Object.assign({ sound: false, instantText: false, particles: true }, read(KEYS.settings) || {});
   const motionPreference=window.matchMedia('(prefers-reduced-motion: reduce)');
   const touchLayout=window.matchMedia('(max-width: 700px), (pointer: coarse)');
   function controlText(text){
     if(!touchLayout.matches)return text;
     return text.replace(/按 Q[ \t]*/g,'轻触「引灯」').replace(/按 M[ \t]*/g,'轻触顶部「地图」').replace(/按 B[ \t]*/g,'轻触顶部「背包」')
-      .replace('使用 WASD 或方向键移动，面向物件后按 E 调查。','使用屏幕方向键移动，面向物件后轻触「调查」。')
+      .replace('使用 WASD 或方向键移动，面向物件后按 E 调查。','拖动摇杆移动，面向物件后轻触「调查」。')
       .replace('任意时刻也可按 E 显示全文','也可轻触对话中的「显示全文」');
   }
   function syncPhaseControls(){
@@ -31,7 +33,7 @@
     $('phase-button').title=touchLayout.matches?'轻触切换现世 / 回忆':'切换现世 / 回忆（Q）';
     $('touch-phase-label').textContent=lit?(echo?'返回现世':'照见回忆'):'未点亮';
     $('touch-phase').setAttribute('aria-label',lit?(echo?'收起引灯，返回现世':'使用引灯，照见回忆'):'引灯尚未点亮');
-    $('world').setAttribute('aria-label',touchLayout.matches?'游戏场景。使用屏幕方向键移动，轻触调查；点亮后轻触引灯切换回忆，也可以轻触场景。':'游戏场景。使用方向键或 WASD 移动，E 调查，Q 切换回忆，也可以点击场景。');
+    $('world').setAttribute('aria-label',touchLayout.matches?'游戏场景。拖动摇杆移动，轻触调查；点亮后轻触引灯切换回忆，也可以轻触场景。':'游戏场景。使用方向键或 WASD 移动，E 调查，Q 切换回忆，也可以点击场景。');
   }
   touchLayout.addEventListener('change',()=>{syncPhaseControls();if(state&&screen==='play'){renderHUD();updateNearest();}});
   let reducedMotion=motionPreference.matches;
@@ -66,7 +68,7 @@
   }
   function setScreen(next) {
     clearTimeout(toastTimer); $('toast-region').replaceChildren();
-    screen = next; keys.clear(); target = null; pendingObject = null; nearest = null; route = []; Move.reset(motion);movementSavePending=false;
+    screen = next; clearMovementInput(); target = null; pendingObject = null; nearest = null; route = []; Move.reset(motion);movementSavePending=false;
     $('title-screen').hidden = next !== 'title'; $('game-screen').hidden = next !== 'play'; $('ending-screen').hidden = next !== 'ending';
     document.title = next === 'ending' && state?.ending ? `${D.endings[state.ending].name} · 雾灯町` : '雾灯町：第十三次钟声';
   }
@@ -98,6 +100,7 @@
   function renderWorld() {
     const zone = D.zones[state.zone], echo = state.phase === 'echo';
     $('world').classList.toggle('echo', echo);
+    $('world').classList.toggle('tower-powered',state.zone==='tower'&&state.solved.includes('tower'));
     $('world-background').style.backgroundPosition = `${zone.atlas[0] * 100}% ${zone.atlas[1] * 50}%`;
     $('zone-name').textContent = zone.name; $('zone-reading').textContent = zone.reading; $('zone-sub').textContent = zone.sub;
     syncPhaseControls();
@@ -121,7 +124,7 @@
     });
     nearest = null; updatePlayer(false); updateNearest();
   }
-  function visibleObjects() { return D.zones[state.zone].objects.filter(obj => C.inPhase(state,obj.phase)).map(obj=>({...obj,name:KiriExploration.objectName(state,obj)})); }
+  function visibleObjects() { return D.zones[state.zone].objects.filter(obj => C.inPhase(state,obj.phase)&&(!obj.requiresSolved||state.solved.includes(obj.requiresSolved))&&(!obj.hideWhenSolved||!state.solved.includes(obj.hideWhenSolved))).map(obj=>({...obj,name:KiriExploration.objectName(state,obj)})); }
   function updatePlayer(walking, visual = state?Move.visual(motion,state.player):null) {
     if (!state) return;
     const player = $('player'), point = R.project(visual); player.style.left = point.x + 'px'; player.style.top = point.y + 'px';
@@ -175,18 +178,22 @@
   function clearTarget(stopStep=true) { target = null; pendingObject = null; route = []; if(stopStep)Move.reset(motion); $('click-target').hidden = true; }
   function changeZone(id) {
     if (!C.canVisit(state, id)) {
-      const reasons = { town: '检票闸门还没有打开。先调查车站的机关。', shrine: '先打开车站的检票闸门。', archive: '书库的门印着四盏灯。先解开月见神社的灯阵。', tower: '通向钟楼的楼梯被封住了。记录柜里也许有钥匙。', river: '通向渡灯桥的雾太浓。让钟楼重新转动，雾才会散去。' };
+      const reasons = { town: '检票闸门还没有打开。先调查车站的机关。', shrine: '先打开车站的检票闸门。', archive: '书库的门印着四盏灯。先解开月见神社的灯阵。', tower: '通往钟楼的门锁着。记录柜里也许有钥匙。', 'tower-trail':'通往林间石径的门锁着。记录柜里也许有钥匙。', river: '通向渡灯桥的雾太浓。让钟楼重新转动，雾才会散去。' };
       return toast(reasons[id] || '这条路暂时无法通行。');
     }
-    keys.clear(); clearTarget(); closeModal(false); transitioning = true;
+    clearMovementInput(); clearTarget(); closeModal(false); transitioning = true;
     $('transition').classList.add('active'); clearTimeout(transitionTimer);
     const previousZone=state.zone;
     transitionTimer = setTimeout(() => {
-      state.zone = id; const zone = D.zones[id],arrival=D.zones[previousZone].parent===id?D.zones[previousZone].returnAt:zone.spawn; state.player = { x: arrival[0], y: arrival[1], facing: 0 };
+      state.zone = id;
+      const zone = D.zones[id], previous = D.zones[previousZone];
+      const arrival = zone.arrivalFrom?.[previousZone] || (previous.parent===id ? previous.returnAt : zone.spawn);
+      state.player = { x: arrival[0], y: arrival[1], facing: id==='tower'&&previousZone==='tower-trail'?3:0 };
+      if ((id==='tower'||previousZone==='tower')&&!state.seen.includes('tower-reached')) state.seen.push('tower-reached');
       renderWorld(); renderHUD(); save(); $('transition').classList.remove('active'); transitioning = false; showSplash();
       $('world').focus({ preventScroll: true });
-      const arrivalStories={town:{id:'town-arrival',text:'街上的灯铺还留着姐姐熟悉的气味。西边有人守着一盏破纸灯，通往神社的参道在北面。\n先问清路，再往前走吧。'},shrine:{id:'shrine-arrival',text:'鸟居后的四盏祭灯都暗着。石狐守在参道两旁，西侧绘马架上，雨痕盖住了旧字。\n姐姐说过，灯火会记得人走过的路。'}};
-      const arrivalStory=arrivalStories[id];if(arrivalStory&&!state.solved.includes('shrine')&&!state.seen.includes(arrivalStory.id)){state.seen.push(arrivalStory.id);talk([{who:'mio',text:arrivalStory.text}],save);}
+      const arrivalStories={archive:{id:'archive-arrival',text:'书库里的灯还亮着，记录却被拆散在不同的桌上。姐姐的名字，出现在信件、借灯簿和旧闸报告里。\n先看看北墙的索引，再把她那一夜的脚步接起来。'},town:{id:'town-arrival',text:'街上的灯铺还留着姐姐熟悉的气味。西边有人守着一盏破纸灯，通往神社的参道在北面。\n先问清路，再往前走吧。'},shrine:{id:'shrine-arrival',text:'鸟居后的四盏祭灯都暗着。石狐守在参道两旁，西侧绘马架上，雨痕盖住了旧字。\n姐姐说过，灯火会记得人走过的路。'}};
+      const arrivalStory=arrivalStories[id];if(arrivalStory&&(id==='archive'?!state.solved.includes('archive'):!state.solved.includes('shrine'))&&!state.seen.includes(arrivalStory.id)){state.seen.push(arrivalStory.id);talk([{who:'mio',text:arrivalStory.text}],save);}
       if (id === 'river' && !state.seen.includes('river-intro')) {
         state.seen.push('river-intro');
         talk([{ who: 'mio', text: '雾散开了。桥的另一端，姐姐像七年前那样，提着一盏灯。\n我知道，这次她等的不是一句「救救我」。' }], save);
@@ -207,7 +214,7 @@
     if (!obj || screen !== 'play' || modalKind || !$('dialogue').hidden || transitioning) return;
     if(motion.step||(!automaticExit&&!M.canInvestigate(state.zone,state.player,obj)))return;
     if(!visibleObjects().some(o=>o.id===obj.id))return;
-    keys.clear(); clearTarget(); S.click();
+    clearMovementInput(); clearTarget(); S.click();
     const action = obj.action;
     if(obj.sceneText)return talk([{text:state.phase==='echo'&&D.sceneryEcho?.[action]||obj.sceneText}],()=>{if(!state.seen.includes(action))state.seen.push(action);changed();});
     if (action.startsWith('go-')) return changeZone(action.slice(3));
@@ -215,6 +222,7 @@
     if (KiriExploration.run(action,state,{talk,changed}))return;
     if (D.clues[action]) return inspectClue(action);
     if (D.memories[action]) return inspectMemory(action);
+    if(action==='shrine-shiori'&&state.solved.includes('shrine'))return talk([{who:'mio',text:'姐姐，那天在这里，你许了什么愿？'},{who:'shiori',text:'想等祭典结束，和你再走一遍回家的路。你总说，明年要自己护着灯。'},{who:'shiori',text:'我在旧校书库留过几页记录……还有一句一直没能亲口告诉你的话。别只记得别人说我勇敢的样子。'}]);
     if (action === 'shrine-shiori') return talk([{ who: 'shiori', text: '月是抬头时看见的，山是远处等你的。走过川，才有舟。\n澪，你小时候总把最后一句唱反。' }, { who: 'mio', text: '姐姐？等一下——你为什么和那年一模一样？' }, { text: '灯影晃动，她的回答散在了风里。也许钟楼里还留着更完整的回声。' }]);
     if (action === 'tower-shiori') return talkShiori();
     if (action === 'finale') return beginFinale();
@@ -222,9 +230,9 @@
   function pulseWorld(effect){const world=$('world');world.classList.remove(effect);void world.offsetWidth;world.classList.add(effect);setTimeout(()=>world.classList.remove(effect),950);}
   function changed(message) { renderHUD(); renderWorld(); save(); if (message) {toast(message);if(/获得|接下|取走|已使用/.test(message))pulseWorld('item-received');} $('journal-dot').hidden = false; }
   function inspectClue(id) {
-    if (state.phase !== 'echo') {
-      const texts = { date: '时刻表上只剩下模糊的墨迹。背面似乎曾写过祭典的日期。', lanternOrder: '绘马上的字被雨水洗去了。只有「归舟」两字隐约可见。', chronology: '手记有四处被人涂黑。隔着纸页，你听见很远的钟声。', clockMarks: '齿轮旁刻着几个难以辨认的数字。油污盖住了指针的方向。' };
-      return talk([{ text: texts[id] }, { who: 'mio', text: '也许，可以用引灯照见它以前的样子。\n（对话结束后，按 Q 切换到回忆。）' }]);
+    if (state.phase !== 'echo'&&!D.clues[id].anyPhase) {
+      const texts = { date: '时刻表上只剩下模糊的墨迹。背面似乎曾写过祭典的日期。', lanternOrder: '绘马上的字被雨水洗去了。只有「归舟」两字隐约可见。', chronology: '手记有四处被人涂黑。隔着纸页，你听见很远的钟声。', clockMarks: '手记沾满了钟油，只能辨认出画在页角的几根指针。' };
+      return talk([{ text: D.clues[id].presentText||texts[id]||'纸上的旧字已经褪去，只留下模糊的笔痕。' }, { who: 'mio', text: '也许，可以用引灯照见它以前的样子。\n（对话结束后，按 Q 切换到回忆。）' }]);
     }
     const clue = D.clues[id], fresh = !state.clues.includes(id);
     talk([{ text: clue.text }], () => {
@@ -232,9 +240,10 @@
     });
   }
   function inspectMemory(id) {
+    if(id==='tape'&&!state.solved.includes('archive')&&!state.memories.includes('tape'))return talk([{text:'磁带只传出模糊的雨声，像有一句话被压在杂音下面。\n先把散落的记录排回原位，弄清姐姐留在书库以前发生了什么。'}]);
     const memory = D.memories[id], fresh = !state.memories.includes(id);
     talk([{ who: id === 'tape' ? 'shiori' : undefined, text: memory.text }], () => {
-      C.collectMemory(state, id); if (fresh) S.chime(); changed(fresh ? `找回回忆 · ${memory.title}（${state.memories.length} / 4）` : null);if(fresh&&id==='photo')showCG('sisters');
+      C.collectMemory(state, id); if (fresh) S.chime(); changed(fresh ? `找回回忆 · ${memory.title}（${state.memories.length} / 4）` : null);if(fresh&&['photo','crane','tape'].includes(id))showCG({photo:'sisters',crane:'crane',tape:'confession'}[id]);
     });
   }
   function talkShiori() {
@@ -242,14 +251,17 @@
       { who: 'shiori', detail: '守钟人', text: '澪。你真的长大了。\n这里不是一个需要你代替我守住的地方。它只是……我还没说完的一句话。' },
       { who: 'mio', text: '那天你打开了旧闸，是为了让撤离列车通过。可洪水来的时候，你没有来得及离开。' },
       { who: 'shiori', text: '我用灯见祭的钟，把大家最后的记忆留在了这里。只要有人还记得名字，回家的路就不会断。\n可我太想再见你一次，把这一晚留得太久了。' },
-      { who: 'mio', text: '为什么没有告诉我，你也会害怕？' },
+      ...(state.memories.includes('tape') ? [
+        { who: 'mio', text: '我听见你在书库留下的磁带了。你叫我替你看看以后的春天。那你呢？你那时想去哪里？' },
+        { who: 'shiori', text: '我想说，等开了春，我们再去坐一次慢车。到哪一站都好，只要那天谁也不用赶回家。' }
+      ] : [{ who: 'mio', text: '那天留下来的时候，你也会害怕吗？' }]),
       { who: 'shiori', text: '因为我总觉得，姐姐应该什么都不怕。\n但我想要的，从来不是你替我守一辈子灯。我希望你记住，我也曾经很想活下去。' },
       { who: 'shiori', text: '如果你把散落的回忆带回来，叫出完整的我……也许，这场夜晚就不用只靠一个人结束。\n我会在渡灯桥等你。' }
     ], () => { C.setFlag(state, 'heardShiori'); changed('听完了栞的心愿 · 去渡灯桥前，可继续寻找回忆'); });
   }
   function talk(lines, onEnd) {
     clearTimeout(splashTimer);$('chapter-splash').hidden=true;
-    stopDialogue(); keys.clear(); clearTarget(); updatePlayer(false);
+    stopDialogue(); clearMovementInput(); clearTarget(); updatePlayer(false);
     dialogueReturnFocus = document.activeElement;
     dialogueLines = lines; dialogueIndex = 0; dialogueEnd = onEnd || null;
     $('dialogue').hidden = false; renderLine(); $('dialogue-next').focus({ preventScroll: true });
@@ -311,7 +323,7 @@
     dialogueIndex++; renderLine();
   }
   function openModal(title, eyebrow, kind, html, wide = false) {
-    keys.clear(); clearTarget(); if (state) updatePlayer(false);
+    clearMovementInput(); clearTarget(); if (state) updatePlayer(false);
     if (!modalKind) modalReturnFocus = document.activeElement;
     modalKind = kind; $('modal-title').textContent = title; $('modal-eyebrow').textContent = eyebrow;
     $('modal-card').classList.toggle('cg-card',kind==='cg');
@@ -320,7 +332,7 @@
   }
   function closeModal(restoreFocus = true) {
     if (!modalKind) return;
-    modalKind = null; $('modal').hidden = true; keys.clear();
+    modalKind = null; $('modal').hidden = true; clearMovementInput();
     if (restoreFocus && modalReturnFocus?.isConnected) modalReturnFocus.focus({ preventScroll: true });
     else if (restoreFocus && screen === 'play') $('world').focus({ preventScroll: true });
   }
@@ -343,10 +355,18 @@
     } else if (id === 'archive') {
       caption = '点击两张记录交换位置，还原那一夜的时间线。也可以拖动交换。';
       const records = { letter: ['信', '寄出信件', '车站的邮筒'], lantern: ['灯', '借走引灯', '制灯人的铺子'], gate: ['闸', '打开旧闸', '撤离的轨道'], bell: ['钟', '敲响古钟', '最后的约定'] };
-      html = `<div class="timeline">${p.values.map((key, i) => `<button class="record ${p.selected === i ? 'selected' : ''}" data-record="${i}" draggable="true" aria-label="位置${i + 1}，${records[key][1]}，点击选中再点击另一项交换"><small>${records[key][2]}</small><span>${records[key][0]}</span><b>${records[key][1]}</b></button>`).join('')}</div><div class="timeline-slots"><span>最先</span><span>其后</span><span>再后</span><span>最后</span></div>`;
+      html = `<div class="puzzle-clue"><span class="clue-label">已发现的记录 · ${['archiveMail','archiveLamp','archiveGate'].filter(key=>state.clues.includes(key)).length} / 3</span>${['archiveMail','archiveLamp','archiveGate'].map(key=>`<p>${state.clues.includes(key)?D.clues[key].title+'：'+D.clues[key].text:'尚未找到的一页 · 可先离开记录柜继续调查'}</p>`).join('')}</div><div class="timeline">${p.values.map((key, i) => `<button class="record ${p.selected === i ? 'selected' : ''}" data-record="${i}" draggable="true" aria-label="位置${i + 1}，${records[key][1]}，点击选中再点击另一项交换"><small>${records[key][2]}</small><span>${records[key][0]}</span><b>${records[key][1]}</b></button>`).join('')}</div><div class="timeline-slots"><span>最先</span><span>其后</span><span>再后</span><span>最后</span></div>`;
     } else {
-      caption = '每次转动一个轮，也会带动下一个轮顺时针一刻。下轮连接上轮。';
-      html = `<div class="gears">${p.values.map((v, i) => `<button class="gear-button" data-gear="${i}" aria-label="转动${['上', '中', '下'][i]}轮，目前${v === 0 ? 12 : v * 3}点"><span class="gear-clock"><small class="clock-twelve">12</small><i class="gear-hand" style="transform:rotate(${v * 90}deg)"></i></span><span>${['上', '中', '下'][i]}轮 · ${v === 0 ? 12 : v * 3} 点</span><small>同时带动${['中', '下', '上'][i]}轮 ↻</small></button>`).join('')}</div>`;
+      caption = '试着拨动一个轮，观察哪根指针跟着转。';
+      const turned = p.lastTurn;
+      p.lastTurn = null;
+      html = `<div class="gears">${p.values.map((value, i) => {
+        const motionClass = !turned ? '' : i === turned.index ? 'gear-driven' : i === (turned.index + 1) % 3 ? 'gear-linked' : '';
+        const angle = value * 90;
+        const hour = value ? value * 3 : 12;
+        const label = ['上', '中', '下'][i] + '轮';
+        return `<button class="gear-button ${motionClass}" data-gear="${i}" aria-label="转动${label}，目前${hour}点"><span class="gear-clock"><small class="clock-twelve">12</small><i class="gear-hand" style="--gear-angle:${angle}deg"></i></span><span>${label} · ${hour} 点</span></button>`;
+      }).join('')}</div>`;
     }
     const clueKey = { station: 'date', shrine: 'lanternOrder', archive: 'chronology', tower: 'clockMarks' }[id];
     const clueHtml = state.clues.includes(clueKey) ? D.clues[clueKey].text : controlText('线索尚未记下。暂时离开机关，按 Q 查看回忆，调查附近的文字。你的旅程不会因此中断。');
@@ -363,24 +383,41 @@
       button.ondragover = e => e.preventDefault();
       button.ondrop = e => { e.preventDefault(); const from = Number(e.dataTransfer.getData('text/plain')); if (Number.isInteger(from) && from >= 0 && from < 4) { [p.values[index], p.values[from]] = [p.values[from], p.values[index]]; p.selected = null; renderPuzzle(); } };
     });
-    $('modal-body').querySelectorAll('[data-gear]').forEach(button => { button.onclick = () => { p.values = C.turnGear(p.values, +button.dataset.gear); S.click(); renderPuzzle(`[data-gear="${button.dataset.gear}"]`); }; });
+    $('modal-body').querySelectorAll('[data-gear]').forEach(button => {
+      button.onclick = () => {
+        const index = Number(button.dataset.gear);
+        const names = ['上轮', '中轮', '下轮'];
+        p.values = C.turnGear(p.values, index);
+        p.lastTurn = { index };
+        p.status = `${names[index]}转了一刻，${names[(index + 1) % 3]}跟着转动。`;
+        S.click();
+        S.tone(420, .18, .08, .08);
+        renderPuzzle(`[data-gear="${index}"]`);
+      };
+    });
     if (focusSelector) $('modal-body').querySelector(focusSelector)?.focus({ preventScroll: true });
   }
   function submitPuzzle() {
     const id = puzzle.id;
     if (!C.solvePuzzle(state, id, puzzle.values)) { puzzle.status = id === 'shrine' && puzzle.values.length < 4 ? '还有灯没有点亮。' : '机关轻轻一响，却没有打开。再看看手记里的线索吧。'; renderPuzzle('#puzzle-check'); return; }
-    closeModal(false); S.chime(); changed();
+    closeModal(false);
+    if (id === 'tower') { S.clockStart(); pulseWorld('clock-awakened'); }
+    else S.chime();
+    changed();
     const rewards = {
       station: [{ text: '四位数字停在 0716。闸门「咔哒」一声打开，街上的灯像在回答你。\n灯见街与月见神社已经可以前往。按 M 打开地图，也可以走向场景出口。' }, { who: 'mio', text: '七月十六日。姐姐，你真的一直在等我。' }],
       shrine: [{ text: '月、山、川、舟。最后一盏灯亮起时，石座里升起了一枚铜色印钥。\n获得「四灯印钥」。旧校书库的门打开了。' }, { who: 'mio', text: '这不是许愿的地方。每一盏灯，都在记住一条回家的路。' }],
-      archive: [{ text: '记录依次拼合。柜子的暗格里，留下了最后一页：\n「七月十六日，洪水逼近。栞寄信、借灯、开闸送列车离镇，随后留在钟楼。引灯保住了撤离之人的记忆，也把守钟人困在前夜。」' }, { who: 'mio', text: '姐姐不是消失了。她把我们的归途，换成了自己的七年。\n可她也一定留下过，想要回来的一瞬间。' }, { text: '获得「钟楼钥匙」与「完整祭典记录」。通往钟楼的楼梯已打开。\n书库的回忆中，似乎还有一段未听完的录音。' }],
-      tower: [{ text: '九点、三点、六点。三个轮第一次同时咬合。\n时钟开始走动，第十二声钟响越过镇子。通往渡灯桥的浓雾散去了。' }, { who: 'mio', text: '最后一声钟，要由我来决定。\n天亮以前，我还有时间，记住她想让我记住的一切。' }]
+      archive: [{ text: '记录依次拼合。柜子的暗格里，留下了最后一页：\n「七月十六日，洪水逼近。栞寄信、借灯、开闸送列车离镇，随后留在钟楼。引灯保住了撤离之人的记忆，也把守钟人困在前夜。」' }, { who: 'mio', text: '姐姐不是消失了。她把我们的归途，换成了自己的七年。\n可她也一定留下过，想要回来的一瞬间。' }, { text: '获得「钟楼钥匙」与「完整祭典记录」。通往钟楼小径的门已打开。\n书库的回忆中，似乎还有一段未听完的录音。' }],
+      tower: [{ text: '九点、三点、六点。三个轮同时咬合。\n钟摆重新走动，机座下的灯一盏盏亮了起来。通往渡灯桥的浓雾正在散去。' }, { who: 'mio', text: '姐姐在桥那头等我。走之前，我还可以回去看看遗漏的旧事。' }]
     };
-    talk(rewards[id], () => { renderHUD(); save(); toast('道路已点亮 · 按 M 查看地图'); });
+    talk(rewards[id], () => { renderHUD(); save(); if(id==='shrine')showCG('shrine');else toast('道路已点亮 · 按 M 查看地图'); });
   }
   const CG={
     ignition:{title:'第一簇火',image:'assets/cg-first-flame.png',caption:'这一次，是你亲手护住了灯火。'},
-    sisters:{title:'长椅上的约定',image:'assets/cg-sisters-platform.png',caption:'如果迷了路，就在原地等我。'}
+    sisters:{title:'长椅上的约定',image:'assets/cg-sisters-platform.png',caption:'如果迷了路，就在原地等我。'},
+    crane:{title:'纸鹤的愿望',image:'assets/cg-crane-wish.png',caption:'那时，她说的以后，也包括她自己。'},
+    shrine:{title:'归舟之歌',image:'assets/cg-shrine-promise.png',caption:'不着急，先护住这一点火。'},
+    confession:{title:'没说完的春天',image:'assets/cg-archive-confession.png',caption:'我不是不怕。我也想活着看你长大。'}
   };
   const BAG={
     guideLamp:{icon:0,name:'引灯',description:'姐姐留下的木框纸灯。点亮后能照见旧日，切换时空不会消耗燃料。',verb:'举起 / 收起'},
@@ -420,8 +457,9 @@
     const hints={unlit:'灯芯是干的。需要在背包中选择能引燃它的道具。','wrong-chest':'这把钥匙不是开门用的。面向站台东端的维修箱，再试试看。','wrong-paste-table':'清水需要倒进米糊碗里。面向制灯铺的糨糊台再使用。','wrong-workbench':'先把旧灯放稳。面向制灯铺的修灯台，再使用材料。','wrong-recipient':'包裹的收件人是凪婆婆。面向她时，再亲手交出去。','missing-request':'先问问凪婆婆这盏灯的来历和修补方法。','missing-thread':'灯骨还没有绑稳。需要在回忆里找到红线。','missing-paste':'旧纸不能直接用水粘。还需要调好的米糊。','already':'这件事已经完成，不必重复消耗道具。','missing-item':'这件道具已经不在背包里了。'};
     talk([{text:hints[result]||'现在还不能这样使用。试着换个位置，或调查附近的物件。'}]);
   }
+  function cgUnlocked(id){return state.seen.includes('cg-'+id)||({ignition:!!state.flags.lantern,sisters:state.memories.includes('photo'),crane:state.memories.includes('crane'),shrine:state.solved.includes('shrine'),confession:state.memories.includes('tape')})[id]===true;}
   function showCG(id,replay=false){
-    const cg=CG[id];if(!cg||(!replay&&state.seen.includes('cg-'+id)))return;
+    const cg=CG[id];if(!cg||!cgUnlocked(id)||(!replay&&state.seen.includes('cg-'+id)))return;
     if(!state.seen.includes('cg-'+id))state.seen.push('cg-'+id);save();
     openModal(cg.title,'A LIGHT KEPT IN MEMORY','cg',`<figure class="cg-scene"><img src="${cg.image}" alt="${cg.title}"><figcaption>${cg.caption}</figcaption></figure><div class="modal-actions"><button id="cg-continue" class="button primary">返回探索 ⟶</button></div>`,true);
     $('cg-continue').onclick=()=>closeModal();$('cg-continue').focus({preventScroll:true});
@@ -447,7 +485,7 @@
       if (state.solved.includes('tower')) { const missing = C.missingForDawn(state); body += `<div class="puzzle-clue"><span class="clue-label">最后一条路</span>${missing.length ? '你还可以：' + missing.join('；') + '。' : '所有回忆与约定已经齐备。你可以在渡灯桥叫出她的名字。'}</div>`; }
     }
     if(tab==='journey')body+='<button id="journal-bag" class="button quiet">打开背包，查看与使用道具</button>';
-    if(tab==='memories')body+=`<div class="cg-gallery">${Object.entries(CG).filter(([id])=>state.seen.includes('cg-'+id)||(id==='ignition'?state.flags.lantern:state.memories.includes('photo'))).map(([id,cg])=>`<button data-cg="${id}"><img src="${cg.image}" alt=""><span>${cg.title} · 回看</span></button>`).join('')}</div>`;
+    if(tab==='memories')body+=`<div class="cg-gallery">${Object.entries(CG).filter(([id])=>cgUnlocked(id)).map(([id,cg])=>`<button data-cg="${id}"><img src="${cg.image}" alt=""><span>${cg.title} · 回看</span></button>`).join('')}</div>`;
     openModal('澪的手记', 'NOTES FROM THE OTHER SIDE', 'journal', body);
     if($('journal-bag'))$('journal-bag').onclick=openBag;
     $('modal-body').querySelectorAll('[data-cg]').forEach(button=>button.onclick=()=>showCG(button.dataset.cg,true));
@@ -455,16 +493,20 @@
   }
   function openMap() {
     if (!state) return;
+    const towerDiscovered = state.zone==='tower'||state.solved.includes('tower')||state.seen.includes('tower-reached');
     openModal('雾灯町旧地图', 'SIX PLACES · ONE LONG NIGHT', 'map', `<div class="map-grid">${C.MAP_ZONES.map(id => {
       const zone = D.zones[id], available = C.canVisit(state, id), active = id === state.zone;
-      return `<button class="map-place ${active ? 'active' : ''}" data-zone="${id}" ${!available || active ? 'disabled' : ''}><canvas class="map-art" data-minimap="${id}" aria-hidden="true"></canvas><span class="map-info">${zone.name}<small>${active ? '所在之处' : available ? '前往 ↗' : '雾未散去'}</small></span></button>`;
+      const routeLabel = id==='tower'&&!towerDiscovered?'经钟楼小径 ↗':'前往 ↗';
+      return `<button class="map-place ${active ? 'active' : ''}" data-zone="${id}" ${!available || active ? 'disabled' : ''}><canvas class="map-art" data-minimap="${id}" aria-hidden="true"></canvas><span class="map-info">${zone.name}<small>${active ? '所在之处' : available ? routeLabel : '雾未散去'}</small></span></button>`;
     }).join('')}</div><p class="map-description">已经打开的道路，可以在地图上直接前往。切换现世与回忆不消耗任何物品。<br>所有场景都可以重访；最后作出选择之前，仍能补全回忆与约定。</p>`, true);
-    $('modal-body').querySelectorAll('[data-zone]').forEach(button => { button.onclick = () => changeZone(button.dataset.zone); });
+    $('modal-body').querySelectorAll('[data-zone]').forEach(button => {
+      button.onclick = () => changeZone(button.dataset.zone==='tower'&&!towerDiscovered?'tower-trail':button.dataset.zone);
+    });
     $('modal-body').querySelectorAll('[data-minimap]').forEach(canvas => R.thumbnail(canvas.dataset.minimap, canvas,state.solved,state));
   }
   function openSettings() {
     const hasManual = !!getSave(KEYS.manual);
-    const html = `<div class="body-copy"><p>这是一段可以慢慢走完的旅程。所有谜题都提供三层提示，试错不会失去物品。</p></div><div class="setting-row"><div><b>环境音乐</b><small>原创合成钟声与缓慢的钢琴音色。</small></div><button id="setting-sound">${S.enabled ? '已开启' : '已关闭'}</button></div><div class="setting-row"><div><b>对话直接显示</b><small>关闭逐字浮现；任意时刻也可按 E 显示全文。</small></div><button id="setting-text">${settings.instantText ? '已开启' : '已关闭'}</button></div><div class="setting-row"><div><b>漂浮光点</b><small>减少场景中的环境动画。</small></div><button id="setting-particles">${settings.particles ? '已开启' : '已关闭'}</button></div>${touchLayout.matches ? '<div class="help-grid"><div><kbd>方向按钮</kbd> 移动</div><div><kbd>调查</kbd> 靠近后交互</div><div><kbd>引灯</kbd> 现世 / 回忆</div><div><kbd>背包</kbd> 使用道具</div><div><kbd>手记</kbd> 查看线索</div><div><kbd>地图</kbd> 前往旧地</div><div><kbd>×</kbd> 关闭窗口</div></div>' : '<div class="help-grid"><div><kbd>WASD / ↑↓←→</kbd> 移动</div><div><kbd>E / Enter</kbd> 调查、继续</div><div><kbd>Q</kbd> 现世 / 回忆</div><div><kbd>B</kbd> 背包道具</div><div><kbd>J</kbd> 澪的手记</div><div><kbd>M</kbd> 旧地图</div><div><kbd>Esc</kbd> 关闭窗口</div></div>'}<div class="body-copy"><p>点击地面可移动，点击人物或光点会自动走近并调查。手机可使用屏幕方向键。回忆中闪动的细小光点能找回故事片段。</p><p>进度会自动保存在当前浏览器。请用同一个地址和浏览器继续；清理网站数据会删除存档。</p></div>${state && screen === 'play' ? `<div class="modal-actions"><button class="subtle-button" id="load-manual" ${hasManual ? '' : 'disabled'}>读取手动存档</button><button id="save-manual" class="button primary">手动存档 ⟶</button></div>` : ''}`;
+    const html = `<div class="body-copy"><p>这是一段可以慢慢走完的旅程。所有谜题都提供三层提示，试错不会失去物品。</p></div><div class="setting-row"><div><b>环境音乐</b><small>原创合成钟声与缓慢的钢琴音色。</small></div><button id="setting-sound">${S.enabled ? '已开启' : '已关闭'}</button></div><div class="setting-row"><div><b>对话直接显示</b><small>关闭逐字浮现；任意时刻也可按 E 显示全文。</small></div><button id="setting-text">${settings.instantText ? '已开启' : '已关闭'}</button></div><div class="setting-row"><div><b>漂浮光点</b><small>减少场景中的环境动画。</small></div><button id="setting-particles">${settings.particles ? '已开启' : '已关闭'}</button></div>${touchLayout.matches ? '<div class="help-grid"><div><kbd>摇杆</kbd> 按住拖动</div><div><kbd>调查</kbd> 靠近后交互</div><div><kbd>引灯</kbd> 现世 / 回忆</div><div><kbd>背包</kbd> 使用道具</div><div><kbd>手记</kbd> 查看线索</div><div><kbd>地图</kbd> 前往旧地</div><div><kbd>×</kbd> 关闭窗口</div></div>' : '<div class="help-grid"><div><kbd>WASD / ↑↓←→</kbd> 移动</div><div><kbd>E / Enter</kbd> 调查、继续</div><div><kbd>Q</kbd> 现世 / 回忆</div><div><kbd>B</kbd> 背包道具</div><div><kbd>J</kbd> 澪的手记</div><div><kbd>M</kbd> 旧地图</div><div><kbd>Esc</kbd> 关闭窗口</div></div>'}<div class="body-copy"><p>点击地面可移动，点击人物或光点会自动走近并调查。手机可按住并拖动摇杆。回忆中闪动的细小光点能找回故事片段。</p><p>进度会自动保存在当前浏览器。请用同一个地址和浏览器继续；清理网站数据会删除存档。</p></div>${state && screen === 'play' ? `<div class="modal-actions"><button class="subtle-button" id="load-manual" ${hasManual ? '' : 'disabled'}>读取手动存档</button><button id="save-manual" class="button primary">手动存档 ⟶</button></div>` : ''}`;
     openModal('旅途设置', 'MAKE YOURSELF AT HOME', 'settings', html);
     $('setting-sound').onclick = async () => { await toggleSound(); if (modalKind === 'settings') $('setting-sound').textContent = S.enabled ? '已开启' : '已关闭'; };
     $('setting-text').onclick = () => { settings.instantText = !settings.instantText; write(KEYS.settings, settings); $('setting-text').textContent = settings.instantText ? '已开启' : '已关闭'; };
@@ -486,6 +528,14 @@
   function beginFinale() {
     if (!state.solved.includes('tower')) return toast('钟楼还没有重新转动。');
     talk([{ who: 'shiori', text: '第十三声钟响起的时候，这个夜晚就要结束了。\n澪，你想把明天，留成什么样子？' }, { who: 'mio', text: '这次，我可以自己选择。\n（选择前仍可返回探索；每次结局后也可以回到此刻。）' }], openFinalChoices);
+  }
+  function markBridgeCrossing() {
+    const { x, y } = state.player;
+    if (state.zone !== 'river' || x < 16 || x > 25 || y < 9 || y > 12 || state.seen.includes('bridge-crossing')) return;
+    state.seen.push('bridge-crossing');
+    S.bell();
+    toast('第十二声钟响了。桥栏上的灯，沿水面亮向栞等候的地方。');
+    save();
   }
   function openFinalChoices() {
     const missing = C.missingForDawn(state);
@@ -547,12 +597,59 @@
     if (path?.length) { route = path; target = path.at(-1); showClickTarget(target); }
     $('world').focus({ preventScroll: true });
   });
-  document.querySelectorAll('[data-move]').forEach(button => {
-    const code = { up: 'arrowup', down: 'arrowdown', left: 'arrowleft', right: 'arrowright' }[button.dataset.move];
-    button.addEventListener('pointerdown', e => { if (modalKind || !$('dialogue').hidden) return; e.preventDefault(); clearTarget(false); keys.add(code); button.setPointerCapture(e.pointerId); });
-    const release = () => { if(keys.delete(code))movementSavePending=true; };
-    button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
+  function releaseStick() {
+    const pointer = stickPointer;
+    stickPointer = null;
+    if (stickDirection) movementSavePending = true;
+    stickDirection = null;
+    moveStick.classList.remove('dragging');
+    moveStick.style.removeProperty('--stick-x');
+    moveStick.style.removeProperty('--stick-y');
+    if (pointer !== null && moveStick.hasPointerCapture(pointer)) moveStick.releasePointerCapture(pointer);
+  }
+  function clearMovementInput() {
+    keys.clear();
+    releaseStick();
+  }
+  function aimStick(event) {
+    const rect = moveStick.getBoundingClientRect();
+    const x = event.clientX - rect.left - rect.width / 2;
+    const y = event.clientY - rect.top - rect.height / 2;
+    const distance = Math.hypot(x, y);
+    const travel = rect.width * .27;
+    const scale = distance > travel ? travel / distance : 1;
+    moveStick.style.setProperty('--stick-x', `${Math.round(x * scale)}px`);
+    moveStick.style.setProperty('--stick-y', `${Math.round(y * scale)}px`);
+    if (distance < rect.width * .12) {
+      if (stickDirection) movementSavePending = true;
+      stickDirection = null;
+      return;
+    }
+    // A small bias toward the held axis prevents flicker along diagonals.
+    const bias = stickDirection ? (stickDirection.dx ? 3 : -3) : 0;
+    const horizontal = Math.abs(x) + bias >= Math.abs(y);
+    const key = horizontal ? (x < 0 ? 'arrowleft' : 'arrowright') : (y < 0 ? 'arrowup' : 'arrowdown');
+    const [dx, dy, facing] = Move.DIRECTIONS[key];
+    stickDirection = {dx, dy, facing};
+    if (target) clearTarget(false);
+  }
+  moveStick.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || stickPointer !== null || screen !== 'play' || modalKind || !$('dialogue').hidden || transitioning) return;
+    event.preventDefault();
+    clearTarget(false);
+    stickPointer = event.pointerId;
+    moveStick.setPointerCapture(stickPointer);
+    moveStick.classList.add('dragging');
+    aimStick(event);
   });
+  moveStick.addEventListener('pointermove', event => {
+    if (event.pointerId === stickPointer) aimStick(event);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    moveStick.addEventListener(type, event => {
+      if (event.pointerId === stickPointer) releaseStick();
+    });
+  }
   document.addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const key = e.key.toLowerCase();
@@ -587,9 +684,9 @@
     else if (key === 'escape') openSettings();
   });
   document.addEventListener('keyup', e => { if (keys.delete(e.key.toLowerCase()) && state) movementSavePending=true; });
-  window.addEventListener('blur', () => { keys.clear(); clearTarget(); if (state) save(); });
+  window.addEventListener('blur', () => { clearMovementInput(); clearTarget(); if (state) save(); });
   window.addEventListener('pagehide', save);
-  document.addEventListener('visibilitychange', () => { keys.clear(); clearTarget(); lastFrame = performance.now(); if (state) save(); });
+  document.addEventListener('visibilitychange', () => { clearMovementInput(); clearTarget(); lastFrame = performance.now(); if (state) save(); });
   const ctx = $('atmosphere').getContext('2d');
   let canvasWidth = 1, canvasHeight = 1;
   function resizeCanvas() {
@@ -610,12 +707,13 @@
       if (!modalKind && $('dialogue').hidden && !transitioning) {
         Move.advance(motion,state.player,dt,()=>{
           if(modalKind||!$('dialogue').hidden||transitioning)return null;
-          const direction=Move.direction(keys);
+          const direction=stickDirection||Move.direction(keys);
           if(direction){state.player.facing=direction.facing;const next={x:state.player.x+direction.dx,y:state.player.y+direction.dy};return M.walkable(state.zone,next.x,next.y,state.solved)?next:null;}
           if(route.length)return route.shift();
           if(target){const object=pendingObject,facing=pendingFacing;clearTarget();if(object){state.player.facing=facing;updatePlayer(false);interact(object);}save();}
           return null;
         },()=>{
+          markBridgeCrossing();
           updateNearest();const exit=visibleObjects().find(o=>o.mark==='exit'&&o.x===state.player.x&&o.y===state.player.y);
           if(exit){interact(exit,true);return false;}return true;
         });

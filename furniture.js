@@ -41,7 +41,44 @@
     hokora:{atlas:'shrineDecor',sprite:4,w:3,d:2,h:3},
     saisen:{atlas:'shrineDecor',sprite:5,w:2,d:1,h:1},
     omikuji:{atlas:'shrineDecor',sprite:6,w:2,d:1,h:2},
-    torii:{atlas:'shrineDecor',sprite:7,w:3,d:1,h:3}
+    torii:{atlas:'shrineDecor',sprite:7,w:3,d:1,h:3},
+    libraryShelf:{atlas:'archiveArt',sprite:0,w:2,d:1,h:3},
+    recordCabinet:{atlas:'archiveArt',sprite:1,w:2,d:1,h:2,completedPuzzle:'archive',completedSprite:2,focus:[.6,.45]},
+    libraryReception:{atlas:'libraryReception',sprite:0,w:6,d:3,h:3,solidCells:[[0,0],[5,0],[0,1],[5,1],...[0,1,2,3,4,5].map(x=>[x,2])]},
+    bookTrolley:{atlas:'libraryTools',sprite:0,w:1,d:1,h:1,importScale:.8},
+    bookLadder:{atlas:'libraryTools',sprite:1,w:1,d:1,h:2},
+    riverRailEnd:{atlas:'lateProps',sprite:1,w:1,d:1,h:1},
+    riverRailEndReverse:{atlas:'lateProps',sprite:1,w:1,d:1,h:1,mirror:true},
+    riverLamp:{atlas:'riverPost',sprite:0,w:1,d:1,h:2,importScale:.62},
+    clockToolCabinet:{atlas:'towerRoute',sprite:1,w:2,d:1,h:2},
+    clockCounterweight:{atlas:'towerRoute',sprite:2,w:1,d:1,h:1,focus:[.5,.46]},
+    towerFacade:{atlas:'towerRoute',sprite:3,w:5,d:2,h:3},
+    riverMemorial:{atlas:'riverMemorial',sprite:0,w:3,d:2,h:3,
+      solidCells:[[0,0],[1,0],[2,0]],interaction:{x:1,y:0,w:1,d:1},focus:[.5,.48],walkableForeground:1},
+    towerClockwork:{atlas:'towerDrive',sprite:0,w:5,d:1,h:3,focus:[.5,.58]},
+    towerChainGuard:{atlas:'towerDrive',sprite:1,w:1,d:0,h:2,mount:'back-wall'},
+    towerLedger:{atlas:'lateProps',sprite:5,w:1,d:1,h:1,focus:[.5,.34]},
+    towerWindow:{atlas:'lateWalls',sprite:1,w:3,d:0,h:2,mount:'back-wall'},
+    archiveDoor:{atlas:'lateWalls',sprite:2,w:1,d:0,h:2,mount:'back-wall'},
+    towerDoor:{atlas:'lateWalls',sprite:3,w:1,d:0,h:2,mount:'back-wall'},
+    emptyReadingSet:{atlas:'emptyReading',sprite:0,w:2,d:2,h:2},
+    mailDeskSet:{atlas:'registrationSets',sprite:0,w:2,d:2,h:2,focus:[.3,.65],interaction:{x:0,y:1,w:2,d:1}},
+    registerDeskSet:{atlas:'registrationSets',sprite:1,w:2,d:2,h:2,focus:[.3,.65],interaction:{x:0,y:1,w:2,d:1}},
+    readingDeskSet:{atlas:'deskChairCombo',sprite:0,w:2,d:2,h:2,focus:[.27,.65],interaction:{x:0,y:1,w:2,d:1}},
+    recordingDeskSet:{atlas:'deskChairCombo',sprite:1,w:2,d:2,h:2,focus:[.27,.65],interaction:{x:0,y:1,w:2,d:1}},
+    libraryDesk:{atlas:'archiveStudy',sprite:0,w:2,d:1,h:1,focus:[.25,.35]},
+    tapeDesk:{atlas:'archiveStudy',sprite:2,w:2,d:1,h:1,focus:[.25,.35]},
+    documentDesk:{atlas:'archiveStudy',sprite:1,w:2,d:1,h:1,focus:[.65,.4]},
+    cardCatalogue:{atlas:'archiveRedraw',sprite:1,w:1,d:1,h:2,art:[1,1.5]},
+    libraryBoard:{atlas:'archiveArt',sprite:7,w:2,d:0,h:1,mount:'back-wall'},
+    readingChairSouth:{atlas:'chairFamily',sprite:0,w:1,d:1,h:1,art:[.875,1],facing:'south'},
+    readingChairNorth:{atlas:'chairFamily',sprite:1,w:1,d:1,h:1,art:[.875,1],facing:'north'},
+    readingChairEast:{atlas:'chairFamily',sprite:2,w:1,d:1,h:1,art:[.875,1],facing:'east'},
+    readingChairWest:{atlas:'chairFamily',sprite:3,w:1,d:1,h:1,art:[.875,1],facing:'west'},
+    sittingChairSouth:{atlas:'chairFamily',sprite:4,w:1,d:1,h:1,facing:'south'},
+    sittingChairNorth:{atlas:'chairFamily',sprite:5,w:1,d:1,h:1,facing:'north'},
+    sittingChairEast:{atlas:'chairFamily',sprite:6,w:1,d:1,h:1,facing:'east'},
+    sittingChairWest:{atlas:'chairFamily',sprite:7,w:1,d:1,h:1,facing:'west'}
   };
   function place(map,id,kind,x,y){
     const def=catalog[kind];if(!def)throw new Error('Unknown furniture: '+kind);
@@ -51,10 +88,12 @@
     if(def.mount)for(const other of map.props.filter(p=>p.mount&&p.grid)){
       const a=other.grid;if(x<a.x+a.w&&x+def.w>a.x&&y<a.top+a.h&&y+def.h>a.top)throw new Error('Overlapping wall fixtures: '+id);
     }
-    for(let row=y;row<y+def.d;row++)for(let col=x;col<x+def.w;col++){
-      if(map.solids[row*map.w+col])throw new Error('Overlapping furniture: '+id+' at '+col+','+row);
+    const cells=def.solidCells||Array.from({length:def.d},(_,dy)=>Array.from({length:def.w},(_,dx)=>[dx,dy])).flat();
+    for(const [dx,dy] of cells){
+      if(!Number.isInteger(dx)||!Number.isInteger(dy)||dx<0||dx>=def.w||dy<0||dy>=def.d)throw new Error('Invalid furniture footprint: '+id);
+      if(map.solids[(y+dy)*map.w+x+dx])throw new Error('Overlapping furniture: '+id+' at '+(x+dx)+','+(y+dy));
     }
-    for(let row=y;row<y+def.d;row++)for(let col=x;col<x+def.w;col++)map.solids[row*map.w+col]=true;
+    for(const [dx,dy] of cells)map.solids[(y+dy)*map.w+x+dx]=true;
     const prop={...def,id,kind,grid,x:x+Math.floor(def.w/2),y:y+(def.mount?def.h-1:def.d-1)};
     map.props.push(prop);return prop;
   }

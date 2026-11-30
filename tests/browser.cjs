@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 const { createServer } = require('../server.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
-let chrome, ws, server;
+let chrome, ws, server, profile;
 const errors = [], results = [];
 const mobileControlsOnly=process.argv.includes('--mobile-controls-only'),mobilePrompts=[];
 async function main() {
@@ -18,7 +18,7 @@ async function main() {
   console.log('Starting browser QA at ' + base);
   const executable = process.env.CHROME_PATH || ['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'].find(p => fs.existsSync(p));
   if (!executable || typeof WebSocket === 'undefined') throw new Error('Browser QA requires Chrome/Edge and Node >=22.');
-  const profile = path.join(__dirname, `.browser-profile-${Date.now()}`);
+  profile = path.join(__dirname, `.browser-profile-${Date.now()}`);
   chrome = spawn(executable, ['--headless=new', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-component-update', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
   const endpoint = await new Promise((resolve, reject) => {
     let output = ''; const timeout = setTimeout(() => reject(new Error('Chrome did not start: ' + output.slice(-500))), 20000);
@@ -70,7 +70,7 @@ async function main() {
       if (await evaluate("document.getElementById('dialogue').hidden")) {
         if(await evaluate("!document.getElementById('modal').hidden && !!document.getElementById('cg-continue')")){
           await waitFor("document.querySelector('.cg-scene img').complete && document.querySelector('.cg-scene img').naturalWidth>0");await pause(650);
-          const title=await evaluate("document.getElementById('modal-title').textContent"),mobile=await evaluate('innerWidth<700');await screenshot(mobile?'preview-cg-mobile.png':title==='第一簇火'?'preview-cg-first-flame.png':'preview-cg-sisters.png');await click('#cg-continue');
+          const title=await evaluate("document.getElementById('modal-title').textContent"),mobile=await evaluate('innerWidth<700');await screenshot(mobile?'preview-cg-mobile.png':'preview-cg-'+({'第一簇火':'first-flame','长椅上的约定':'sisters','纸鹤的愿望':'crane','归舟之歌':'shrine','没说完的春天':'confession'}[title]||'memory')+'.png');await click('#cg-continue');
         }
         return;
       }
@@ -109,6 +109,109 @@ async function main() {
   await evaluate("Promise.all([...document.images].map(i=>i.decode().catch(()=>{})))"); await pause(700);
   await screenshot('preview-title.png');
   console.log('Title screenshot captured');
+  if(process.argv.includes('--joystick-only')){
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true});
+    await evaluate(`(()=>{localStorage.setItem('kiriakari.save.v1',JSON.stringify(KiriCore.newGame()));})()`);
+    await send('Page.reload');await waitFor("!document.getElementById('continue-game').disabled");await click('#continue-game');
+    const position = "document.getElementById('player').dataset";
+    await waitFor(position+".tileX==='17'&&"+position+".tileY==='10'");
+    const center=await evaluate("(()=>{const r=document.getElementById('move-stick').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};})()");
+    const drag=async(type,dx=0,dy=0)=>send('Input.dispatchTouchEvent',{
+      type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x:center.x+dx,y:center.y+dy}]
+    });
+    await drag('touchStart');await pause(220);
+    assert.equal(await evaluate(position+".tileX"),'17');
+    await drag('touchMove',39,0);await waitFor(position+".tileX==='18'");
+    await drag('touchMove',0,-40);await waitFor("+("+position+".tileY)<10");
+    await drag('touchEnd');
+    await waitFor("!document.getElementById('player').classList.contains('walking')");
+    const stopped=await evaluate(position+".tileY");await pause(350);
+    assert.equal(await evaluate(position+".tileY"),stopped);
+    assert.equal(await evaluate("document.querySelector('#move-stick').style.getPropertyValue('--stick-y')"),'');
+    await drag('touchStart',0,34);await drag('touchCancel');
+    assert.equal(await evaluate("document.querySelector('#move-stick').classList.contains('dragging')"),false);
+    await drag('touchStart',-30,0);await click('#settings-button');await drag('touchEnd');
+    assert.match(await evaluate("document.querySelector('.help-grid').textContent"),/摇杆/);
+    assert.equal(await evaluate("document.querySelector('#move-stick').classList.contains('dragging')"),false);
+    await click('#modal-close');await screenshot('preview-mobile-joystick.png');
+    assert.deepEqual(errors,[]);console.log('Mobile joystick dead zone, same-touch turns, release, cancellation and settings passed');await send('Browser.close');return;
+  }
+  if(process.argv.includes('--tower-trail')){
+    await evaluate(`(()=>{
+      const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');
+      KiriCore.solvePuzzle(s,'station',[0,7,1,6]);KiriCore.solvePuzzle(s,'shrine',['moon','mountain','river','boat']);
+      KiriCore.solvePuzzle(s,'archive',['letter','lantern','gate','bell']);
+      s.zone='archive';s.player={x:16,y:5,facing:2};
+      localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));
+    })()`);
+    await send('Page.reload');await waitFor("!document.getElementById('continue-game').disabled");await click('#continue-game');
+    await travel('to-tower-trail','tower-trail');
+    await object('trail-sign');
+    await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1210,deviceScaleFactor:1,mobile:false});
+    await evaluate("document.getElementById('world').style.height='864px';KiriRenderer.resize()");
+    await pause(500);await screenshot('preview-tower-trail.png');
+    await evaluate("document.getElementById('world').style.height='';KiriRenderer.resize()");
+    await send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+    await travel('to-tower','tower');
+    assert.ok((await saved()).seen.includes('tower-reached'));
+    await object('clock-tools');await object('counterweight');
+    await travel('to-tower-trail','tower-trail');await travel('to-archive','archive');
+    assert.equal((await saved()).player.x,16);
+    await map('tower');
+    assert.deepEqual(errors,[]);console.log('Trail in both directions, local arrivals, tool investigation and return shortcut passed');await send('Browser.close');return;
+  }
+  if(process.argv.includes('--river-preview')){
+    await evaluate(`(()=>{
+      const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');
+      KiriCore.solvePuzzle(s,'station',[0,7,1,6]);KiriCore.solvePuzzle(s,'shrine',['moon','mountain','river','boat']);
+      KiriCore.solvePuzzle(s,'archive',['letter','lantern','gate','bell']);KiriCore.solvePuzzle(s,'tower',[3,1,2]);
+      s.zone='river';s.player={x:18,y:9,facing:3};
+      localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));
+    })()`);
+    await send('Page.reload');await waitFor("!document.getElementById('continue-game').disabled");await click('#continue-game');
+    await waitFor("KiriRenderer.view.zone==='river'");await pause(2800);await screenshot('preview-river-shore-present.png');
+    await echo();await object('names');
+    const memorialState=await saved();
+    assert.equal(memorialState.player.x,18);assert.equal(memorialState.player.y,5);assert.ok(memorialState.memories.includes('names'));
+    await pause(1900);await screenshot('preview-river.png');
+    await object('river-shiori');assert.ok((await saved()).seen.includes('bridge-crossing'));
+    assert.deepEqual(errors,[]);console.log('Both river phases, name plaque and bridge crossing passed');await send('Browser.close');return;
+  }
+  if(process.argv.includes('--finale-mobile')){
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+    await send('Emulation.setTouchEmulationEnabled',{enabled:true});
+    await evaluate(`(()=>{const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');
+      KiriCore.solvePuzzle(s,'station',[0,7,1,6]);KiriCore.solvePuzzle(s,'shrine',['moon','mountain','river','boat']);
+      KiriCore.solvePuzzle(s,'archive',['letter','lantern','gate','bell']);s.zone='tower';
+      const [x,y]=KiriMaps.maps.tower.spawn;s.player={x,y,facing:3};
+      localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));})()`);
+    await send('Page.reload');await waitFor("!!window.KiriCore&&!document.getElementById('continue-game').disabled");await click('#continue-game');
+    await object('gears',false);
+    await tap('[data-gear="0"]');assert.match(await evaluate("document.getElementById('puzzle-status').textContent"),/中轮跟着转动/);
+    await screenshot('preview-tower-gears-mobile.png');
+    await click('#modal-close');await echo();await object('marks');await object('tower-shiori');
+    assert.equal((await saved()).flags.heardShiori,true);assert.equal((await saved()).memories.includes('tape'),false);
+    await object('gears',false);await click('[data-gear="0"]');await click('[data-gear="2"]');await click('[data-gear="2"]');
+    await click('#puzzle-check');await drain();await map('river');await object('river-shiori');
+    assert.equal((await saved()).seen.filter(id=>id==='bridge-crossing').length,1);
+    assert.equal(await evaluate("document.querySelector('[data-ending=dawn]').disabled"),true);
+    assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
+    assert.deepEqual(errors,[]);console.log('Mobile gear touch, optional recording, bridge cue and ending choices passed');await send('Browser.close');return;
+  }
+  if(process.argv.includes('--archive-chapter')){
+    await evaluate("(()=>{const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');KiriCore.solvePuzzle(s,'station',[0,7,1,6]);KiriCore.solvePuzzle(s,'shrine',['moon','mountain','river','boat']);s.zone='archive';s.player={x:10,y:15,facing:3};s.memories=['photo'];localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));})()");
+    await send('Page.reload');await waitFor("!!window.KiriLighting&&!document.getElementById('continue-game').disabled");await click('#continue-game');await waitFor('KiriRenderer.assetsReady()');await pause(400);
+    await click('#memory-button');assert.equal(await evaluate("!!document.querySelector('[data-cg=crane]')"),false);assert.equal(await evaluate("!!document.querySelector('[data-cg=confession]')"),false);assert.equal(await evaluate("!!document.querySelector('[data-cg=shrine]')"),true);await click('[data-cg=shrine]');await waitFor("document.querySelector('.cg-scene img').naturalWidth>0");await pause(650);await screenshot('preview-cg-shrine.png');await click('#cg-continue');
+    await object('mail-page');assert.ok((await saved()).clues.includes('archiveMail'));await object('lamp-page');assert.equal((await saved()).clues.includes('archiveLamp'),false);await object('gate-page');await echo();await object('lamp-page');await object('ledger');
+    assert.equal(await evaluate("!!document.getElementById('object-last-page')"),false);await object('tape');assert.equal((await saved()).memories.includes('tape'),false);
+    const cabinet=await evaluate("document.querySelector('[data-prop=archive-case]').toDataURL()");await object('records',false);assert.match(await evaluate("document.getElementById('modal-body').textContent"),/3 \/ 3/);await click('#puzzle-check');assert.equal((await saved()).solved.includes('archive'),false);
+    for(const i of [0,2,1,3])await click('[data-record="'+i+'"]');await click('#puzzle-check');await drain();assert.ok((await saved()).solved.includes('archive'));assert.equal(await evaluate("!!document.getElementById('object-records')"),false);assert.equal(await evaluate("!!document.getElementById('object-last-page')"),true);assert.notEqual(await evaluate("document.querySelector('[data-prop=archive-case]').toDataURL()"),cabinet);
+    await object('last-page');assert.ok((await saved()).clues.includes('archiveAfterword'));await object('tape');assert.ok((await saved()).memories.includes('tape'));assert.ok((await saved()).seen.includes('cg-confession'));await object('tape');assert.equal((await saved()).seen.filter(x=>x==='cg-confession').length,1);await screenshot('preview-archive-refined.png');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1320,deviceScaleFactor:1,mobile:false});await evaluate("document.getElementById('world').style.height='900px';window.dispatchEvent(new Event('resize'))");await pause(350);await screenshot('preview-archive-overview.png');await evaluate("document.getElementById('world').style.height=''");await send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+    await send('Page.reload');await waitFor("!!window.KiriLighting&&!document.getElementById('continue-game').disabled");await click('#continue-game');assert.ok((await saved()).clues.includes('archiveAfterword'));assert.equal(await evaluate("!!document.getElementById('object-last-page')"),true);
+    await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await waitFor('KiriRenderer.view.tile===32');await pause(350);assert.equal(await evaluate("[...document.querySelectorAll('.grid-furniture')].every(c=>c.width===parseFloat(c.style.width)&&c.height===parseFloat(c.style.height))"),true);await screenshot('preview-archive-refined-mobile.png');await object('mail-page');await pause(350);await screenshot('preview-archive-reception-mobile.png');
+    await click('#memory-button');await click('[data-cg=confession]');await waitFor("document.querySelector('.cg-scene img').naturalWidth>0");await pause(650);await screenshot('preview-cg-confession-mobile.png');assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);await click('#cg-continue');assert.deepEqual(errors,[]);console.log('Archive evidence, faded ink, wrong answer recovery, opened cabinet, last page, confession CG, reload and mobile passed');await send('Browser.close');return;
+  }
   if(process.argv.includes('--route-links')){
     await evaluate("(()=>{const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');KiriCore.solvePuzzle(s,'station',[0,7,1,6]);s.player={x:23,y:18,facing:0};localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));})()");
     await send('Page.reload');await waitFor("!!window.KiriLighting&&!document.getElementById('continue-game').disabled");await click('#continue-game');
@@ -184,6 +287,21 @@ async function main() {
       await send('Page.navigate',{url:base});await waitFor('!!window.KiriExploration');
       await evaluate(`(()=>{const s=KiriCore.newGame();KiriCore.setFlag(s,'lantern');const answers={station:[0,7,1,6],shrine:['moon','mountain','river','boat'],archive:['letter','lantern','gate','bell']};for(const id of ${JSON.stringify(zone==='shrine'?['station']:zone==='archive'?['station','shrine']:['station','shrine','archive'])})KiriCore.solvePuzzle(s,id,answers[id]);s.zone=${JSON.stringify(zone)};s.player={x:KiriMaps.maps[s.zone].spawn[0],y:s.zone==='shrine'?11:KiriMaps.maps[s.zone].spawn[1],facing:3};localStorage.setItem('kiriakari.save.v1',JSON.stringify(s));})()`);
       await send('Page.reload');await waitFor("!!window.KiriExploration && !document.getElementById('continue-game').disabled");await click('#continue-game');await waitFor(`document.getElementById('world').dataset.zone===${JSON.stringify(zone)}`);await waitFor('KiriRenderer.assetsReady()');await pause(700);await screenshot('preview-'+zone+'-floor.png');
+      if(zone!=='shrine'&&process.argv.includes('--late-layout')){
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1320,deviceScaleFactor:1,mobile:false});
+        const height=zone==='tower'?await evaluate('KiriMaps.maps.tower.h*48'):864;
+        await evaluate(`document.getElementById('world').style.height='${height}px';KiriRenderer.resize()`);
+        await pause(500);await screenshot('preview-'+zone+'-late-layout.png');
+        if(zone==='tower'){
+          await object('gears',false);
+          await click('[data-gear="0"]');await click('[data-gear="2"]');await click('[data-gear="2"]');
+          await click('#puzzle-check');await drain();
+          assert.ok((await saved()).solved.includes('tower'));
+          assert.equal(await evaluate("document.getElementById('world').classList.contains('tower-powered')"),true);
+          await pause(1000);await screenshot('preview-tower-powered.png');
+        }
+        await send('Emulation.setDeviceMetricsOverride',{width:1440,height:960,deviceScaleFactor:1,mobile:false});
+      }
       if(zone==='shrine'){
         if(process.argv.includes('--shrine-overview')){await evaluate("document.getElementById('world').style.height='960px';KiriRenderer.resize()");await pause(300);await screenshot('preview-shrine-overview.png');await evaluate("document.getElementById('world').style.height=''");await pause(200);}
         for(const id of ['purification','guardian','small-shrine','fortunes']){await object(id);assert.equal(await evaluate(`document.querySelector('#object-${id} .object-marker').hidden`),true,'Read shrine scenery stops sparkling');}
@@ -297,6 +415,7 @@ async function main() {
   await send('Emulation.setEmulatedMedia',{features:[]});
   await click('#settings-button');await click('#setting-particles');await click('#modal-close');
   await click('#phase-button');
+  await waitFor("document.getElementById('phase-name').textContent==='现世'&&document.querySelector('[data-prop=memory-photo]').hidden");
   results.push('Generated hand lantern, lit memory fog, static lighting without particles, live reduced-motion preference and correct effect layers');
   if(process.argv.includes('--lighting-only')){
     for(const [key,code,facing] of [['s','KeyS',0],['a','KeyA',1],['d','KeyD',2],['w','KeyW',3]]){
@@ -394,15 +513,20 @@ async function main() {
   await pause(4300); await screenshot('preview-shrine.png');
   results.push('Physical scene exit, recovering a declined town request, paper crane and shrine puzzle');
   console.log('Shrine passed');
-  await map('archive'); await object('ledger'); await object('tape'); await object('records', false);
+  await map('archive'); await object('ledger');await object('tape');assert.equal((await saved()).memories.includes('tape'),false);await object('mail-page');await object('lamp-page');await object('gate-page');await object('records', false);
   await click('[data-record="0"]'); await click('[data-record="2"]');
   await click('[data-record="1"]'); await click('[data-record="3"]');
-  await click('#puzzle-check'); await drain(); assert.equal((await saved()).flags.truth, true);
+  await click('#puzzle-check'); await drain(); assert.equal((await saved()).flags.truth, true);await object('last-page');await object('tape');assert.ok((await saved()).memories.includes('tape'));
   await pause(4300); await screenshot('preview-archive.png');
   results.push('Archive memory, chronology exchange puzzle, story revelation');
   console.log('Archive passed');
-  await map('tower'); await object('marks'); await object('tower-shiori');
-  await object('gears', false); await click('[data-gear="0"]'); await click('[data-gear="2"]'); await click('[data-gear="2"]');
+  await travel('to-tower-trail','tower-trail'); await travel('to-tower','tower');
+  await object('marks'); await object('tower-shiori');
+  await object('gears', false); await click('[data-gear="0"]');
+  assert.equal(await evaluate("document.querySelector('.gear-driven').dataset.gear"), '0');
+  assert.equal(await evaluate("document.querySelector('.gear-linked').dataset.gear"), '1');
+  assert.match(await evaluate("document.getElementById('puzzle-status').textContent"), /中轮跟着转动/);
+  await click('[data-gear="2"]'); await click('[data-gear="2"]');
   await click('#puzzle-check'); await drain(); assert.equal((await saved()).solved.length, 4);
   await pause(4200); await screenshot('preview-game.png');
   results.push('Clock tower confession and linked-gear puzzle');
@@ -411,6 +535,7 @@ async function main() {
   await send('Page.reload'); await waitFor("!document.getElementById('continue-game').disabled"); await click('#continue-game');
   assert.equal((await saved()).zone, 'tower'); assert.equal((await saved()).flags.heardShiori, true);
   await map('river'); await object('river-shiori');
+  assert.equal((await saved()).seen.filter(id=>id==='bridge-crossing').length,1);
   assert.equal(await evaluate("document.querySelector('[data-ending=dawn]').disabled"), true);
   assert.match(await evaluate("document.querySelector('.finale-missing').textContent"), /河畔的姓名/);
   await click('#modal-close'); await echo(); await object('names');
@@ -418,6 +543,7 @@ async function main() {
   await pause(4300); await screenshot('preview-river.png');
   results.push('Reload persistence, locked true-ending explanation, final optional memory');
   await object('river-shiori'); assert.equal(await evaluate("document.querySelector('[data-ending=dawn]').disabled"), false);
+  assert.equal((await saved()).seen.filter(id=>id==='bridge-crossing').length,1);
   await click('[data-ending="dawn"]'); await waitFor("!document.getElementById('ending-screen').hidden");
   assert.equal(await evaluate("document.getElementById('ending-name').textContent"), '与你重逢的黎明');
   await pause(2400); await screenshot('preview-ending.png');
@@ -470,7 +596,13 @@ async function main() {
 }
 main().catch(err => { console.error(err,errors); process.exitCode = 1; }).finally(async () => {
   if (ws?.readyState === WebSocket.OPEN) ws.close();
-  if (chrome && chrome.exitCode === null) chrome.kill();
+  if (chrome && chrome.exitCode === null) {
+    chrome.kill();
+    await new Promise(resolve => { chrome.once('exit', resolve); setTimeout(resolve, 2000); });
+  }
   if (server) server.closeAllConnections?.();
   if (server) server.close();
+  if (profile) {
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {}
+  }
 });
