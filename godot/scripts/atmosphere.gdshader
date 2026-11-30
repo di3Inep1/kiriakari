@@ -5,9 +5,21 @@ uniform float memory : hint_range(0.0, 1.0) = 0.0;
 uniform float reveal : hint_range(0.0, 1.0) = 0.0;
 uniform float arrival : hint_range(0.0, 1.0) = 0.0;
 uniform float calm : hint_range(0.0, 1.0) = 0.0;
+uniform float rain : hint_range(0.0, 1.0) = 0.0;
 
 float grain(vec2 uv) {
 	return fract(sin(dot(uv, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+float drizzle(vec2 uv, float t) {
+	vec2 slanted = vec2(uv.x * 130.0 + uv.y * 18.0, uv.y * 16.0 - t * 2.6);
+	float col = floor(slanted.x);
+	float shift = grain(vec2(col, 3.17));
+	float lane = fract(slanted.x);
+	float drop = fract(slanted.y + shift * 7.0);
+	float active = step(0.76, grain(vec2(col, floor(slanted.y + shift * 7.0))));
+	float line = smoothstep(0.18, 0.0, abs(lane - 0.5)) * smoothstep(0.0, 0.22, drop) * smoothstep(0.78, 0.28, drop);
+	return line * active;
 }
 
 void fragment() {
@@ -18,9 +30,12 @@ void fragment() {
 	float bottom = smoothstep(.68, .99, uv.y);
 	float drift = (sin(uv.y * 23.0 + uv.x * 4.0 + TIME * .32) * .5 + .5) * motion;
 	float dust = grain(floor(uv * vec2(242.0, 463.0)) + floor(TIME * 8.0)) * motion;
+	float rain_amount = rain * motion * (1.0 - memory);
+	float streaks = rain_amount > 0.01 ? drizzle(uv, TIME) * rain_amount : 0.0;
 	vec3 color = mix(vec3(.025, .055, .072), vec3(.18, .123, .066), memory * .63);
 	color = mix(color, vec3(.71, .57, .34), drift * memory * .24 + reveal * motion * .34);
+	color = mix(color, vec3(.66, .77, .88), streaks * .55);
 	float alpha = edge * mix(.22, .34, memory) + top * .44 + bottom * .49;
-	alpha += memory * (dust * .023 + drift * .047) + reveal * motion * .10;
+	alpha += memory * (dust * .023 + drift * .047) + reveal * motion * .10 + streaks * .17;
 	COLOR = vec4(mix(color, vec3(.024, .046, .056), arrival), mix(clamp(alpha, 0.0, .76), .9, arrival));
 }

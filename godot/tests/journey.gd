@@ -81,13 +81,19 @@ func run() -> void:
 	game.on_action("phase")
 	require(game.hud.toast.text.contains("还没拿到引灯") and rules.state.phase == "present",
 		"Pressing unlit lantern shows guidance instead of failing silently")
+	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 1.0),
+		"Outdoor station enables rain-night drizzle shader")
 	await screenshot("station")
 
 	inspect("ren", false)
 	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
 		ren_region.size.y * 1.0), "NPC turns to face the player during dialogue")
 	drain()
+	inspect("station-clock")
+	inspect("station-sign")
 	inspect("go-station-office")
+	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"Indoor station office disables outdoor rain shader")
 	game._process(.35)
 	await screenshot("station-office")
 	# Walking into the doorway must leave the room without pressing 调查.

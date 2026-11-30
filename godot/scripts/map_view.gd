@@ -8,8 +8,9 @@ const ACTORS := preload("res://content/sprites.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
 const ATMOSPHERE := preload("res://scripts/atmosphere.gdshader")
 const WATER := preload("res://scripts/water.gdshader")
-const PRESENT := Color("#bac5cf")
+const PRESENT := Color("#ccd6df")
 const ECHO := Color("#f0dbaf")
+const INDOOR_ZONES := ["station-office", "town-workshop", "archive", "tower"]
 const HANDS := [Vector2(7,-9), Vector2(-7,-9), Vector2(7,-9), Vector2(-5,-10)]
 var world := Node2D.new()
 var camera := Camera2D.new()
@@ -153,6 +154,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	actors.clear()
 	markers.clear()
 	map_size = Vector2(map.width, map.height) * TILE
+	atmosphere.set_shader_parameter("rain", 0.0 if state.zone in INDOOR_ZONES else 1.0)
 	var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
 	sprite(ground, Vector2.ZERO, -2.0)
 	draw_water(map)
