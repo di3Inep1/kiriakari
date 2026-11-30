@@ -62,7 +62,6 @@ var gallery: Array = []
 var active_dialogue: Array = []
 var dialogue_at := 0
 var after_dialogue := Callable()
-var dialogue_partner_cell := Vector2(-1, -1)
 var focused := {}
 
 func _ready() -> void:
@@ -136,8 +135,6 @@ func save() -> bool:
 func show_home() -> void:
 	save()
 	playing = false
-	dialogue_partner_cell = Vector2(-1, -1)
-	map.set_dialogue_framing(false)
 	map.hide()
 	hud.title_screen()
 	var loaded: Variant = load_json(SAVE_PATH)
@@ -442,8 +439,6 @@ func change_zone(id: String) -> void:
 	if id == "tower":
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()
-	dialogue_partner_cell = Vector2(-1, -1)
-	map.set_dialogue_framing(false)
 	hud.close()
 	changed(arriving.sub)
 	map.begin_arrival()
@@ -475,7 +470,6 @@ func talk(lines: Array, after := Callable()) -> void:
 	active_dialogue = lines
 	dialogue_at = 0
 	after_dialogue = after
-	map.set_dialogue_framing(true, dialogue_partner_cell)
 	render_line()
 
 func render_line() -> void:
@@ -484,7 +478,7 @@ func render_line() -> void:
 	var portrait: Texture2D
 	if frame >= 0:
 		portrait = MapView.cropped(PORTRAITS, 2, 2, frame % 2, floori(frame / 2.0))
-	hud.panel(line[0] if not line[0].is_empty() else current_zone().name, true, false, false, portrait)
+	hud.panel(line[0] if not line[0].is_empty() else current_zone().name, true, false, false, portrait, line.size() > 2)
 	hud.paragraph(line[1])
 	if line.size() > 2:
 		for choice: Array in line[2]:
@@ -501,8 +495,6 @@ func next_line() -> void:
 		render_line()
 		return
 	active_dialogue = []
-	dialogue_partner_cell = Vector2(-1, -1)
-	map.set_dialogue_framing(false)
 	hud.close()
 	if after_dialogue.is_valid():
 		var callback := after_dialogue

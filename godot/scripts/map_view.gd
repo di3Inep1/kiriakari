@@ -43,9 +43,6 @@ var memory_mix := 0.0
 var previous_echo := false
 var reveal := 0.0
 var arrival := 0.0
-var dialogue_active := false
-var dialogue_partner := Vector2(-1, -1)
-var dialogue_blend := 0.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -269,10 +266,6 @@ func face_actor(id: String, direction: int) -> void:
 	if refl != null and is_instance_valid(refl):
 		(refl as Sprite2D).texture = tex
 
-func set_dialogue_framing(active: bool, partner_cell := Vector2(-1, -1)) -> void:
-	dialogue_active = active
-	dialogue_partner = partner_cell if active else Vector2(-1, -1)
-
 func set_focus(id: String, cell: Vector2i, is_character := false) -> void:
 	focus_id = id
 	focus_ring.visible = not id.is_empty()
@@ -362,15 +355,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	if is_instance_valid(npc_cue) and npc_cue.visible:
 		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
 		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
-	dialogue_blend = float(dialogue_active) if reduced_motion else move_toward(dialogue_blend, float(dialogue_active), dt * 4.5)
 	var half := (get_viewport_rect().size * .5) / camera.zoom
-	var focus := anchor - Vector2(0, 26)
-	if dialogue_blend > 0.001:
-		var dialog_focus := anchor + Vector2(0, 34)
-		if dialogue_partner.x >= 0.0:
-			var partner_anchor := feet(dialogue_partner)
-			dialog_focus = anchor.lerp(partner_anchor, 0.5) + Vector2(0, 32)
-		focus = focus.lerp(dialog_focus, dialogue_blend)
+	var focus := anchor - Vector2(0, 14)
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
 	camera.position = focus.round()

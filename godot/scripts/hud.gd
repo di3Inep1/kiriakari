@@ -254,7 +254,7 @@ func play_opening() -> void:
 
 
 func panel(title: String, dialogue := false, dismissible := true, bottom_sheet := false,
-	portrait: Texture2D = null) -> VBoxContainer:
+	portrait: Texture2D = null, has_choices := false) -> VBoxContainer:
 	close()
 	dialog = dialogue
 	panel_open = true
@@ -263,30 +263,30 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color("#06121a2a") if dialogue else Color("#07151ddc")
+	dim.color = Color("#06121a24") if dialogue else Color("#07151ddc")
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card := PanelContainer.new()
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.anchor_top = .58 if dialogue else .36 if bottom_sheet else 0.0
+	card.anchor_top = (.55 if has_choices else .63) if dialogue else .36 if bottom_sheet else 0.0
 	card.anchor_bottom = 1.0
 	card.anchor_left = .06 if dialogue else .12 if bottom_sheet else .04
 	card.anchor_right = .94 if dialogue else .88 if bottom_sheet else .96
 	card.offset_left = 0.0
 	card.offset_right = 0.0
 	card.offset_top = 12 if not dialogue and not bottom_sheet else 0
-	card.offset_bottom = -10 if dialogue else -12
+	card.offset_bottom = -8 if dialogue else -12
 	card.add_theme_stylebox_override("panel", skin(Color("#0d1d24eb") if dialogue else Color("#11242af9"),
-		Color("#c7a66ab0") if dialogue else Color("#a98b5490"), 11, 10 if dialogue else 12))
+		Color("#c7a66ab0") if dialogue else Color("#a98b5490"), 11, 9 if dialogue else 12))
 	var shell: Container = card
 	var structure := VBoxContainer.new()
-	structure.add_theme_constant_override("separation", 6 if dialogue else 7)
+	structure.add_theme_constant_override("separation", 5 if dialogue else 7)
 	structure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if dialogue and portrait:
 		var split := HBoxContainer.new()
-		split.add_theme_constant_override("separation", 12)
+		split.add_theme_constant_override("separation", 11)
 		split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		shell.add_child(split)
@@ -298,7 +298,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(76, 76)
+		avatar.custom_minimum_size = Vector2(68, 68)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		portrait_box.add_child(avatar)
 		split.add_child(structure)

@@ -85,10 +85,13 @@ func run() -> void:
 		"Outdoor station enables rain-night drizzle shader")
 	await screenshot("station")
 
+	game._process(.1)
+	var cam_before := game.map.camera.position
 	inspect("ren", false)
+	game._process(.35)
+	require(game.map.camera.position == cam_before, "Opening dialogue keeps the camera steady without shifting")
 	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
 		ren_region.size.y * 1.0), "NPC turns to face the player during dialogue")
-	require(game.map.dialogue_active, "Dialogue enables unobstructed character framing")
 	drain()
 	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
 		ren_region.size.y * 1.0), "NPC preserves dialogue facing across map rebuild")
