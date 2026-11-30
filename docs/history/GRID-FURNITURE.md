@@ -40,8 +40,8 @@
 
 `node tests/browser.cjs --interior-preview --footprints` 生成正常预览与占地示意。金色框标示落地家具占格，绿色为保留主通道。此网格仅用于验收，不会出现在正式游戏中。
 
-- [站房](../preview-station-office.png) · [站房占地](../preview-station-office-grid.png)
-- [制灯铺](../preview-lantern-workshop.png) · [制灯铺占地](../preview-lantern-workshop-grid.png)
+- [站房](../../preview-station-office.png) · [站房占地](../../preview-station-office-grid.png)
+- [制灯铺](../../preview-lantern-workshop.png) · [制灯铺占地](../../preview-lantern-workshop-grid.png)
 
 ## 新生成素材
 

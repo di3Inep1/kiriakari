@@ -22,8 +22,8 @@
 | `art-src/archive-chair-seedream.jpg` | 书库阅读椅正视的原稿（`doubao-seedream-5.0-pro` 生成，仅构建期读取） |
 | `art-src/archive-card-seedream.jpg` | 书库卡片柜的原稿（`doubao-seedream-5.0-pro` 3:4 竖构图生成，仅构建期读取） |
 | `scripts/redraw-archive-sprites.py` | 从三份原稿重建 `art-src/archive-redraw.png`：抠白底、按列切件、色调对齐、黄铜提亮、量化、放大 2 倍 |
-| `scripts/draw-redraw-preview.py` | 出 [重绘对照图](archive-redraw-preview.png)：真尺寸与 6 倍细节，并与同房间家具并排 |
-| `scripts/draw-archive-composite.py` | 出 [书库离线合成预览](archive-composite.png)：读 `maps.js` 真实摆位与出厂图集，平涂地板墙壁，用于无浏览器时核对底座与遮挡 |
+| `scripts/draw-redraw-preview.py` | 出 [重绘对照图](../archive-redraw-preview.png)：真尺寸与 6 倍细节，并与同房间家具并排 |
+| `scripts/draw-archive-composite.py` | 出 [书库离线合成预览](../archive-composite.png)：读 `maps.js` 真实摆位与出厂图集，平涂地板墙壁，用于无浏览器时核对底座与遮挡 |
 
 2 × 2 家具在电脑上拥有 96 × 96 的完整图片区域，在手机上拥有 64 × 64 区域，1 × 3、3 × 1 等家具也分别保留完整多格区域。透明留白属于素材的一部分；游戏中不会为填满碰撞盒而放大或拉长桌面。
 
@@ -33,7 +33,7 @@
 
 运行时按固定图集矩形读取 PNG，源矩形、家具画布和 CSS 显示尺寸完全一致。没有 alpha 扫描、自动裁边、按可见轮廓适配格框，也不再经过“32 像素画布放大为 48 像素”的链路。窗口跨过手机尺寸阈值时，切换到事先准备好的另一套原生图集，不把旧画布缩小。开启 `image-rendering:pixelated` 并关闭画布插值。
 
-重绘的阅读椅与卡片柜走一条独立链路：`scripts/redraw-archive-sprites.py` 同时读三份原稿（椅子正视与卡片柜来自 seedream 版 `art-src/archive-chair-seedream.jpg`、`art-src/archive-card-seedream.jpg`，椅子侧视来自 `art-src/archive-redraw-src.png`），先把白色背景抠掉、按列占用切出单件，用 BOX 重采样降到最终 1 倍像素尺寸（椅子 35 × 54、卡片柜 48 × 68），逐通道把色调与标准差对齐到同房间的 `recordCabinet`，把亮而低饱和的抽屉标签推向邻座的黄铜色，再中位切分量化到 18 色，最后整数放大 2 倍写成 `art-src/archive-redraw.png`。**2 倍这一步不是装饰**：导入器按 `floor((x+.5)*srcW/dw)` 最近邻取样，源图正好是 48 像素成品的 2 倍时，48 像素档是精确 2:1 取样、32 像素档是 3.04:1，不会出现断线；比例与成品不同则取样落点漂移。该图集由 `archiveRedraw` 这一来源登记，三帧依次是椅子正视、卡片柜、椅子侧视（`readingChairSouth`）。真尺寸与 6 倍细节的对照见 [重绘对照图](archive-redraw-preview.png)。
+重绘的阅读椅与卡片柜走一条独立链路：`scripts/redraw-archive-sprites.py` 同时读三份原稿（椅子正视与卡片柜来自 seedream 版 `art-src/archive-chair-seedream.jpg`、`art-src/archive-card-seedream.jpg`，椅子侧视来自 `art-src/archive-redraw-src.png`），先把白色背景抠掉、按列占用切出单件，用 BOX 重采样降到最终 1 倍像素尺寸（椅子 35 × 54、卡片柜 48 × 68），逐通道把色调与标准差对齐到同房间的 `recordCabinet`，把亮而低饱和的抽屉标签推向邻座的黄铜色，再中位切分量化到 18 色，最后整数放大 2 倍写成 `art-src/archive-redraw.png`。**2 倍这一步不是装饰**：导入器按 `floor((x+.5)*srcW/dw)` 最近邻取样，源图正好是 48 像素成品的 2 倍时，48 像素档是精确 2:1 取样、32 像素档是 3.04:1，不会出现断线；比例与成品不同则取样落点漂移。该图集由 `archiveRedraw` 这一来源登记，三帧依次是椅子正视、卡片柜、椅子侧视（`readingChairSouth`）。真尺寸与 6 倍细节的对照见 [重绘对照图](../archive-redraw-preview.png)。
 
 `furniture.js` 的 `art:[w,h]` 允许显示框不同于碰撞框：`cardCatalogue` 是 `w:1,h:2` 碰撞加 `art:[1,1.5]` 显示，阅读椅是 1 × 1 碰撞加 `art:[.9375,1.125]` 显示。`art` 取值必须是 1/16 格的整数倍，否则 32 与 48 像素两档都会出现半像素落点，`tests/core.test.cjs` 对此有断言。
 

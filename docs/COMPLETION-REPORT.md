@@ -17,7 +17,7 @@
 | **发布与运维** | **≈ 90%** | dist 构建 + Pages 工作流 + 版本戳校验齐备 |
 | **Game Studio 插件流水线** | **≈ 15%** | 未登记：无 `game.json`、无 `.studio/`、无 `__gameState` 契约 |
 
-**核心判断**：这是一款**已完成度很高的作品**，而不是一个半成品。它没有被 Game Studio 登记，但 Game Studio 在 `docs/GAME-STUDIO-ASSESSMENT.md` 里被明确定位为**制作与验收规范**，其"玩法状态留在规则模块、渲染器只管表现、素材固定索引"的架构要求，本项目逐条满足。
+**核心判断**：这是一款**已完成度很高的作品**，而不是一个半成品。它没有被 Game Studio 登记，但 Game Studio 在 `docs/history/GAME-STUDIO-ASSESSMENT.md` 里被明确定位为**制作与验收规范**，其"玩法状态留在规则模块、渲染器只管表现、素材固定索引"的架构要求，本项目逐条满足。
 
 ---
 
@@ -118,7 +118,7 @@
 | 一处代码同时服务游戏与预览 | 部分（`world.js` 图集统一索引） | ⚠️ 部分 |
 | 自包含 HTML 导出 | 需 `npm run build`，非单文件 | ⚠️ 部分 |
 
-**为什么"没登记"不是缺陷**：Game Studio 是**新项目的脚手架**（collector / voxel 模板 + 自动试玩 + 素材槽）。本项目是已经长成型的 RPG，用 Canvas 2D 自绘正交瓦片，硬套 `game.json` 与 voxel 模板没有收益。`docs/GAME-STUDIO-ASSESSMENT.md` 的结论正是"作为规范采纳，不作为迁移目标"。
+**为什么"没登记"不是缺陷**：Game Studio 是**新项目的脚手架**（collector / voxel 模板 + 自动试玩 + 素材槽）。本项目是已经长成型的 RPG，用 Canvas 2D 自绘正交瓦片，硬套 `game.json` 与 voxel 模板没有收益。`docs/history/GAME-STUDIO-ASSESSMENT.md` 的结论正是"作为规范采纳，不作为迁移目标"。
 
 **若要登记（可选，约 1 天工作量）**：
 1. 写 `game.json`：title / orientation / slots（hero=mio、enemy=null、pickup=引灯）+ rules（可留空）
