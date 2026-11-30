@@ -103,10 +103,13 @@ func run() -> void:
 	inspect("station-sign")
 	inspect("go-station-office")
 	require(rules.state.facing == 3, "Entering station office faces into the room")
-	require(not rules.is_open("station-office", Vector2i(1, 4))
-		and not rules.is_open("station-office", Vector2i(4, 6))
-		and not rules.is_open("station-office", Vector2i(12, 6)),
-		"Office upper cabinet, wardrobe, and camellia tiles block walk-through")
+	require(not rules.is_open("station-office", Vector2i(4, 4))
+		and not rules.is_open("station-office", Vector2i(1, 8))
+		and not rules.is_open("station-office", Vector2i(12, 8))
+		and rules.is_open("station-office", Vector2i(3, 4))
+		and rules.is_open("station-office", Vector2i(7, 4))
+		and rules.is_open("station-office", Vector2i(9, 6)),
+		"Office furniture solids and open staff/lounge aisles match the room layout")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor station office disables outdoor rain shader")
 	game._process(.35)
@@ -454,7 +457,7 @@ func verify_backup(saved: Dictionary) -> void:
 	if incoming.is_empty():
 		return
 	require(game.profile.parse_text('{"format":"something-else"}').is_empty(), "Rejects unrelated clipboard content")
-	incoming.journey.player = [7, 8]
+	incoming.journey.player = [6, 8]
 	incoming.journey.zone = "station-office"
 	incoming.endings = ["dawn"]
 	game.confirm_backup_import(incoming)

@@ -8832,7 +8832,7 @@
       "width": 14,
       "height": 11,
       "spawn": [
-        7,
+        6,
         8
       ],
       "solids": [
@@ -8881,51 +8881,9 @@
         1,
         1,
         0,
-        1,
-        1,
         0,
         0,
         0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
-        0,
-        0,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        0,
-        0,
-        1,
-        1,
         0,
         0,
         0,
@@ -8940,12 +8898,28 @@
         0,
         1,
         1,
+        1,
+        0,
+        1,
         0,
         0,
         0,
         1,
         1,
+        1,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
         1,
         1,
         1,
@@ -8963,6 +8937,30 @@
         1,
         1,
         1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
         1,
         1,
         1,
@@ -8970,6 +8968,8 @@
         1,
         1,
         0,
+        0,
+        1,
         1,
         1,
         1,
@@ -8995,33 +8995,27 @@
       "lights": [
         {
           "x": 5,
-          "y": 2.2,
-          "radius": 2.5,
-          "power": 0.27
+          "y": 1.9,
+          "radius": 2.1,
+          "power": 0.14
         },
         {
-          "x": 12,
-          "y": 2.2,
-          "radius": 2.5,
-          "power": 0.25
+          "x": 12.1,
+          "y": 1.9,
+          "radius": 2.1,
+          "power": 0.14
         },
         {
-          "x": 1.5,
-          "y": 7,
-          "radius": 2,
-          "power": 0.2
+          "x": 1,
+          "y": 4.1,
+          "radius": 1.7,
+          "power": 0.13
         },
         {
-          "x": 1.5,
+          "x": 8,
           "y": 4.8,
-          "radius": 1.8,
-          "power": 0.16
-        },
-        {
-          "x": 3.5,
-          "y": 3,
-          "radius": 1.8,
-          "power": 0.15
+          "radius": 1.7,
+          "power": 0.11
         }
       ],
       "water": [],
@@ -9030,327 +9024,145 @@
       "props": [
         {
           "id": "lamp-cabinet",
-          "art": "interior-native-32-0-0",
-          "variant": "interior-native-32-96-0",
+          "art": "office-v5-lamp-full",
+          "variant": "office-v5-lamp-empty",
           "at": [
-            32,
-            128
+            128,
+            112
           ],
           "extent": [
-            64,
+            58,
             64
           ],
-          "depth": 192,
+          "depth": 175,
           "clearFlag": "lampFound"
         },
         {
-          "id": "duty-desk",
-          "art": "interior-native-32-192-0",
-          "variant": "interior-native-32-192-0",
-          "at": [
-            96,
-            90
-          ],
-          "extent": [
-            64,
-            42
-          ],
-          "depth": 132
-        },
-        {
           "id": "parcel-shelf",
-          "art": "interior-native-32-288-0",
-          "variant": "interior-native-32-384-0",
+          "art": "office-v5-parcel-full",
+          "variant": "office-v5-parcel-empty",
           "at": [
-            288,
-            214
+            256,
+            256
           ],
           "extent": [
-            64,
-            44
+            58,
+            32
           ],
-          "depth": 258,
+          "depth": 285,
           "clearFlag": "parcelTaken"
         },
         {
-          "id": "lighting-desk",
-          "art": "office-v2-lighting-desk",
-          "variant": "office-v2-lighting-desk",
+          "id": "fg-desk",
+          "art": "office-v5-fg-desk",
+          "variant": "office-v5-fg-desk",
           "at": [
-            32,
-            214
+            33,
+            136
           ],
           "extent": [
-            64,
-            42
+            60,
+            39
           ],
-          "depth": 256
+          "depth": 175
         },
         {
-          "id": "ticket-counter",
-          "art": "interior-native-32-0-96",
-          "variant": "interior-native-32-0-96",
+          "id": "fg-counter",
+          "art": "office-v5-fg-counter",
+          "variant": "office-v5-fg-counter",
           "at": [
-            96,
-            152
+            191,
+            137
           ],
           "extent": [
-            96,
-            40
-          ],
-          "depth": 192
-        },
-        {
-          "id": "waiting-bench-north",
-          "art": "interior-native-32-96-96",
-          "variant": "interior-native-32-96-96",
-          "at": [
-            290,
-            148
-          ],
-          "extent": [
-            92,
-            44
-          ],
-          "depth": 192
-        },
-        {
-          "id": "waiting-bench-east",
-          "art": "interior-native-32-192-96",
-          "variant": "interior-native-32-192-96",
-          "at": [
-            378,
-            104
-          ],
-          "extent": [
-            38,
-            84
-          ],
-          "depth": 192
-        },
-        {
-          "id": "ticket-cubby",
-          "art": "interior-native-32-288-96",
-          "variant": "interior-native-32-288-96",
-          "at": [
-            31,
-            66
-          ],
-          "extent": [
-            36,
-            64
-          ],
-          "depth": 130
-        },
-        {
-          "id": "traveller-luggage",
-          "art": "interior-native-32-384-96",
-          "variant": "interior-native-32-384-96",
-          "at": [
-            378,
-            222
-          ],
-          "extent": [
-            38,
-            34
-          ],
-          "depth": 256
-        },
-        {
-          "id": "station-wall-clock",
-          "art": "office-v2-clock",
-          "variant": "office-v2-clock",
-          "at": [
-            304,
-            34
-          ],
-          "extent": [
-            32,
-            32
-          ],
-          "depth": 64
-        },
-        {
-          "id": "office-wall-lamp-west",
-          "art": "office-v2-wall-lamp",
-          "variant": "office-v2-wall-lamp",
-          "at": [
-            164,
-            62
-          ],
-          "extent": [
-            24,
-            34
-          ],
-          "depth": 96
-        },
-        {
-          "id": "office-wall-lamp-east",
-          "art": "office-v2-wall-lamp",
-          "variant": "office-v2-wall-lamp",
-          "at": [
-            388,
-            62
-          ],
-          "extent": [
-            24,
-            34
-          ],
-          "depth": 96
-        },
-        {
-          "id": "station-supply-wardrobe",
-          "art": "interior-native-32-384-288",
-          "variant": "interior-native-32-384-288",
-          "at": [
-            128,
-            192
-          ],
-          "extent": [
-            64,
-            64
-          ],
-          "depth": 256
-        },
-        {
-          "id": "waiting-low-cupboard",
-          "art": "interior-native-32-480-288",
-          "variant": "interior-native-32-480-288",
-          "at": [
-            352,
-            248
-          ],
-          "extent": [
-            64,
-            40
-          ],
-          "depth": 288
-        },
-        {
-          "id": "queue-screen",
-          "art": "interior-native-32-96-384",
-          "variant": "interior-native-32-96-384",
-          "at": [
-            255,
-            128
-          ],
-          "extent": [
-            34,
-            64
-          ],
-          "depth": 192
-        },
-        {
-          "id": "entry-fern",
-          "art": "office-v2-fern",
-          "variant": "office-v2-fern",
-          "at": [
-            287,
-            254
-          ],
-          "extent": [
-            34,
-            34
-          ],
-          "depth": 288
-        },
-        {
-          "id": "waiting-camellia",
-          "art": "interior-native-32-288-384",
-          "variant": "interior-native-32-288-384",
-          "at": [
-            384,
-            190
-          ],
-          "extent": [
-            32,
-            34
-          ],
-          "depth": 224
-        },
-        {
-          "id": "entry-umbrella-stand",
-          "art": "interior-native-32-192-480",
-          "variant": "interior-native-32-192-480",
-          "at": [
-            256,
-            240
-          ],
-          "extent": [
-            32,
-            48
-          ],
-          "depth": 288
-        },
-        {
-          "id": "office-window-west",
-          "art": "office-v2-window",
-          "variant": "office-v2-window",
-          "at": [
-            64,
-            32
-          ],
-          "extent": [
-            64,
-            64
-          ],
-          "depth": 64
-        },
-        {
-          "id": "office-window-main",
-          "art": "office-v2-window",
-          "variant": "office-v2-window",
-          "at": [
-            192,
-            32
-          ],
-          "extent": [
-            64,
-            64
-          ],
-          "depth": 64
-        },
-        {
-          "id": "station-route-board",
-          "art": "office-v2-route-board",
-          "variant": "office-v2-route-board",
-          "at": [
-            288,
-            66
-          ],
-          "extent": [
-            64,
-            32
-          ],
-          "depth": 96
-        },
-        {
-          "id": "station-landscape",
-          "art": "interior-native-32-480-384",
-          "variant": "interior-native-32-480-384",
-          "at": [
-            253,
+            29,
             38
           ],
-          "extent": [
-            38,
-            28
-          ],
-          "depth": 64
+          "depth": 175
         },
         {
-          "id": "staff-coat-hooks",
-          "art": "interior-native-32-288-480",
-          "variant": "interior-native-32-288-480",
+          "id": "fg-screen",
+          "art": "office-v5-fg-screen",
+          "variant": "office-v5-fg-screen",
           "at": [
-            128,
-            33
+            256,
+            124
           ],
           "extent": [
-            38,
-            34
+            27,
+            68
           ],
-          "depth": 64
+          "depth": 192
+        },
+        {
+          "id": "fg-bench",
+          "art": "office-v5-fg-bench",
+          "variant": "office-v5-fg-bench",
+          "at": [
+            319,
+            198
+          ],
+          "extent": [
+            65,
+            30
+          ],
+          "depth": 228
+        },
+        {
+          "id": "fg-lighting",
+          "art": "office-v5-fg-lighting",
+          "variant": "office-v5-fg-lighting",
+          "at": [
+            33,
+            198
+          ],
+          "extent": [
+            60,
+            28
+          ],
+          "depth": 226
+        },
+        {
+          "id": "fg-wardrobe",
+          "art": "office-v5-fg-wardrobe",
+          "variant": "office-v5-fg-wardrobe",
+          "at": [
+            32,
+            230
+          ],
+          "extent": [
+            61,
+            58
+          ],
+          "depth": 285
+        },
+        {
+          "id": "fg-umbrellas",
+          "art": "office-v5-fg-umbrellas",
+          "variant": "office-v5-fg-umbrellas",
+          "at": [
+            226,
+            264
+          ],
+          "extent": [
+            23,
+            24
+          ],
+          "depth": 285
+        },
+        {
+          "id": "fg-sideboard",
+          "art": "office-v5-fg-sideboard",
+          "variant": "office-v5-fg-sideboard",
+          "at": [
+            320,
+            260
+          ],
+          "extent": [
+            63,
+            28
+          ],
+          "depth": 285
         }
       ]
     },
@@ -12188,33 +12000,21 @@
             "action": "old-lantern",
             "mark": "inspect",
             "support": "lamp-cabinet",
-            "focusOffset": {
-              "x": 0.55,
-              "y": -1
-            },
-            "x": 2,
-            "y": 5,
+            "x": 4,
+            "y": 4,
             "cells": [
               [
-                1,
+                4,
                 4
               ],
               [
-                2,
+                5,
                 4
-              ],
-              [
-                1,
-                5
-              ],
-              [
-                2,
-                5
               ]
             ],
             "focusAt": [
-              78,
-              146
+              157,
+              126
             ]
           },
           {
@@ -12222,26 +12022,21 @@
             "name": "站务值班簿",
             "action": "duty-log",
             "mark": "inspect",
-            "support": "duty-desk",
-            "focusOffset": {
-              "x": 0,
-              "y": -0.65
-            },
-            "x": 4,
-            "y": 3,
+            "x": 2,
+            "y": 4,
             "cells": [
               [
-                3,
-                3
+                1,
+                4
               ],
               [
-                4,
-                3
+                2,
+                4
               ]
             ],
             "focusAt": [
-              118,
-              108
+              66,
+              134
             ]
           },
           {
@@ -12250,25 +12045,21 @@
             "action": "parcel",
             "mark": "inspect",
             "support": "parcel-shelf",
-            "focusOffset": {
-              "x": 0,
-              "y": -0.6
-            },
-            "x": 10,
-            "y": 7,
+            "x": 8,
+            "y": 8,
             "cells": [
               [
-                9,
-                7
+                8,
+                8
               ],
               [
-                10,
-                7
+                9,
+                8
               ]
             ],
             "focusAt": [
-              320,
-              234
+              286,
+              264
             ]
           },
           {
@@ -12276,26 +12067,21 @@
             "name": "整灯台",
             "action": "lighting-table",
             "mark": "inspect",
-            "support": "lighting-desk",
-            "focusOffset": {
-              "x": 0,
-              "y": -0.55
-            },
             "x": 2,
-            "y": 7,
+            "y": 6,
             "cells": [
               [
                 1,
-                7
+                6
               ],
               [
                 2,
-                7
+                6
               ]
             ],
             "focusAt": [
-              64,
-              236
+              62,
+              202
             ]
           },
           {
@@ -12303,8 +12089,7 @@
             "name": "朝向站台的旧窗",
             "action": "office-window",
             "mark": "scenery",
-            "support": "office-window-main",
-            "x": 7,
+            "x": 6,
             "y": 2,
             "cells": [
               [
@@ -12317,7 +12102,7 @@
               ]
             ],
             "focusAt": [
-              224,
+              222,
               64
             ]
           },
@@ -12326,17 +12111,21 @@
             "name": "返回站台",
             "action": "go-station",
             "mark": "exit",
-            "x": 7,
+            "x": 6,
             "y": 9,
             "cells": [
               [
-                7,
+                5,
+                9
+              ],
+              [
+                6,
                 9
               ]
             ],
             "focusAt": [
-              240,
-              304
+              192,
+              300
             ]
           },
           {
@@ -12344,16 +12133,16 @@
             "name": "门口的雨具架",
             "action": "office-umbrellas",
             "mark": "scenery",
-            "x": 8,
+            "x": 7,
             "y": 8,
             "cells": [
               [
-                8,
+                7,
                 8
               ]
             ],
             "focusAt": [
-              272,
+              238,
               260
             ],
             "sceneText": "门边的木架上靠着两把早干了的旧雨具，柄上还留着浅浅的水痕。七年前的暴雨，早就停了。"
@@ -12373,11 +12162,15 @@
               [
                 10,
                 2
+              ],
+              [
+                11,
+                2
               ]
             ],
             "focusAt": [
-              320,
-              74
+              352,
+              60
             ],
             "sceneText": "墙上挂着旧路线板和停在 23:59 的挂钟。板子上雾灯町之后的站名已经褪色，秒针一动不动。"
           },
@@ -12387,16 +12180,16 @@
             "action": "office-luggage",
             "mark": "scenery",
             "x": 12,
-            "y": 7,
+            "y": 8,
             "cells": [
               [
                 12,
-                7
+                8
               ]
             ],
             "focusAt": [
               400,
-              236
+              268
             ],
             "sceneText": "几只绑着绳的旧行李落在一起，纸牌早已褪色，像是主人走前什么都没来得及带。"
           },
@@ -12405,35 +12198,35 @@
             "name": "站务木柜",
             "action": "office-locker",
             "mark": "scenery",
-            "x": 4,
-            "y": 7,
+            "x": 2,
+            "y": 8,
             "cells": [
               [
-                4,
-                6
-              ],
-              [
-                5,
-                6
-              ],
-              [
-                4,
+                1,
                 7
               ],
               [
-                5,
+                2,
                 7
+              ],
+              [
+                1,
+                8
+              ],
+              [
+                2,
+                8
               ]
             ],
             "focusAt": [
-              160,
-              224
+              62,
+              256
             ],
             "sceneText": "木柜里收着备用灯芯、旧工作簿和几张没用完的旧车票，柜边留着莲工整的字迹。"
           }
         ],
         "spawn": [
-          7,
+          6,
           8
         ]
       },
