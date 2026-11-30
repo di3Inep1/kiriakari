@@ -86,7 +86,7 @@ func run() -> void:
 	await screenshot("station")
 
 	game._process(.1)
-	var cam_before := game.map.camera.position
+	var cam_before: Vector2 = game.map.camera.position
 	inspect("ren", false)
 	game._process(.35)
 	require(game.map.camera.position == cam_before, "Opening dialogue keeps the camera steady without shifting")

@@ -34,8 +34,10 @@ class OrnateFrame extends Control:
 		]
 		for item: Array in pts:
 			var p: Vector2 = item[0]
-			draw_line(p, p + item[1], c, 1.6)
-			draw_line(p, p + item[2], c, 1.6)
+			var dx: Vector2 = item[1]
+			var dy: Vector2 = item[2]
+			draw_line(p, p + dx, c, 1.6)
+			draw_line(p, p + dy, c, 1.6)
 
 var root := Control.new()
 var play := Control.new()
