@@ -9049,13 +9049,13 @@
           "variant": "interior-native-32-192-0",
           "at": [
             96,
-            96
+            90
           ],
           "extent": [
             64,
-            32
+            42
           ],
-          "depth": 128
+          "depth": 132
         },
         {
           "id": "parcel-shelf",
@@ -9063,26 +9063,26 @@
           "variant": "interior-native-32-384-0",
           "at": [
             288,
-            224
+            214
           ],
           "extent": [
             64,
-            32
+            44
           ],
-          "depth": 256,
+          "depth": 258,
           "clearFlag": "parcelTaken"
         },
         {
           "id": "lighting-desk",
-          "art": "interior-native-32-480-0",
-          "variant": "interior-native-32-480-0",
+          "art": "office-v2-lighting-desk",
+          "variant": "office-v2-lighting-desk",
           "at": [
             32,
-            224
+            214
           ],
           "extent": [
             64,
-            32
+            42
           ],
           "depth": 256
         },
@@ -9092,11 +9092,11 @@
           "variant": "interior-native-32-0-96",
           "at": [
             96,
-            160
+            152
           ],
           "extent": [
             96,
-            32
+            40
           ],
           "depth": 192
         },
@@ -9105,12 +9105,12 @@
           "art": "interior-native-32-96-96",
           "variant": "interior-native-32-96-96",
           "at": [
-            288,
-            160
+            290,
+            148
           ],
           "extent": [
-            96,
-            32
+            92,
+            44
           ],
           "depth": 192
         },
@@ -9119,12 +9119,12 @@
           "art": "interior-native-32-192-96",
           "variant": "interior-native-32-192-96",
           "at": [
-            384,
-            96
+            378,
+            104
           ],
           "extent": [
-            32,
-            96
+            38,
+            84
           ],
           "depth": 192
         },
@@ -9133,26 +9133,26 @@
           "art": "interior-native-32-288-96",
           "variant": "interior-native-32-288-96",
           "at": [
-            32,
-            64
+            31,
+            66
           ],
           "extent": [
-            32,
+            36,
             64
           ],
-          "depth": 128
+          "depth": 130
         },
         {
           "id": "traveller-luggage",
           "art": "interior-native-32-384-96",
           "variant": "interior-native-32-384-96",
           "at": [
-            384,
-            224
+            378,
+            222
           ],
           "extent": [
-            32,
-            32
+            38,
+            34
           ],
           "depth": 256
         },
@@ -9172,29 +9172,29 @@
         },
         {
           "id": "office-wall-lamp-west",
-          "art": "interior-native-32-0-192",
-          "variant": "interior-native-32-0-192",
+          "art": "office-v2-wall-lamp",
+          "variant": "office-v2-wall-lamp",
           "at": [
-            160,
-            64
+            164,
+            62
           ],
           "extent": [
-            32,
-            32
+            24,
+            34
           ],
           "depth": 96
         },
         {
           "id": "office-wall-lamp-east",
-          "art": "interior-native-32-0-192",
-          "variant": "interior-native-32-0-192",
+          "art": "office-v2-wall-lamp",
+          "variant": "office-v2-wall-lamp",
           "at": [
-            384,
-            64
+            388,
+            62
           ],
           "extent": [
-            32,
-            32
+            24,
+            34
           ],
           "depth": 96
         },
@@ -9218,11 +9218,11 @@
           "variant": "interior-native-32-480-288",
           "at": [
             352,
-            256
+            248
           ],
           "extent": [
             64,
-            32
+            40
           ],
           "depth": 288
         },
@@ -9231,26 +9231,26 @@
           "art": "interior-native-32-96-384",
           "variant": "interior-native-32-96-384",
           "at": [
-            256,
+            255,
             128
           ],
           "extent": [
-            32,
+            34,
             64
           ],
           "depth": 192
         },
         {
           "id": "entry-fern",
-          "art": "interior-native-32-192-384",
-          "variant": "interior-native-32-192-384",
+          "art": "office-v2-fern",
+          "variant": "office-v2-fern",
           "at": [
-            288,
-            256
+            287,
+            254
           ],
           "extent": [
-            32,
-            32
+            34,
+            34
           ],
           "depth": 288
         },
@@ -9260,11 +9260,11 @@
           "variant": "interior-native-32-288-384",
           "at": [
             384,
-            192
+            190
           ],
           "extent": [
             32,
-            32
+            34
           ],
           "depth": 224
         },
@@ -9329,12 +9329,12 @@
           "art": "interior-native-32-480-384",
           "variant": "interior-native-32-480-384",
           "at": [
-            256,
-            36
+            253,
+            38
           ],
           "extent": [
-            32,
-            32
+            38,
+            28
           ],
           "depth": 64
         },
@@ -9344,11 +9344,11 @@
           "variant": "interior-native-32-288-480",
           "at": [
             128,
-            36
+            33
           ],
           "extent": [
-            64,
-            32
+            38,
+            34
           ],
           "depth": 64
         }
