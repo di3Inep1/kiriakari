@@ -146,7 +146,8 @@ func button_on(host: Control, text: String, key: String, extent: Vector2, offset
 
 func set_touch_highlight(button: Button, active: bool) -> void:
 	if is_instance_valid(button):
-		button.modulate = Color(1.24, 1.18, 1.06, 1.0) if active else Color.WHITE
+		var base: Color = button.get_meta("base_modulate", Color.WHITE)
+		button.modulate = base * Color(1.24, 1.18, 1.06, 1.0) if active else base
 
 func clear_pressed() -> void:
 	for button: Button in pressed.values():
@@ -176,9 +177,9 @@ func _input(event: InputEvent) -> void:
 		set_touch_highlight(button, button.get_global_rect().has_point(event.position) and not button.disabled)
 		get_viewport().set_input_as_handled()
 
-func show_notice(message: String) -> void:
+func show_notice(message: String, duration := 3.8) -> void:
 	toast.text = message
-	toast_timer.start(3.8)
+	toast_timer.start(duration)
 
 func close() -> void:
 	if is_instance_valid(opening):

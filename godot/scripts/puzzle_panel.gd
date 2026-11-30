@@ -57,7 +57,10 @@ func open(lock_id: String) -> void:
 	if lock_id in rules.state.solved:
 		hud.show_notice("机关已经解开了。")
 	elif not rules.flag("lantern"):
-		hud.show_notice("先点亮引灯，才能读懂这处机关。")
+		if lock_id == "station":
+			game.note("铁栏上的四个数字轮停在 0000，雾把旧字遮得看不清。先去站房找到引灯，点亮后再回来。")
+		else:
+			hud.show_notice("先点亮引灯，才能读懂这处机关。")
 	else:
 		id = lock_id
 		hints = 0

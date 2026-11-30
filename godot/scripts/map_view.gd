@@ -2,6 +2,7 @@ class_name MapView
 extends Node2D
 
 const TILE := 32.0
+const ACTOR_HEIGHT := 44.0
 const HERO := preload("res://content/mio-walk-v2.png")
 const ACTORS := preload("res://content/sprites.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
@@ -9,18 +10,21 @@ const ATMOSPHERE := preload("res://scripts/atmosphere.gdshader")
 const WATER := preload("res://scripts/water.gdshader")
 const PRESENT := Color("#bac5cf")
 const ECHO := Color("#f0dbaf")
-const HANDS := [Vector2(8,-9), Vector2(-8,-9), Vector2(8,-9), Vector2(-6,-10)]
+const HANDS := [Vector2(7,-9), Vector2(-7,-9), Vector2(7,-9), Vector2(-5,-10)]
 var world := Node2D.new()
 var camera := Camera2D.new()
 var hero: Sprite2D
+var hero_shadow: Sprite2D
 var lamp: Sprite2D
 var light: Sprite2D
+var actors := {}
 var markers := {}
 var focus_ring: Line2D
 var focus_id := ""
 var map_size := Vector2.ZERO
 var tint: Color = PRESENT
 var glow_texture: GradientTexture2D
+var shadow_texture: ImageTexture
 var star_texture: ImageTexture
 var hero_frames: Array[AtlasTexture] = []
 var lamp_frames: Array[AtlasTexture] = []
@@ -66,6 +70,15 @@ func _ready() -> void:
 		pixels.set_pixel(4 + offset, 4, color)
 		pixels.set_pixel(4, 4 + offset, color)
 	star_texture = ImageTexture.create_from_image(pixels)
+	var shadow := Image.create_empty(20, 8, false, Image.FORMAT_RGBA8)
+	for py: int in range(8):
+		for px: int in range(20):
+			var dx := (px - 9.5) / 9.5
+			var dy := (py - 3.5) / 3.5
+			var dist := dx * dx + dy * dy
+			if dist <= 1.0:
+				shadow.set_pixel(px, py, Color(0.02, 0.06, 0.08, (1.0 - dist) * 0.42))
+	shadow_texture = ImageTexture.create_from_image(shadow)
 
 static func point(value: Array) -> Vector2:
 	return Vector2(float(value[0]), float(value[1]))
@@ -137,6 +150,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	for child: Node in world.get_children():
 		world.remove_child(child)
 		child.queue_free()
+	actors.clear()
 	markers.clear()
 	map_size = Vector2(map.width, map.height) * TILE
 	var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
@@ -162,12 +176,17 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			continue
 		if object.has("character"):
 			var anchor := feet(Vector2(object.x, object.y))
-			var frame := cropped(ACTORS, 4, 4, int(object.character), 0)
-			sprite(frame, anchor - Vector2(16, 43), anchor.y, Vector2(32,43))
+			var char_index := int(object.character)
+			var frame := cropped(ACTORS, 4, 4, char_index, 0)
+			var frame_size := frame.get_size()
+			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
+			sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
+			var npc := sprite(frame, anchor - Vector2(extent.x * .5, extent.y), anchor.y, extent)
+			actors[object.id] = {"sprite": npc, "character": char_index}
 		if not completed.call(object):
 			var anchor := point(object.focusAt)
 			if object.has("character"):
-				anchor.y -= 43.0
+				anchor.y -= ACTOR_HEIGHT
 			var marker := sprite(star_texture, anchor - Vector2(4,4), map_size.y + 2)
 			marker.set_meta("phase", anchor.x * .07)
 			marker.self_modulate = Color("#bcdde2") if object.get("mark") == "exit" else Color.WHITE
@@ -182,9 +201,18 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		focus_ring.add_point(Vector2(cos(angle) * 11.0, sin(angle) * 4.0))
 	world.add_child(focus_ring)
 	focus_ring.hide()
+	hero_shadow = sprite(shadow_texture, Vector2.ZERO, 0.0)
 	hero = sprite(HERO, Vector2.ZERO, 0.0)
 	lamp = sprite(cropped(LAMP, 5, 1, 0, 0), Vector2.ZERO, 0.0)
 	light = static_light(Vector2.ZERO, 48.0, 0.0, map_size.y + 1)
+
+func face_actor(id: String, direction: int) -> void:
+	if not actors.has(id):
+		return
+	var entry: Dictionary = actors[id]
+	var npc: Sprite2D = entry.sprite
+	if is_instance_valid(npc):
+		npc.texture = cropped(ACTORS, 4, 4, int(entry.character), clampi(direction, 0, 3))
 
 func set_focus(id: String, cell: Vector2i) -> void:
 	focus_id = id
@@ -228,9 +256,14 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var frame: int = 1 if step < 0 else mini(2, int(step * 3))
 	var anchor := feet(cell)
 	hero.texture = hero_frames[facing * 3 + frame]
-	hero.scale = Vector2(32,43) / hero.texture.get_size()
-	hero.position = (anchor - Vector2(16,43)).round()
+	var hero_tex_size := hero.texture.get_size()
+	var hero_scale := ACTOR_HEIGHT / hero_tex_size.y
+	var hero_width := hero_tex_size.x * hero_scale
+	hero.scale = Vector2(hero_scale, hero_scale)
+	hero.position = (anchor - Vector2(hero_width * .5, ACTOR_HEIGHT)).round()
 	hero.z_index = roundi(anchor.y * 2)
+	hero_shadow.position = (anchor - Vector2(10, 4)).round()
+	hero_shadow.z_index = hero.z_index - 2
 	lamp.visible = rules.flag("lampFound")
 	var hand: Vector2 = anchor + HANDS[facing]
 	if step >= 0 and not reduced_motion:

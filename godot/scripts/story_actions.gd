@@ -4,6 +4,7 @@ extends RefCounted
 const COLLECTED := {"old-lantern": "lampFound", "parcel": "parcelTaken", "toolbox": "matchesFound",
 	"basket": "threadTaken", "lighting-table": "lantern", "workbench": "helpedNagi"}
 const CLUE_ACTIONS := {"duty-log": "dutyLog", "workshop-record": "repairRecipe", "notice": "festivalNotice"}
+const OPPOSITE_FACING := [3, 2, 1, 0]
 var game
 var rules: StoryRules
 
@@ -11,8 +12,21 @@ func _init(host) -> void:
 	game = host
 	rules = game.rules
 
+func display_name(object: Dictionary) -> String:
+	match object.get("id", ""):
+		"old-lantern": return "已经取空的引灯柜" if rules.flag("lampFound") else object.name
+		"toolbox": return "取过火柴的维修箱" if rules.flag("matchesFound") or rules.flag("lantern") else object.name
+		"parcel": return "空下来的包裹架" if rules.flag("parcelTaken") else object.name
+		"basket": return "空下来的针线篮" if rules.flag("threadTaken") or rules.flag("helpedNagi") else object.name
+		"workbench": return "修好的纸灯" if rules.flag("helpedNagi") else object.name
+		"paste-table": return "已调好的糨糊台" if rules.has("ricePaste") or rules.flag("helpedNagi") else object.name
+		"station-lock": return "已打开的检票闸门" if "station" in rules.state.solved else object.name
+	return object.get("name", "")
+
 func completed(object: Dictionary) -> bool:
 	var action: String = object.action
+	if action == "waiting-bench-echo":
+		return true
 	return (action in rules.state.memories or action in rules.state.clues or action in rules.state.seen
 		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
 		or rules.flag(COLLECTED.get(action, ""))
@@ -21,6 +35,8 @@ func completed(object: Dictionary) -> bool:
 
 func interact(object: Dictionary) -> void:
 	var action: String = object.action
+	if object.has("character"):
+		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
 	if action.begins_with("go-"):
 		game.change_zone(action.trim_prefix("go-"))
 	elif action.begins_with("puzzle-"):
@@ -43,8 +59,13 @@ func interact(object: Dictionary) -> void:
 			"parcel": parcel()
 			"ren": ren()
 			"nagi": nagi()
-			"lighting-table": game.note("整灯台旁没有穿堂风。火柴找到后，可以在这里打开背包，亲手点亮引灯。")
+			"lighting-table": lighting_table()
 			"waiting-bench": game.note("旧木椅的座面空着。等引灯亮起来，再看看姐姐是否也坐过这里。")
+			"waiting-bench-echo":
+				if "photo" in rules.state.memories:
+					game.note("长椅在暖黄的灯影里寂静无声。姐姐留下的合照已经收进手记。")
+				else:
+					game.note("木椅靠右的座面上，正放着一张轻轻发亮的旧合照。")
 			"office-window": game.note("从旧窗望出去，站台最东端放着一只加锁的维修箱。莲站在站台中央。")
 			"basket": basket()
 			"well": well()
@@ -84,9 +105,25 @@ func clue(id: String) -> void:
 	if rules.state.phase != "echo" and not data.get("anyPhase", false) and id not in CLUE_ACTIONS.values():
 		game.note(data.get("presentText", "纸上的旧字已经褪去。用引灯照一照，也许能看见过去的笔迹。"))
 		return
-	game.note(data.text, func():
+	var lines: Array = [["", data.text]]
+	if id == "dutyLog":
+		lines.append(["", "末页另记着：「西侧寄物架上，还有一包要送去凪家灯铺的灯芯。别让制灯的人再等一个夜晚。」"])
+	game.talk(lines, func():
 		rules.add_unique(rules.state.clues, id)
 		game.changed("线索已记入手记 · " + data.title))
+
+func lighting_table() -> void:
+	if rules.flag("lantern"):
+		game.note("灯芯已经留住火种。平时只留一点暗火，需要照见回忆时直接按「引灯」，不用再用火柴。")
+	elif not rules.flag("lampFound"):
+		game.note("台上放着油壶和备用灯芯，火柴槽里只有用过的旧杆。西侧矮柜似乎还收着一盏灯。")
+	elif not rules.has("dryMatches"):
+		game.note("灯芯是干的，仍然需要火种。值班簿提到站台东端的维修箱；莲保管着钥匙。")
+	else:
+		game.talk([["", "这张整灯台旁没有穿堂风，油壶和灯芯都备齐了。打开背包，选中防潮火柴，试着亲手点亮引灯。", [
+			["打开背包", func(): game.show_bag()],
+			["稍后再点", func(): pass]
+		]]])
 
 func memory(id: String) -> void:
 	if id == "tape" and "archive" not in rules.state.solved:
@@ -143,32 +180,47 @@ func parcel() -> void:
 
 func ren() -> void:
 	if not rules.flag("lampFound"):
-		game.talk([
-			["莲", "你是澪吧。我是当班的莲。你的姐姐把一盏引灯留在站房西侧矮柜里，说妹妹回来时，要让她亲手找到。"],
-			["莲", "沿站台往西，从木屋正门进去。灯若熄着，就带来给我看看，我替你找火种。"]
-		], func():
-			rules.state.flags.renMet = true
-			game.changed())
+		if not rules.flag("renMet"):
+			game.talk([
+				["莲", "你是澪吧。我是当班的莲。你的姐姐把一盏引灯留在站房西侧矮柜里，说妹妹回来时，要让她亲手找到。"],
+				["莲", "先沿站台往西，从木屋正门进去。值班簿和寄物架也留在里面；灯若熄着，就带来给我看看，我替你找火种。"]
+			], func():
+				rules.state.flags.renMet = true
+				game.changed("莲指出了站房入口 · 从西侧木屋正门进入"))
+		else:
+			game.talk([["莲", "沿站台往西，进木屋正门。西侧矮柜上就是引灯，不是窗边的值班簿，也不是寄物架上的包裹。"]])
 	elif not rules.has("lockerKey") and not rules.flag("lantern"):
 		game.talk([
-			["莲", "果然熄了。灯芯还好，缺的是干燥的火柴。拿这把黄铜钥匙，到站台最东端打开维修箱。"],
-			["莲", "火柴在油纸夹层里。找到后放进背包，自己试试看。"]
+			["莲", "果然熄了。灯芯还好，缺的是干燥的火柴。拿这把黄铜钥匙，到站台最东端打开维修箱，油纸夹层里有备用火种。"],
+			["莲", "找到火柴后放进背包，自己试试看。"]
 		], func():
 			rules.state.flags.renMet = true
 			rules.add_item("lockerKey")
 			game.changed("莲借出了维修箱钥匙。"))
 	elif not rules.flag("lantern"):
-		game.talk([["莲", rules.objective()]])
+		if rules.has("dryMatches"):
+			if rules.flag("windTried"):
+				game.talk([["莲", "站台的风从铁道那边吹来。木屋里稳当些，剩下的火柴先收好，回站房再试。"]])
+			else:
+				game.talk([["莲", "东西都齐了。打开背包选中火柴试试吧，灯芯很干，火会自己告诉你还缺什么。"]])
+		else:
+			game.talk([["莲", "钥匙已经借给你了。维修箱在站台最东端，石灯旁边。取到火柴后，打开背包试着使用。"]])
 	elif not rules.flag("promisedRen"):
-		game.talk([["莲", "如果见到栞，请替我带句话。我们已经不害怕天亮了。", [
+		game.talk([["莲", "引灯能照见旧事，却不能替你定下该记住谁。如果见到栞，请替我带句话：我们已经不害怕天亮了。", [
 			["我答应你。天亮后，我们一起回去。", func():
 				rules.state.flags.promisedRen = true
-				game.talk([["莲", "谢谢。需要看见旧事的时候，再让灯芯照亮它。"]],
+				game.talk([["莲", "谢谢。找不到路就来问我。需要看见旧事的时候，再让灯芯照亮它。"]],
 					func(): game.changed("记下了和莲的约定。"))],
-			["我想先找到姐姐，再作答。", func(): game.talk([["莲", "好，约定可以等。"]])]
+			["我想先找到姐姐，再作答。", func(): game.talk([["莲", "好，约定可以等。先按「引灯」照见西边时刻表的背面，再去南边的检票闸门。"]])]
 		]]])
+	elif "tower" in rules.state.solved:
+		game.talk([["莲", "钟又开始走了。我会和婆婆替你们照亮归路，你去渡灯桥见她。"]])
+	elif "station" not in rules.state.solved:
+		game.talk([["莲", "打开「引灯」看西边时刻表的背面。日期按月、月、日、日写成四位，再去南边的检票闸门。长椅的旧照片也别落下。"]])
+	elif not rules.flag("parcelTaken"):
+		game.talk([["莲", "站房寄物架上还有一包灯芯，是寄给灯见街凪婆婆的。你若顺路，就带去吧。"]])
 	else:
-		game.talk([["莲", "时刻表背面的日期要写成月、月、日、日。长椅的旧照片也别落下。"]])
+		game.talk([["莲", "出站后沿主街走，凪婆婆就在西侧灯铺附近。北边是神社，东边是书库；被雾遮住路时，先看看手记。"]])
 
 func nagi() -> void:
 	if not rules.flag("nagiMet"):

@@ -224,7 +224,7 @@ func begin_play(prologue: bool) -> void:
 			["澪", "昨天，我却收到她寄来的信。纸上只有一句话：\n「澪，钟响十三次以前，别忘了回家的路。」"],
 			["", "末班车把你放在一座寂静的站台。时钟指着 23:59，秒针却一动不动。远处，一个站务员正望着你。"],
 			["", "拖动摇杆移动。面向人或物件，按「调查」。可以先向莲问路，也可以直接去站台西边的站房。"]
-		], func(): hud.show_notice(rules.objective()))
+		], func(): hud.show_notice(rules.objective(), 6.5))
 
 func reposition() -> void:
 	from = StoryRules.cell(rules.state.player)
@@ -247,7 +247,10 @@ func refresh() -> void:
 	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
 	hud.area.text = current_zone().name
 	hud.area.size.x = 245
-	hud.phase.disabled = not rules.flag("lantern")
+	hud.phase.disabled = false
+	var phase_tint := Color.WHITE if rules.flag("lantern") else Color(0.68, 0.72, 0.73, 0.78)
+	hud.phase.set_meta("base_modulate", phase_tint)
+	hud.phase.modulate = phase_tint
 	hud.phase.text = "回忆" if rules.state.phase == "echo" else "引灯"
 	score.echo = rules.state.phase == "echo"
 	update_focus()
@@ -266,7 +269,7 @@ func update_focus() -> void:
 				focused = object
 				front = from
 				break
-	hud.hint.text = focused.get("name", "")
+	hud.hint.text = "" if focused.is_empty() else actions.display_name(focused)
 	hud.inspect.disabled = focused.is_empty()
 	hud.inspect.text = "进入" if focused.get("mark") == "exit" else "调查"
 	map.set_focus(focused.get("id", ""), front)
@@ -455,6 +458,10 @@ func changed(message := "") -> void:
 func toggle_phase() -> void:
 	if rules.change_phase():
 		changed("回忆中的文字与物件浮现了。" if rules.state.phase == "echo" else "回到现世。")
+	elif not rules.flag("lampFound"):
+		hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
+	else:
+		hud.show_notice("引灯还没点亮。找到火柴后，在背包里使用。")
 
 func note(message: String, after := Callable()) -> void:
 	talk([["", message]], after)

@@ -70,9 +70,23 @@ func run() -> void:
 	require(StoryRules.cell(rules.state.player) == before, "Resuming never repeats abandoned input")
 	if failed:
 		return
+	# Verify proportional actor rendering (no horizontal stretching) and unlit lantern feedback
+	var ren_sprite: Sprite2D = game.map.actors["ren"].sprite
+	var ren_region: Rect2 = (ren_sprite.texture as AtlasTexture).region
+	var ren_draw_size := ren_region.size * ren_sprite.scale
+	require(absf(ren_draw_size.x / ren_draw_size.y - 0.5) < 0.02,
+		"NPC sprites preserve their native 1:2 aspect ratio")
+	require(absf(game.map.hero.scale.x - game.map.hero.scale.y) < 0.001,
+		"Hero sprite uses uniform aspect-preserving scale")
+	game.on_action("phase")
+	require(game.hud.toast.text.contains("还没拿到引灯") and rules.state.phase == "present",
+		"Pressing unlit lantern shows guidance instead of failing silently")
 	await screenshot("station")
 
-	inspect("ren")
+	inspect("ren", false)
+	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
+		ren_region.size.y * 1.0), "NPC turns to face the player during dialogue")
+	drain()
 	inspect("go-station-office")
 	game._process(.35)
 	await screenshot("station-office")
@@ -87,12 +101,19 @@ func run() -> void:
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	inspect("old-lantern")
 	require(not game.map.markers.has("old-lantern"), "Collecting the lamp clears its world marker")
+	require(game.actions.display_name(object("old-lantern")) == "已经取空的引灯柜",
+		"Collected lantern cabinet updates its display name")
+	inspect("office-route")
 	inspect("parcel")
+	require(game.actions.display_name(object("parcel")) == "空下来的包裹架",
+		"Collected parcel shelf updates its display name")
 	inspect("go-station")
 	require(rules.has("guideLamp") and not rules.flag("lantern"), "The lamp starts unlit")
 	inspect("ren")
 	inspect("toolbox")
 	require(rules.has("dryMatches"), "Ren's key opens the toolbox")
+	require(game.actions.display_name(object("toolbox")) == "取过火柴的维修箱",
+		"Opened toolbox updates its display name")
 	use("dryMatches")
 	require(rules.has("dryMatches") and rules.flag("windTried"), "Wind leaves the matches intact")
 	inspect("go-station-office")
@@ -103,6 +124,8 @@ func run() -> void:
 	game.on_action("phase")
 	game._process(1.0)
 	await screenshot("station-echo")
+	inspect("waiting-bench-echo")
+	inspect("station-track")
 	inspect("photo")
 	inspect("date")
 	inspect("ren")
