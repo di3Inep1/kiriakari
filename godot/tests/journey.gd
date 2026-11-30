@@ -99,6 +99,11 @@ func run() -> void:
 	inspect("station-clock")
 	inspect("station-sign")
 	inspect("go-station-office")
+	require(rules.state.facing == 3, "Entering station office faces into the room")
+	require(not rules.is_open("station-office", Vector2i(1, 4))
+		and not rules.is_open("station-office", Vector2i(4, 6))
+		and not rules.is_open("station-office", Vector2i(12, 6)),
+		"Office upper cabinet, wardrobe, and camellia tiles block walk-through")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor station office disables outdoor rain shader")
 	game._process(.35)

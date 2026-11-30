@@ -438,7 +438,7 @@ func change_zone(id: String) -> void:
 	rules.state.player = spawn.duplicate()
 	if not rules.is_open(id, StoryRules.cell(spawn)):
 		rules.state.player = arriving.spawn.duplicate()
-	rules.state.facing = 3 if id == "tower" and previous_id == "tower-trail" else 0
+	rules.state.facing = 3 if (id == "tower" and previous_id == "tower-trail") or id in ["station-office", "town-workshop"] else 0
 	if id == "tower":
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()

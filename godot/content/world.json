@@ -8887,20 +8887,6 @@
         0,
         0,
         0,
-        1,
-        1,
-        1,
-        1,
-        1,
-        1,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        1,
         0,
         0,
         0,
@@ -8909,27 +8895,23 @@
         1,
         1,
         1,
-        1,
-        1,
-        1,
         0,
         0,
-        1,
-        1,
-        1,
         0,
-        1,
-        1,
+        0,
+        0,
         1,
         0,
         0,
         0,
-        0,
-        0,
-        0,
-        0,
-        0,
-        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
         0,
         0,
         1,
@@ -8942,6 +8924,24 @@
         0,
         0,
         0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        0,
         0,
         1,
         1,
@@ -8959,8 +8959,8 @@
         1,
         1,
         0,
-        0,
-        0,
+        1,
+        1,
         1,
         1,
         1,
@@ -8995,11 +8995,33 @@
       "lights": [
         {
           "x": 5,
-          "y": 2
+          "y": 2.2,
+          "radius": 2.5,
+          "power": 0.27
         },
         {
           "x": 12,
-          "y": 2
+          "y": 2.2,
+          "radius": 2.5,
+          "power": 0.25
+        },
+        {
+          "x": 1.5,
+          "y": 7,
+          "radius": 2,
+          "power": 0.2
+        },
+        {
+          "x": 1.5,
+          "y": 4.8,
+          "radius": 1.8,
+          "power": 0.16
+        },
+        {
+          "x": 3.5,
+          "y": 3,
+          "radius": 1.8,
+          "power": 0.15
         }
       ],
       "water": [],
@@ -9084,13 +9106,13 @@
           "variant": "interior-native-32-96-96",
           "at": [
             288,
-            96
+            160
           ],
           "extent": [
             96,
             32
           ],
-          "depth": 128
+          "depth": 192
         },
         {
           "id": "waiting-bench-east",
@@ -9136,11 +9158,11 @@
         },
         {
           "id": "station-wall-clock",
-          "art": "interior-native-32-480-96",
-          "variant": "interior-native-32-480-96",
+          "art": "office-v2-clock",
+          "variant": "office-v2-clock",
           "at": [
-            320,
-            32
+            304,
+            34
           ],
           "extent": [
             32,
@@ -9181,7 +9203,7 @@
           "art": "interior-native-32-384-288",
           "variant": "interior-native-32-384-288",
           "at": [
-            96,
+            128,
             192
           ],
           "extent": [
@@ -9195,14 +9217,14 @@
           "art": "interior-native-32-480-288",
           "variant": "interior-native-32-480-288",
           "at": [
-            288,
-            160
+            352,
+            256
           ],
           "extent": [
             64,
             32
           ],
-          "depth": 192
+          "depth": 288
         },
         {
           "id": "queue-screen",
@@ -9252,18 +9274,18 @@
           "variant": "interior-native-32-192-480",
           "at": [
             256,
-            224
+            240
           ],
           "extent": [
             32,
-            64
+            48
           ],
           "depth": 288
         },
         {
           "id": "office-window-west",
-          "art": "interior-native-32-0-480",
-          "variant": "interior-native-32-0-480",
+          "art": "office-v2-window",
+          "variant": "office-v2-window",
           "at": [
             64,
             32
@@ -9276,8 +9298,8 @@
         },
         {
           "id": "office-window-main",
-          "art": "interior-native-32-0-480",
-          "variant": "interior-native-32-0-480",
+          "art": "office-v2-window",
+          "variant": "office-v2-window",
           "at": [
             192,
             32
@@ -9290,11 +9312,11 @@
         },
         {
           "id": "station-route-board",
-          "art": "interior-native-32-384-384",
-          "variant": "interior-native-32-384-384",
+          "art": "office-v2-route-board",
+          "variant": "office-v2-route-board",
           "at": [
             288,
-            64
+            66
           ],
           "extent": [
             64,
@@ -9308,7 +9330,7 @@
           "variant": "interior-native-32-480-384",
           "at": [
             256,
-            32
+            36
           ],
           "extent": [
             32,
@@ -9322,7 +9344,7 @@
           "variant": "interior-native-32-288-480",
           "at": [
             128,
-            32
+            36
           ],
           "extent": [
             64,
@@ -12175,6 +12197,14 @@
             "cells": [
               [
                 1,
+                4
+              ],
+              [
+                2,
+                4
+              ],
+              [
+                1,
                 5
               ],
               [
@@ -12183,8 +12213,8 @@
               ]
             ],
             "focusAt": [
-              78.08,
-              142.08
+              78,
+              146
             ]
           },
           {
@@ -12210,8 +12240,8 @@
               ]
             ],
             "focusAt": [
-              115.2,
-              107.2
+              118,
+              108
             ]
           },
           {
@@ -12238,7 +12268,7 @@
             ],
             "focusAt": [
               320,
-              236.8
+              234
             ]
           },
           {
@@ -12264,15 +12294,15 @@
               ]
             ],
             "focusAt": [
-              47.36,
-              236.8
+              64,
+              236
             ]
           },
           {
             "id": "office-window",
             "name": "朝向站台的旧窗",
             "action": "office-window",
-            "mark": "inspect",
+            "mark": "scenery",
             "support": "office-window-main",
             "x": 7,
             "y": 2,
@@ -12288,7 +12318,7 @@
             ],
             "focusAt": [
               224,
-              70.4
+              64
             ]
           },
           {
@@ -12306,21 +12336,17 @@
             ],
             "focusAt": [
               240,
-              317.44
+              304
             ]
           },
           {
             "id": "office-umbrellas",
             "name": "门口的雨具架",
             "action": "office-umbrellas",
-            "mark": "inspect",
+            "mark": "scenery",
             "x": 8,
             "y": 8,
             "cells": [
-              [
-                8,
-                7
-              ],
               [
                 8,
                 8
@@ -12328,7 +12354,7 @@
             ],
             "focusAt": [
               272,
-              248
+              260
             ],
             "sceneText": "门边的木架上靠着两把早干了的旧雨具，柄上还留着浅浅的水痕。七年前的暴雨，早就停了。"
           },
@@ -12336,26 +12362,22 @@
             "id": "office-route",
             "name": "路线板与挂钟",
             "action": "office-route",
-            "mark": "inspect",
+            "mark": "scenery",
             "x": 10,
-            "y": 3,
+            "y": 2,
             "cells": [
               [
                 9,
-                3
+                2
               ],
               [
                 10,
-                3
-              ],
-              [
-                11,
-                3
+                2
               ]
             ],
             "focusAt": [
-              336,
-              98
+              320,
+              74
             ],
             "sceneText": "墙上挂着旧路线板和停在 23:59 的挂钟。板子上雾灯町之后的站名已经褪色，秒针一动不动。"
           },
@@ -12363,7 +12385,7 @@
             "id": "office-luggage",
             "name": "角落的旧行李",
             "action": "office-luggage",
-            "mark": "inspect",
+            "mark": "scenery",
             "x": 12,
             "y": 7,
             "cells": [
@@ -12374,7 +12396,7 @@
             ],
             "focusAt": [
               400,
-              232
+              236
             ],
             "sceneText": "几只绑着绳的旧行李落在一起，纸牌早已褪色，像是主人走前什么都没来得及带。"
           },
@@ -12382,30 +12404,30 @@
             "id": "office-locker",
             "name": "站务木柜",
             "action": "office-locker",
-            "mark": "inspect",
-            "x": 3,
+            "mark": "scenery",
+            "x": 4,
             "y": 7,
             "cells": [
               [
-                3,
-                6
-              ],
-              [
                 4,
                 6
               ],
               [
-                3,
+                5,
+                6
+              ],
+              [
+                4,
                 7
               ],
               [
-                4,
+                5,
                 7
               ]
             ],
             "focusAt": [
-              128,
-              212
+              160,
+              224
             ],
             "sceneText": "木柜里收着备用灯芯、旧工作簿和几张没用完的旧车票，柜边留着莲工整的字迹。"
           }

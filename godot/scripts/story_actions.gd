@@ -110,7 +110,7 @@ func clue(id: String) -> void:
 		return
 	var lines: Array = [["", data.text]]
 	if id == "dutyLog":
-		lines.append(["", "末页另记着：「西侧寄物架上，还有一包要送去凪家灯铺的灯芯。别让制灯的人再等一个夜晚。」"])
+		lines.append(["", "末页另记着：「东侧寄物架上，还有一包要送去凪家灯铺的灯芯。别让制灯的人再等一个夜晚。」"])
 	game.talk(lines, func():
 		rules.add_unique(rules.state.clues, id)
 		game.changed("线索已记入手记 · " + data.title))
