@@ -4,6 +4,19 @@
 
 ## 未发布
 
+### 新增
+- Godot 版新增完整返回键 / Esc 多级导航栈与标题页退出确认（「离开雾灯町」）。
+- Godot 版暂停菜单拆分为背景声音三档（正常 / 轻声 / 关闭）与提示音独立开关，兼容旧版偏好文件。
+- Godot 版新增「动画与光雾 · 正常 / 静稳」模式（无障碍与低端机降载，停用雾气/颗粒/水面波纹动画、提灯摆动与机关缓动）。
+- Godot 静态校验 [`godot/tools/verify-content.cjs`](godot/tools/verify-content.cjs) 新增内置字库 `KiriakariUI.ttf` 全文缺字检测、导出预设版本号一致性检查与未使用素材告警。
+- Godot 无头端到端测试 [`godot/tests/journey.gd`](godot/tests/journey.gd) 补齐规则门禁边界、畸形存档自愈、全 9 张地图可达性、返回键导航栈、静稳模式与触屏按下反馈验证。
+
+### 优化与修复
+- 修复 Godot 版在手记「回忆」中重看 CG 后关闭直接退出手记的问题，现在返回手记原页。
+- 优化 Godot 版安卓触屏 HUD 按钮（背包、手记、引灯、调查）的按下与滑出视觉反馈；背包网格改为 4 列避免文字挤压。
+- 强化 [`godot/scripts/rules.gd`](godot/scripts/rules.gd) 存档恢复：过滤非法道具/回忆 ID、校验旗标类型，并自动恢复已取得但未消耗的任务关键道具。
+- 移除未引用的旧启动图 `godot/content/boot-splash.png` 及旧生成脚本，减少约 1.1 MB APK 体积。
+
 ### 变更
 - 迭代流水记录移入 `docs/history/`，`docs/` 根目录只保留当前有效文档（故事、攻略、验证记录、素材提示词、完成度评估、路线）。
 - 新增 [`docs/ROADMAP.md`](docs/ROADMAP.md)：Godot 为主产品与唯一来源，Web 降级为试玩，目标 Godot `v1.0.0`。
