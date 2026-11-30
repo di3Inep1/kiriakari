@@ -56,3 +56,83 @@ jobs:
         env:
           XDG_DATA_HOME: ${{ runner.temp }}/godot-user
         run: ~/godot-bin/godot --headless --path godot --script res://tests/journey.gd
+
+  build-apk:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 缓存 Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}-linux
+
+      - name: 下载 Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          name="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/${name}.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          mv ~/godot-bin/${name} ~/godot-bin/godot
+          chmod +x ~/godot-bin/godot
+
+      - name: 缓存 Android 导出模板
+        id: cache-templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.${{ env.GODOT_CHANNEL }}
+          key: godot-android-tpl-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}
+
+      - name: 下载并提取 Android 导出模板
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$tpl_dir"
+          curl -fsSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz 'templates/android_debug.apk' 'templates/version.txt' -d "$tpl_dir"
+          rm -f /tmp/templates.tpz
+
+      - name: 配置 Android SDK 与调试签名
+        run: |
+          ks_dir="$HOME/.local/share/godot/keystores"
+          cfg_dir="$HOME/.config/godot"
+          mkdir -p "$ks_dir" "$cfg_dir"
+          keytool -genkeypair -keystore "$ks_dir/debug.keystore" \
+            -storepass android -keypass android -alias androiddebugkey \
+            -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          cat > "$cfg_dir/editor_settings-4.7.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/debug_keystore = "${ks_dir}/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: 导入资源并导出 Android ARM64 Debug APK
+        run: |
+          mkdir -p godot/build
+          ~/godot-bin/godot --headless --path godot --import
+          ~/godot-bin/godot --headless --path godot --export-debug "Android ARM64" build/Kiriakari-android-arm64.apk
+          ls -lh godot/build/Kiriakari-android-arm64.apk
+          sha256sum godot/build/Kiriakari-android-arm64.apk
+
+      - name: 上传 APK 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kiriakari-android-arm64-apk
+          path: godot/build/Kiriakari-android-arm64.apk
+          retention-days: 30
