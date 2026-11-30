@@ -1,0 +1,83 @@
+# 雾灯町 · 第十三次钟声
+
+Godot 4.7.2 + GDScript 原生 Android 版。以横屏游玩，游戏和素材均可离线使用。
+
+技术栈基线（引擎版本、渲染器、代码风格、分层、数据管线、导出配置与硬约束）见 [`docs/TECH-STACK.md`](docs/TECH-STACK.md)。
+
+## 开发环境
+
+1. 安装 **Godot 4.7.2 标准版**（非 .NET）。从 [4.7.2-stable](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) 下载 `Godot_v4.7.2-stable_win64.exe.zip` 并解压到 `godot/.godot-bin/`（该目录不入库），或设置环境变量 `GODOT_BIN` 指向可执行文件，或加入 `PATH`。脚本只校验 major.minor（4.7.x 的任意补丁版都可以），补丁版本不一致会直接报错。
+2. 日常任务统一走 `tools/godot.ps1`：
+
+~~~powershell
+pwsh godot/tools/godot.ps1 doctor              # 引擎 / 导出模板 / Android SDK / JDK / Node 一览
+pwsh godot/tools/godot.ps1 import              # 无头导入，刷新 .godot/ 与资源索引
+pwsh godot/tools/godot.ps1 run                 # 有窗口运行
+pwsh godot/tools/godot.ps1 editor              # 打开编辑器
+pwsh godot/tools/godot.ps1 test                # 用独立用户目录跑 tests/journey.gd
+pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"
+node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
+~~~
+
+`godot/**` 变更时 CI 会跑内容校验、无头导入和端到端流程测试（`.github/workflows/godot.yml`）。VS Code 装好推荐扩展（godot-tools）后，任务面板里也有同样的命令。
+
+## 运行
+
+用 Godot 4.7.2 标准版打开 `project.godot`，等待导入完成，按 F5 运行。触屏拖动摇杆走格，面朝物件时调查。桌面也支持方向键或 WASD、E 调查、Q 切换现世和回忆、B 背包、J 手记。
+
+短拨摇杆可以走一格。移动时，画面高亮的是这一格走完后能调查的位置。此时按调查会在到达后执行一次。
+
+## Android 导出
+
+一条命令准备全部工具链（Android SDK + 导出模板 + 调试 keystore，装在工作区内、不改系统 PATH，可重复执行）：
+
+~~~powershell
+pwsh godot/tools/setup-android.ps1
+~~~
+
+还需要 JDK 17（`JAVA_HOME` 指向即可）。装完用 `pwsh godot/tools/godot.ps1 doctor` 确认，Android 一行会列出 platforms 与 build-tools 版本。
+
+~~~powershell
+pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"          # 输出 build/Kiriakari-android-arm64.apk
+pwsh godot/tools/godot.ps1 export -Preset "Android"                # 含 x86_64，适合模拟器
+~~~
+
+`Android` 预设包含 ARM64 和 x86_64，适合模拟器测试；`Android ARM64` 只打 arm64，体积更小。测试版包名为 `com.kiriakari.thirteenthbell.godot`，由 Godot 自带的 debug keystore 自签，可直接安装（`minSdk 24`、`targetSdk 36`）。使用同一签名导出的两个 APK 可互相覆盖安装。
+
+发布构建使用独立的 `com.kiriakari.thirteenthbell.mobile` 和发布证书，可以与测试版同时安装：
+
+~~~powershell
+pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
+~~~
+
+发布包需要先在 `export_presets.cfg` 里配好 `keystore/release`、`keystore/release_user`，口令写进不入库的 `export_credentials.cfg`；没配时会直接报「找不到发布密钥库」。签名文件和口令应单独保存，后续更新必须使用相同包名和证书。
+
+## 存档和换包
+
+游戏会读取旧 Godot 试玩版在本应用内留下的存档。想把进度带到其他安装包或设备时，先在支持备份的版本里打开「存档备份」并复制备份。再在目标版本中选择「从剪贴板恢复」。跨设备时，可以把备份文字通过备忘录等方式带过去，再复制到目标设备的剪贴板。备份包含自动存档、手动存档和结局收藏。恢复时会合并已收集的结局，保留备份中缺少的存档。
+
+旧网页和 WebView 版的存档使用不同的格式。
+
+移动进度会定期保存。进入后台时立即记录最后站稳的位置，重新打开后从这里续玩。每个存档文件保留上一份有效快照，主文件无法读取时会尝试恢复。
+
+## 场景和剧情
+
+- `content/world.json` 包含场景网格、碰撞、调查占地、道路和剧情资料。
+- `scripts/map_view.gd` 加载场景地面，按纵深绘制物件与人物，并控制引灯、光点、雾和镜头。
+- `scripts/rules.gd` 校验阶段解锁、前方调查格、道具、机关和结局条件。
+- `scripts/story_actions.gd` 与 `scripts/puzzle_panel.gd` 分别实现调查分支和机关界面。
+
+默认检出的内容可以直接导入 Godot。若要同步网页仓库里的场景与素材，在 Godot 项目根目录用 Node 22 或更新版本运行 `node tools/import-web.cjs ..`。导入工具使用本机 Chromium，`CHROME_PATH` 可指定浏览器位置。生成的地面保留原图的石材边缘、榻榻米、站台和桥栏细节。家具、屋檐、植被和角色以独立层绘制，剧情判定与格子碰撞在 Godot 内执行。
+
+原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
+
+## 验证
+
+用临时用户数据目录运行自动流程，避免覆盖试玩存档。
+
+~~~powershell
+$env:APPDATA = Join-Path (Resolve-Path '.') '.godot/qa-user'
+godot --headless --path . --script res://tests/journey.gd
+~~~
+
+测试执行实际的网格移动和调查动作，覆盖摇杆短拨、落格后调查、后台续玩、存档恢复、九张连通地图、火柴在屋外熄灭、回忆可见性、支线、四个机关和四种结局。

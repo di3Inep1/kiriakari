@@ -1,0 +1,25 @@
+root = true
+
+# 雾灯町 · 第十三次钟声 —— Godot 子项目编辑器基线
+# GDScript 用 Tab（Godot 默认），文本资源统一 LF + UTF-8。
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.gd]
+indent_style = tab
+indent_size = 4
+
+[*.{gdshader,gdshaderinc,tscn,tres,godot,cfg,import,uid}]
+indent_style = tab
+indent_size = 4
+
+[*.{json,cjs,js,py,yml,yaml,ps1}]
+indent_style = space
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

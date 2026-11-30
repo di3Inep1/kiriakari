@@ -1,0 +1,58 @@
+name: Godot checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/godot.yml'
+  pull_request:
+    paths:
+      - 'godot/**'
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_CHANNEL: stable
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 内容校验（不依赖引擎）
+        run: node godot/tools/verify-content.cjs
+
+      - name: 缓存 Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}-linux
+
+      - name: 下载 Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          name="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/${name}.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          mv ~/godot-bin/${name} ~/godot-bin/godot
+          chmod +x ~/godot-bin/godot
+
+      - name: 校验引擎版本
+        run: ~/godot-bin/godot --version
+
+      - name: 导入资源
+        run: ~/godot-bin/godot --headless --path godot --import
+
+      - name: 端到端流程测试
+        env:
+          XDG_DATA_HOME: ${{ runner.temp }}/godot-user
+        run: ~/godot-bin/godot --headless --path godot --script res://tests/journey.gd

@@ -1,0 +1,273 @@
+class_name StoryActions
+extends RefCounted
+
+const COLLECTED := {"old-lantern": "lampFound", "parcel": "parcelTaken", "toolbox": "matchesFound",
+	"basket": "threadTaken", "lighting-table": "lantern", "workbench": "helpedNagi"}
+const CLUE_ACTIONS := {"duty-log": "dutyLog", "workshop-record": "repairRecipe", "notice": "festivalNotice"}
+var game
+var rules: StoryRules
+
+func _init(host) -> void:
+	game = host
+	rules = game.rules
+
+func completed(object: Dictionary) -> bool:
+	var action: String = object.action
+	return (action in rules.state.memories or action in rules.state.clues or action in rules.state.seen
+		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
+		or rules.flag(COLLECTED.get(action, ""))
+		or (action == "well" and (rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi")))
+		or (action == "paste-table" and (rules.has("ricePaste") or rules.flag("helpedNagi"))))
+
+func interact(object: Dictionary) -> void:
+	var action: String = object.action
+	if action.begins_with("go-"):
+		game.change_zone(action.trim_prefix("go-"))
+	elif action.begins_with("puzzle-"):
+		game.puzzles.open(action.trim_prefix("puzzle-"))
+	elif object.has("sceneText"):
+		var text: String = object.sceneText
+		if rules.state.phase == "echo":
+			text = game.story.sceneryEcho.get(action, text)
+		game.note(text, func():
+			rules.add_unique(rules.state.seen, action)
+			game.changed())
+	elif game.story.clues.has(action) or CLUE_ACTIONS.has(action):
+		clue(CLUE_ACTIONS.get(action, action))
+	elif game.story.memories.has(action):
+		memory(action)
+	else:
+		match action:
+			"old-lantern": find_lamp()
+			"toolbox": toolbox()
+			"parcel": parcel()
+			"ren": ren()
+			"nagi": nagi()
+			"lighting-table": game.note("整灯台旁没有穿堂风。火柴找到后，可以在这里打开背包，亲手点亮引灯。")
+			"waiting-bench": game.note("旧木椅的座面空着。等引灯亮起来，再看看姐姐是否也坐过这里。")
+			"office-window": game.note("从旧窗望出去，站台最东端放着一只加锁的维修箱。莲站在站台中央。")
+			"basket": basket()
+			"well": well()
+			"paste-table": paste()
+			"workbench": repair()
+			"shrine-shiori": shrine_echo()
+			"tower-shiori": tower_echo()
+			"finale": game.finale()
+
+func use_item(id: String) -> void:
+	if not rules.has(id):
+		return
+	var action: String = game.focused.get("action", "")
+	match id:
+		"guideLamp":
+			if rules.flag("lantern"):
+				game.toggle_phase()
+			else:
+				game.hud.show_notice("引灯熄着，还需要火种。")
+		"dryMatches": ignite()
+		"lockerKey":
+			if action == "toolbox": toolbox()
+			else: game.hud.show_notice("面向站台东端的维修箱再使用钥匙。")
+		"waterJar":
+			if action == "paste-table": paste()
+			else: game.hud.show_notice("到制灯铺，面向糨糊台使用清水。")
+		"redThread", "ricePaste":
+			if action == "workbench": repair()
+			else: game.hud.show_notice("到制灯铺，面向修灯台使用材料。")
+		"oldParcel":
+			if action == "nagi" and rules.flag("nagiMet"): deliver()
+			else: game.hud.show_notice("把旧包裹交给灯见街上的凪婆婆。")
+		"routeCard": game.show_map()
+
+func clue(id: String) -> void:
+	var data: Dictionary = game.story.clues[id]
+	if rules.state.phase != "echo" and not data.get("anyPhase", false) and id not in CLUE_ACTIONS.values():
+		game.note(data.get("presentText", "纸上的旧字已经褪去。用引灯照一照，也许能看见过去的笔迹。"))
+		return
+	game.note(data.text, func():
+		rules.add_unique(rules.state.clues, id)
+		game.changed("线索已记入手记 · " + data.title))
+
+func memory(id: String) -> void:
+	if id == "tape" and "archive" not in rules.state.solved:
+		game.note("磁带只传出模糊的雨声。先把散落的记录排回原位，弄清姐姐那一夜去了哪里。")
+		return
+	var data: Dictionary = game.story.memories[id]
+	var fresh: bool = id not in rules.state.memories
+	game.talk([["栞" if id == "tape" else "", data.text]], func():
+		rules.add_unique(rules.state.memories, id)
+		game.changed("找回回忆 · " + data.title if fresh else "")
+		if fresh and id != "names":
+			game.show_cg(id))
+
+func find_lamp() -> void:
+	if rules.flag("lampFound"):
+		game.note("矮柜上留着一个浅浅的圆印。引灯已经收在背包里。")
+		return
+	game.talk([
+		["", "矮柜上放着一盏木框旧灯。灯纸没有破，里面却没有一点火光。提柄上系着姐姐用过的红结。"],
+		["澪", "是姐姐的灯……先带上吧。灯芯是干的，只要找到火种，应该还能点亮。"]
+	], func(): obtain("lampFound"))
+
+func obtain(key: String) -> void:
+	rules.pickup(key)
+	game.changed("背包获得 · " + StoryRules.ITEMS[StoryRules.PICKUPS[key]])
+
+func toolbox() -> void:
+	if rules.flag("matchesFound"):
+		game.note("维修箱里只剩修轨工具，防潮火柴已经取走。")
+	elif not rules.has("lockerKey"):
+		game.note("黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，站务员莲应该知道钥匙在哪里。")
+	else:
+		game.talk([
+			["", "黄铜钥匙正好转动锁芯。你在维修箱的干燥夹层里找到一包用油纸仔细包好的火柴。"],
+			["澪", "没有受潮。先把它放进背包。灯芯已经干了，试着自己点亮吧。"]
+		], func(): obtain("matchesFound"))
+
+func ignite() -> void:
+	var result := rules.ignite()
+	game.changed()
+	if result.is_empty():
+		game.show_cg("ignition")
+	else:
+		game.note(result)
+
+func parcel() -> void:
+	if rules.flag("parcelTaken"):
+		game.note("包裹架已经空了。")
+	else:
+		game.talk([
+			["", "收件人写着「灯见街 · 凪家制灯铺」，寄件人的字迹是姐姐的。"],
+			["澪", "如果灯铺还在，就顺路送过去。总该有人收到这份等了太久的东西。"]
+		], func(): obtain("parcelTaken"))
+
+func ren() -> void:
+	if not rules.flag("lampFound"):
+		game.talk([
+			["莲", "你是澪吧。我是当班的莲。你的姐姐把一盏引灯留在站房西侧矮柜里，说妹妹回来时，要让她亲手找到。"],
+			["莲", "沿站台往西，从木屋正门进去。灯若熄着，就带来给我看看，我替你找火种。"]
+		], func():
+			rules.state.flags.renMet = true
+			game.changed())
+	elif not rules.has("lockerKey") and not rules.flag("lantern"):
+		game.talk([
+			["莲", "果然熄了。灯芯还好，缺的是干燥的火柴。拿这把黄铜钥匙，到站台最东端打开维修箱。"],
+			["莲", "火柴在油纸夹层里。找到后放进背包，自己试试看。"]
+		], func():
+			rules.state.flags.renMet = true
+			rules.add_item("lockerKey")
+			game.changed("莲借出了维修箱钥匙。"))
+	elif not rules.flag("lantern"):
+		game.talk([["莲", rules.objective()]])
+	elif not rules.flag("promisedRen"):
+		game.talk([["莲", "如果见到栞，请替我带句话。我们已经不害怕天亮了。", [
+			["我答应你。天亮后，我们一起回去。", func():
+				rules.state.flags.promisedRen = true
+				game.talk([["莲", "谢谢。需要看见旧事的时候，再让灯芯照亮它。"]],
+					func(): game.changed("记下了和莲的约定。"))],
+			["我想先找到姐姐，再作答。", func(): game.talk([["莲", "好，约定可以等。"]])]
+		]]])
+	else:
+		game.talk([["莲", "时刻表背面的日期要写成月、月、日、日。长椅的旧照片也别落下。"]])
+
+func nagi() -> void:
+	if not rules.flag("nagiMet"):
+		game.talk([
+			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？"],
+			["凪婆婆", "东边民居的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"]
+		], func():
+			rules.state.flags.nagiMet = true
+			rules.state.flags.repairRequested = true
+			game.changed("记下了修纸灯所需的材料。"))
+	elif rules.has("oldParcel") and not rules.flag("parcelDelivered"):
+		deliver()
+	else:
+		repair()
+
+func deliver() -> void:
+	game.talk([
+		["凪婆婆", "是栞为灯铺订的备用灯芯。那天谁都顾着送人，竟没能把它送到。"],
+		["", "婆婆抚平包裹的纸角，把标过位置的送灯路线图递给你。"]
+	], func():
+		rules.state.items.erase("oldParcel")
+		rules.state.flags.parcelDelivered = true
+		rules.add_item("routeCard")
+		rules.add_unique(rules.state.clues, "rescueRoute")
+		game.changed("包裹已送达，获得送灯路线图。"))
+
+func basket() -> void:
+	if rules.flag("threadTaken"):
+		game.note("针线篮里只剩几根断线。")
+	elif rules.state.phase != "echo":
+		game.note("篮底留着线轴压过的圆印。试试用引灯照见旧日的针线篮。")
+	else:
+		game.note("旧日的红线还缠在木轴上。一段线尾从篮沿垂下，像在等人拾起。",
+			func(): obtain("threadTaken"))
+
+func well() -> void:
+	if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi"):
+		game.note("修灯需要的清水已经取过了。")
+	else:
+		game.note("你放下井绳，提起一桶清水，装进井沿的一个小罐里。", func():
+			rules.add_item("waterJar")
+			game.changed("取到清水，可以带去制灯铺。"))
+
+func paste() -> void:
+	if rules.has("ricePaste") or rules.flag("helpedNagi"):
+		game.note("调好的糨糊薄薄一层就能补住旧纸。")
+	elif not rules.has("waterJar"):
+		game.note("米糊已经干结。去街南石井取清水，再少量慢调。")
+	else:
+		game.note("你沿着碗边一点点加水，用刷柄把干结的米糊调开。", func():
+			rules.state.items.erase("waterJar")
+			rules.add_item("ricePaste")
+			game.changed("调好了米糊。"))
+
+func repair() -> void:
+	if rules.flag("helpedNagi"):
+		game.note("修好的纸灯静静亮着。归舟歌已写进你的手记。")
+	elif not rules.flag("nagiMet"):
+		game.note("先去主街找凪婆婆问问这盏破灯。")
+	elif not rules.has("redThread") or not rules.has("ricePaste"):
+		var missing := "红线" if not rules.has("redThread") else "米糊"
+		game.note("纸灯还缺" + missing + "。红线在东侧民居的旧日针线篮，清水可以在街南石井取得。")
+	else:
+		game.talk([["凪婆婆", "材料都齐了。先绑灯骨，再补破纸，别把那一点光遮住。", [
+			["穿红线、补灯纸", func(): game.talk([
+				["", "你一点点收紧红线，抚平粘好的纸边。暖光终于不再从裂口漏出去。"],
+				["凪婆婆", "谢谢你肯在这里多停一会儿。月、山、川、舟——这是神社灯阵认路的歌。"],
+				["凪婆婆", "那天，栞也是这样替大家补灯。找到她时，也问问她自己想去哪里。"]
+			], func():
+				rules.state.items.erase("redThread")
+				rules.state.items.erase("ricePaste")
+				rules.state.flags.helpedNagi = true
+				rules.add_unique(rules.state.clues, "lanternOrder")
+				game.changed("修好了纸灯，学会归舟歌。"))],
+			["稍后再修", func(): game.hud.show_notice("材料会留在背包里。")]
+		]]])
+
+func shrine_echo() -> void:
+	if "shrine" in rules.state.solved:
+		game.talk([["栞", "我在旧校书库留过几页记录，还有一句一直没能亲口告诉你的话。别只记得别人说我勇敢的样子。"]])
+	else:
+		game.talk([
+			["栞", "月是抬头时看见的，山是远处等你的。走过川，才有舟。澪，你小时候总把最后一句唱反。"],
+			["澪", "姐姐？等一下——你为什么和那年一模一样？"]
+		])
+
+func tower_echo() -> void:
+	var lines := [
+		["栞", "澪。你真的长大了。这里不是一个需要你代替我守住的地方。它只是……我还没说完的一句话。"],
+		["澪", "那天你打开了旧闸，是为了让撤离列车通过。可洪水来的时候，你没有来得及离开。"],
+		["栞", "我用灯见祭的钟，把大家最后的记忆留在了这里。可我太想再见你一次，把这一晚留得太久了。"]
+	]
+	if "tape" in rules.state.memories:
+		lines.append(["澪", "我听见你在书库留下的磁带了。你那时想去哪里？"])
+		lines.append(["栞", "等开了春，我们再去坐一次慢车。到哪一站都好，只要那天谁也不用赶回家。"])
+	else:
+		lines.append(["澪", "那天留下来的时候，你也会害怕吗？"])
+	lines.append(["栞", "因为我总觉得，姐姐应该什么都不怕。可我从来没想让你替我守一辈子灯。我也曾经很想活下去。"])
+	lines.append(["栞", "我会在渡灯桥等你。"])
+	game.talk(lines, func():
+		rules.state.flags.heardShiori = true
+		game.changed("听完了栞的心愿。"))

@@ -1,0 +1,51 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Godot: 环境检查",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File godot/tools/godot.ps1 doctor",
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot: 导入资源",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File godot/tools/godot.ps1 import",
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot: 运行游戏",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File godot/tools/godot.ps1 run",
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot: 自动化测试",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File godot/tools/godot.ps1 test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot: 内容校验",
+      "type": "shell",
+      "command": "node godot/tools/verify-content.cjs",
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot: 导出 Android APK",
+      "type": "shell",
+      "command": "pwsh -NoProfile -File godot/tools/godot.ps1 export -Preset '${input:preset}'",
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "preset",
+      "type": "pickString",
+      "description": "选择导出预设",
+      "options": ["Android", "Android ARM64", "Android Release", "Android ARM64 Release"],
+      "default": "Android"
+    }
+  ]
+}

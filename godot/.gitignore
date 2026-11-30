@@ -1,0 +1,11 @@
+# Godot 导入缓存与本地引擎二进制
+.godot/
+.godot-bin/
+build/
+
+# 导出与签名材料，永不入库
+export_credentials.cfg
+*.apk
+*.aab
+*.keystore
+*.jks
