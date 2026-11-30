@@ -263,28 +263,51 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color("#07151d78") if dialogue else Color("#07151ddc")
+	dim.color = Color("#06121a2a") if dialogue else Color("#07151ddc")
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	var card := PanelContainer.new()
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.anchor_top = .51 if dialogue else .36 if bottom_sheet else 0.0
+	card.anchor_top = .58 if dialogue else .36 if bottom_sheet else 0.0
 	card.anchor_bottom = 1.0
-	card.anchor_left = .09 if dialogue else .12 if bottom_sheet else .04
-	card.anchor_right = .91 if dialogue else .88 if bottom_sheet else .96
+	card.anchor_left = .06 if dialogue else .12 if bottom_sheet else .04
+	card.anchor_right = .94 if dialogue else .88 if bottom_sheet else .96
 	card.offset_left = 0.0
 	card.offset_right = 0.0
 	card.offset_top = 12 if not dialogue and not bottom_sheet else 0
-	card.offset_bottom = -12
-	card.add_theme_stylebox_override("panel", skin(Color("#11242af9"), Color("#a98b5490"), 11, 12))
+	card.offset_bottom = -10 if dialogue else -12
+	card.add_theme_stylebox_override("panel", skin(Color("#0d1d24eb") if dialogue else Color("#11242af9"),
+		Color("#c7a66ab0") if dialogue else Color("#a98b5490"), 11, 10 if dialogue else 12))
+	var shell: Container = card
 	var structure := VBoxContainer.new()
-	structure.add_theme_constant_override("separation", 7)
-	card.add_child(structure)
+	structure.add_theme_constant_override("separation", 6 if dialogue else 7)
+	structure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if dialogue and portrait:
+		var split := HBoxContainer.new()
+		split.add_theme_constant_override("separation", 12)
+		split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		shell.add_child(split)
+		var portrait_box := PanelContainer.new()
+		portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		portrait_box.add_theme_stylebox_override("panel", skin(Color("#08141c"), Color("#c7a66ab8"), 7, 3))
+		split.add_child(portrait_box)
+		var avatar := TextureRect.new()
+		avatar.texture = portrait
+		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		avatar.custom_minimum_size = Vector2(76, 76)
+		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		portrait_box.add_child(avatar)
+		split.add_child(structure)
+	else:
+		shell.add_child(structure)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 12)
 	structure.add_child(header)
-	if portrait:
+	if portrait and not dialogue:
 		var avatar := TextureRect.new()
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -292,7 +315,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		avatar.custom_minimum_size = Vector2(39,39)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		header.add_child(avatar)
-	var heading := text_label(title, 18 if dialogue else 22, GOLD)
+	var heading := text_label(title, 17 if dialogue else 22, GOLD)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
@@ -332,7 +355,7 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	var result := Button.new()
 	result.text = caption
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.custom_minimum_size.y = 39 if destination == footer else 42
+	result.custom_minimum_size.y = (34 if dialog else 39) if destination == footer else 42
 	result.disabled = disabled
 	result.pressed.connect(on_press)
 	if destination == footer:

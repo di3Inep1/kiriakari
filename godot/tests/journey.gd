@@ -88,7 +88,14 @@ func run() -> void:
 	inspect("ren", false)
 	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
 		ren_region.size.y * 1.0), "NPC turns to face the player during dialogue")
+	require(game.map.dialogue_active, "Dialogue enables unobstructed character framing")
 	drain()
+	require(is_equal_approx((game.map.actors["ren"].sprite.texture as AtlasTexture).region.position.y,
+		ren_region.size.y * 1.0), "NPC preserves dialogue facing across map rebuild")
+	game.update_focus()
+	require(game.hud.inspect.text == "对话" and game.map.npc_cue.visible,
+		"Focusing an NPC shows 对话 action and overhead talk cue")
+	inspect("station-west-lamp")
 	inspect("station-clock")
 	inspect("station-sign")
 	inspect("go-station-office")
@@ -103,7 +110,12 @@ func run() -> void:
 	game._process(.3)
 	require(rules.state.zone == "station", "Walking into the office doorway returns to the platform")
 	drain()
-	inspect("go-station-office")
+	# Walking UP directly into the aligned open station doorway [6,7] must enter station-office seamlessly.
+	game.kbd_axis = Vector2i.UP
+	game._process(.01)
+	game.kbd_axis = Vector2i.ZERO
+	game._process(.3)
+	require(rules.state.zone == "station-office", "Walking straight into the open station doorway enters the office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	inspect("old-lantern")
 	require(not game.map.markers.has("old-lantern"), "Collecting the lamp clears its world marker")
@@ -137,6 +149,9 @@ func run() -> void:
 	inspect("ren")
 	press("我答应你。天亮后，我们一起回去。")
 	drain()
+	# Center cell [23,13] of the ticket gate must be inspectable directly from [23,12].
+	require(rules.can_investigate(object("puzzle-station"), Vector2i(23, 13)),
+		"Ticket gate center cell is directly inspectable")
 	inspect("puzzle-station", false)
 	for n: int in range(3):
 		game.puzzles.digit(1, -1)

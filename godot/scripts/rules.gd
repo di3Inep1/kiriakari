@@ -35,7 +35,7 @@ static func cell(pair: Array) -> Vector2i:
 
 func reset() -> void:
 	state = {"version": 1, "zone": "station", "player": maps.station.spawn.duplicate(),
-		"phase": "present", "facing": 0, "flags": {}, "items": [], "clues": [], "memories": [],
+		"phase": "present", "facing": 2, "flags": {}, "items": [], "clues": [], "memories": [],
 		"solved": [], "seen": [], "ending": ""}
 
 func flag(key: String) -> bool:

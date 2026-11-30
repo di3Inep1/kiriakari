@@ -62,6 +62,7 @@ var gallery: Array = []
 var active_dialogue: Array = []
 var dialogue_at := 0
 var after_dialogue := Callable()
+var dialogue_partner_cell := Vector2(-1, -1)
 var focused := {}
 
 func _ready() -> void:
@@ -135,6 +136,8 @@ func save() -> bool:
 func show_home() -> void:
 	save()
 	playing = false
+	dialogue_partner_cell = Vector2(-1, -1)
+	map.set_dialogue_framing(false)
 	map.hide()
 	hud.title_screen()
 	var loaded: Variant = load_json(SAVE_PATH)
@@ -271,8 +274,8 @@ func update_focus() -> void:
 				break
 	hud.hint.text = "" if focused.is_empty() else actions.display_name(focused)
 	hud.inspect.disabled = focused.is_empty()
-	hud.inspect.text = "进入" if focused.get("mark") == "exit" else "调查"
-	map.set_focus(focused.get("id", ""), front)
+	hud.inspect.text = "进入" if focused.get("mark") == "exit" else ("对话" if focused.has("character") else "调查")
+	map.set_focus(focused.get("id", ""), front, focused.has("character"))
 
 func _process(delta: float) -> void:
 	if not playing or app_paused:
@@ -439,6 +442,8 @@ func change_zone(id: String) -> void:
 	if id == "tower":
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()
+	dialogue_partner_cell = Vector2(-1, -1)
+	map.set_dialogue_framing(false)
 	hud.close()
 	changed(arriving.sub)
 	map.begin_arrival()
@@ -470,6 +475,7 @@ func talk(lines: Array, after := Callable()) -> void:
 	active_dialogue = lines
 	dialogue_at = 0
 	after_dialogue = after
+	map.set_dialogue_framing(true, dialogue_partner_cell)
 	render_line()
 
 func render_line() -> void:
@@ -495,6 +501,8 @@ func next_line() -> void:
 		render_line()
 		return
 	active_dialogue = []
+	dialogue_partner_cell = Vector2(-1, -1)
+	map.set_dialogue_framing(false)
 	hud.close()
 	if after_dialogue.is_valid():
 		var callback := after_dialogue

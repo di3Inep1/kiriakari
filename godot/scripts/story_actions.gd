@@ -37,6 +37,9 @@ func interact(object: Dictionary) -> void:
 	var action: String = object.action
 	if object.has("character"):
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
+		game.dialogue_partner_cell = Vector2(float(object.x), float(object.y))
+	else:
+		game.dialogue_partner_cell = Vector2(-1, -1)
 	if action.begins_with("go-"):
 		game.change_zone(action.trim_prefix("go-"))
 	elif action.begins_with("puzzle-"):

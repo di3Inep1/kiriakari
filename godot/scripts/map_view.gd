@@ -2,7 +2,8 @@ class_name MapView
 extends Node2D
 
 const TILE := 32.0
-const ACTOR_HEIGHT := 44.0
+const ACTOR_HEIGHT := 56.0
+const BASE_ZOOM := Vector2(1.18, 1.18)
 const HERO := preload("res://content/mio-walk-v2.png")
 const ACTORS := preload("res://content/sprites.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
@@ -11,22 +12,28 @@ const WATER := preload("res://scripts/water.gdshader")
 const PRESENT := Color("#ccd6df")
 const ECHO := Color("#f0dbaf")
 const INDOOR_ZONES := ["station-office", "town-workshop", "archive", "tower"]
-const HANDS := [Vector2(7,-9), Vector2(-7,-9), Vector2(7,-9), Vector2(-5,-10)]
+const HANDS := [Vector2(8,-12), Vector2(-9,-12), Vector2(9,-12), Vector2(-7,-13)]
 var world := Node2D.new()
 var camera := Camera2D.new()
 var hero: Sprite2D
 var hero_shadow: Sprite2D
+var hero_reflect: Sprite2D
 var lamp: Sprite2D
 var light: Sprite2D
 var actors := {}
+var actor_facings := {}
+var current_zone_id := ""
+var is_outdoor := true
 var markers := {}
 var focus_ring: Line2D
+var npc_cue: Sprite2D
 var focus_id := ""
 var map_size := Vector2.ZERO
 var tint: Color = PRESENT
 var glow_texture: GradientTexture2D
 var shadow_texture: ImageTexture
 var star_texture: ImageTexture
+var cue_texture: ImageTexture
 var hero_frames: Array[AtlasTexture] = []
 var lamp_frames: Array[AtlasTexture] = []
 var atmosphere := ShaderMaterial.new()
@@ -36,11 +43,15 @@ var memory_mix := 0.0
 var previous_echo := false
 var reveal := 0.0
 var arrival := 0.0
+var dialogue_active := false
+var dialogue_partner := Vector2(-1, -1)
+var dialogue_blend := 0.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(world)
 	add_child(camera)
+	camera.zoom = BASE_ZOOM
 	camera.make_current()
 	var effects := CanvasLayer.new()
 	effects.layer = 1
@@ -80,6 +91,24 @@ func _ready() -> void:
 			if dist <= 1.0:
 				shadow.set_pixel(px, py, Color(0.02, 0.06, 0.08, (1.0 - dist) * 0.42))
 	shadow_texture = ImageTexture.create_from_image(shadow)
+	var cue := Image.create_empty(17, 13, false, Image.FORMAT_RGBA8)
+	var border_col := Color("#d4b681f0")
+	var fill_col := Color("#12242ce8")
+	var dot_col := Color("#f4dc9e")
+	for py: int in range(10):
+		for px: int in range(17):
+			var corner := (px == 0 or px == 16) and (py == 0 or py == 9)
+			if corner:
+				continue
+			var edge := px == 0 or px == 16 or py == 0 or py == 9
+			cue.set_pixel(px, py, border_col if edge else fill_col)
+	for px: int in [7, 8, 9]:
+		cue.set_pixel(px, 10, fill_col if px == 8 else border_col)
+	cue.set_pixel(8, 11, border_col)
+	for dx: int in [4, 8, 12]:
+		cue.set_pixel(dx, 4, dot_col)
+		cue.set_pixel(dx, 5, dot_col)
+	cue_texture = ImageTexture.create_from_image(cue)
 
 static func point(value: Array) -> Vector2:
 	return Vector2(float(value[0]), float(value[1]))
@@ -148,13 +177,17 @@ func draw_water(map: Dictionary) -> void:
 
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable) -> void:
 	var state: Dictionary = rules.state
+	if state.zone != current_zone_id:
+		current_zone_id = state.zone
+		actor_facings.clear()
+	is_outdoor = state.zone not in INDOOR_ZONES
 	for child: Node in world.get_children():
 		world.remove_child(child)
 		child.queue_free()
 	actors.clear()
 	markers.clear()
 	map_size = Vector2(map.width, map.height) * TILE
-	atmosphere.set_shader_parameter("rain", 0.0 if state.zone in INDOOR_ZONES else 1.0)
+	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
 	var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
 	sprite(ground, Vector2.ZERO, -2.0)
 	draw_water(map)
@@ -179,13 +212,21 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		if object.has("character"):
 			var anchor := feet(Vector2(object.x, object.y))
 			var char_index := int(object.character)
-			var frame := cropped(ACTORS, 4, 4, char_index, 0)
+			var dir: int = int(actor_facings.get(object.id, object.get("facing", 0)))
+			actor_facings[object.id] = dir
+			var frame := cropped(ACTORS, 4, 4, char_index, clampi(dir, 0, 3))
 			var frame_size := frame.get_size()
 			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
+			var npc_reflect: Sprite2D = null
+			if is_outdoor:
+				npc_reflect = sprite(frame, anchor - Vector2(extent.x * .5, -2.0), anchor.y - 2.0, extent)
+				npc_reflect.flip_v = true
+				npc_reflect.scale.y *= 0.48
+				npc_reflect.self_modulate = Color(0.74, 0.84, 0.96, 0.17)
 			sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
 			var npc := sprite(frame, anchor - Vector2(extent.x * .5, extent.y), anchor.y, extent)
-			actors[object.id] = {"sprite": npc, "character": char_index}
-		if not completed.call(object):
+			actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "character": char_index, "anchor": anchor}
+		if not completed.call(object) and object.get("mark", "") != "scenery":
 			var anchor := point(object.focusAt)
 			if object.has("character"):
 				anchor.y -= ACTOR_HEIGHT
@@ -194,7 +235,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			marker.self_modulate = Color("#bcdde2") if object.get("mark") == "exit" else Color.WHITE
 			markers[object.id] = marker
 	focus_ring = Line2D.new()
-	focus_ring.default_color = Color("#f4d59a8c")
+	focus_ring.default_color = Color("#f4d59a9c")
 	focus_ring.width = 1.4
 	focus_ring.antialiased = true
 	focus_ring.closed = true
@@ -203,25 +244,48 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		focus_ring.add_point(Vector2(cos(angle) * 11.0, sin(angle) * 4.0))
 	world.add_child(focus_ring)
 	focus_ring.hide()
+	npc_cue = sprite(cue_texture, Vector2.ZERO, map_size.y + 3)
+	npc_cue.hide()
+	hero_reflect = sprite(HERO, Vector2.ZERO, 0.0)
+	hero_reflect.flip_v = true
+	hero_reflect.self_modulate = Color(0.76, 0.86, 0.96, 0.17)
+	hero_reflect.visible = is_outdoor
 	hero_shadow = sprite(shadow_texture, Vector2.ZERO, 0.0)
 	hero = sprite(HERO, Vector2.ZERO, 0.0)
 	lamp = sprite(cropped(LAMP, 5, 1, 0, 0), Vector2.ZERO, 0.0)
-	light = static_light(Vector2.ZERO, 48.0, 0.0, map_size.y + 1)
+	light = static_light(Vector2.ZERO, 52.0, 0.0, map_size.y + 1)
 
 func face_actor(id: String, direction: int) -> void:
+	var dir := clampi(direction, 0, 3)
+	actor_facings[id] = dir
 	if not actors.has(id):
 		return
 	var entry: Dictionary = actors[id]
+	var tex := cropped(ACTORS, 4, 4, int(entry.character), dir)
 	var npc: Sprite2D = entry.sprite
 	if is_instance_valid(npc):
-		npc.texture = cropped(ACTORS, 4, 4, int(entry.character), clampi(direction, 0, 3))
+		npc.texture = tex
+	var refl: Variant = entry.get("reflect")
+	if refl != null and is_instance_valid(refl):
+		(refl as Sprite2D).texture = tex
 
-func set_focus(id: String, cell: Vector2i) -> void:
+func set_dialogue_framing(active: bool, partner_cell := Vector2(-1, -1)) -> void:
+	dialogue_active = active
+	dialogue_partner = partner_cell if active else Vector2(-1, -1)
+
+func set_focus(id: String, cell: Vector2i, is_character := false) -> void:
 	focus_id = id
-	focus_ring.visible = markers.has(id)
+	focus_ring.visible = not id.is_empty()
 	if focus_ring.visible:
 		focus_ring.position = feet(Vector2(cell)) - Vector2(0, 3)
 		focus_ring.z_index = roundi((map_size.y + 2.0) * 2.0)
+	if is_instance_valid(npc_cue):
+		npc_cue.visible = is_character and actors.has(id)
+		if npc_cue.visible:
+			var anchor: Vector2 = actors[id].anchor
+			npc_cue.set_meta("base_pos", (anchor - Vector2(8.0, ACTOR_HEIGHT + 13.0)).round())
+			npc_cue.position = npc_cue.get_meta("base_pos")
+			npc_cue.z_index = roundi((map_size.y + 3.0) * 2.0)
 
 func begin_arrival() -> void:
 	arrival = 0.0 if reduced_motion else 1.0
@@ -266,6 +330,12 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	hero.z_index = roundi(anchor.y * 2)
 	hero_shadow.position = (anchor - Vector2(10, 4)).round()
 	hero_shadow.z_index = hero.z_index - 2
+	hero_reflect.visible = is_outdoor
+	if is_outdoor:
+		hero_reflect.texture = hero.texture
+		hero_reflect.scale = Vector2(hero_scale, hero_scale * 0.48)
+		hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
+		hero_reflect.z_index = hero.z_index - 3
 	lamp.visible = rules.flag("lampFound")
 	var hand: Vector2 = anchor + HANDS[facing]
 	if step >= 0 and not reduced_motion:
@@ -279,17 +349,28 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	lamp.texture = lamp_frames[lamp_frame]
 	lamp.position = (hand - Vector2(5,9)).round()
 	lamp.z_index = hero.z_index + (-1 if facing == 3 else 1)
-	light.position = (hand - Vector2(48,48)).round()
-	var echo_glow := .40 if reduced_motion else .40 + sin(time * 5) * .035
-	light.self_modulate.a = (echo_glow if is_echo else .11) if rules.flag("lantern") else 0.0
+	light.position = (hand - Vector2(52,52)).round()
+	var echo_glow := .42 if reduced_motion else .42 + sin(time * 5) * .035
+	light.self_modulate.a = (echo_glow if is_echo else .16) if rules.flag("lantern") else 0.0
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
+		marker.visible = not (id == focus_id and is_instance_valid(npc_cue) and npc_cue.visible)
 		if reduced_motion:
 			marker.self_modulate.a = 1.0 if id == focus_id else .82
 		else:
 			marker.self_modulate.a = 1.0 if id == focus_id else .62 + sin(time * 3.8 + float(marker.get_meta("phase"))) * .32
-	var half := get_viewport_rect().size * .5
-	var focus := anchor - Vector2(0, 30)
+	if is_instance_valid(npc_cue) and npc_cue.visible:
+		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
+		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
+	dialogue_blend = float(dialogue_active) if reduced_motion else move_toward(dialogue_blend, float(dialogue_active), dt * 4.5)
+	var half := (get_viewport_rect().size * .5) / camera.zoom
+	var focus := anchor - Vector2(0, 26)
+	if dialogue_blend > 0.001:
+		var dialog_focus := anchor + Vector2(0, 34)
+		if dialogue_partner.x >= 0.0:
+			var partner_anchor := feet(dialogue_partner)
+			dialog_focus = anchor.lerp(partner_anchor, 0.5) + Vector2(0, 32)
+		focus = focus.lerp(dialog_focus, dialogue_blend)
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
 	camera.position = focus.round()
