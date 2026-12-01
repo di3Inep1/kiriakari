@@ -211,19 +211,19 @@
         1,
         1,
         1,
-        1,
         0,
         0,
         0,
         0,
         0,
         0,
-        1,
         0,
         0,
         1,
-        1,
         0,
+        1,
+        1,
+        1,
         0,
         0,
         0,
@@ -238,9 +238,8 @@
         1,
         1,
         1,
-        1,
         0,
-        1,
+        0,
         1,
         1,
         0,
@@ -263,21 +262,21 @@
         0,
         0,
         0,
+        0,
         1,
         1,
         1,
         1,
         0,
-        1,
         1,
         1,
         0,
         0,
         0,
         0,
-        0,
         1,
         1,
+        0,
         0,
         0,
         0,
@@ -295,6 +294,7 @@
         1,
         0,
         0,
+        0,
         1,
         1,
         1,
@@ -356,7 +356,7 @@
         0,
         0,
         0,
-        0,
+        1,
         1,
         1,
         1,
@@ -446,8 +446,6 @@
         1,
         1,
         1,
-        1,
-        1,
         0,
         1,
         1,
@@ -642,7 +640,6 @@
         0,
         0,
         0,
-        1,
         1,
         1,
         1,
@@ -672,6 +669,9 @@
         1,
         1,
         1,
+        0,
+        0,
+        0,
         1,
         1,
         1,
@@ -719,7 +719,7 @@
           "puzzle": "station",
           "cells": [
             [
-              23,
+              21,
               13
             ]
           ]
@@ -727,1005 +727,53 @@
       ],
       "lights": [
         {
-          "x": 12.5,
-          "y": 7.6,
-          "radius": 2.6,
-          "power": 0.28
-        },
-        {
-          "x": 27.5,
-          "y": 7.6,
-          "radius": 2.6,
-          "power": 0.28
-        },
-        {
           "x": 6,
-          "y": 7.6,
-          "radius": 2.4,
-          "power": 0.26
+          "y": 7.4,
+          "radius": 2.3,
+          "power": 0.16
         },
         {
-          "x": 23,
-          "y": 13.4,
-          "radius": 1.6,
-          "power": 0.14
+          "x": 11.1,
+          "y": 6.8,
+          "radius": 2.4,
+          "power": 0.17
+        },
+        {
+          "x": 25.4,
+          "y": 6.8,
+          "radius": 2.4,
+          "power": 0.17
         },
         {
           "x": 21,
-          "y": 16,
-          "radius": 1.7,
-          "power": 0.25
+          "y": 13.4,
+          "radius": 1.5,
+          "power": 0.1
         },
         {
-          "x": 25,
-          "y": 16,
-          "radius": 1.7,
-          "power": 0.25
+          "x": 18.8,
+          "y": 17.5,
+          "radius": 1.8,
+          "power": 0.18
+        },
+        {
+          "x": 23.8,
+          "y": 17.5,
+          "radius": 1.8,
+          "power": 0.18
         }
       ],
       "water": [],
-      "buildings": [
-        {
-          "art": "station-station-office-building",
-          "at": [
-            62,
-            112
-          ],
-          "extent": [
-            264,
-            144
-          ],
-          "depth": 256
-        }
-      ],
-      "scenery": [
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            14,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            91,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            168,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            244,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            313,
-            -40
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            398,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            475,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            544,
-            -40
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            620,
-            -40
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            705,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            782,
-            -44
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            851,
-            -40
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            928,
-            -40
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 48
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            704,
-            58
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 90
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            925,
-            58
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 90
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            158,
-            63
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 95
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            193,
-            65
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 95
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            795,
-            63
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 96
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            33
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 125
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            960,
-            37
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 125
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            283,
-            97
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 127
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            116
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 208
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            960,
-            120
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 208
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            200
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 292
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            960,
-            204
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 292
-        },
-        {
-          "art": "foliage-v2-potted",
-          "at": [
-            356,
-            264
-          ],
-          "extent": [
-            24,
-            32
-          ],
-          "depth": 288
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            -4,
-            287
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 375
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            968,
-            283
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 375
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            366
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 458
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            960,
-            370
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 458
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            217,
-            442
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 474
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            250,
-            442
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 475
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            483,
-            446
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 479
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            504,
-            479
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 509
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            414,
-            479
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 511
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            572,
-            482
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 512
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            314,
-            506
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 538
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            346,
-            499
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 541
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            449
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 541
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            960,
-            453
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 541
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            94,
-            509
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 541
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            640,
-            513
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 543
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            822,
-            501
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 543
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            863,
-            514
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 544
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            825,
-            538
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 571
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            350,
-            541
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 573
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            542,
-            541
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 573
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            862,
-            541
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 573
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            66,
-            541
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 573
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            541,
-            572
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 602
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            442,
-            571
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 603
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            652,
-            564
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 607
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            641,
-            576
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 609
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            4,
-            532
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 624
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            968,
-            532
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 624
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            227,
-            606
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 636
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            827,
-            606
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 639
-        },
-        {
-          "art": "foliage-v2-fern",
-          "at": [
-            323,
-            610
-          ],
-          "extent": [
-            36,
-            32
-          ],
-          "depth": 640
-        },
-        {
-          "art": "foliage-v2-bud-shrub",
-          "at": [
-            927,
-            608
-          ],
-          "extent": [
-            36,
-            34
-          ],
-          "depth": 641
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            6,
-            608
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            91,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            168,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            236,
-            608
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            313,
-            608
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            398,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            475,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            552,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            628,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            782,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-tree",
-          "at": [
-            851,
-            608
-          ],
-          "extent": [
-            84,
-            92
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-cedar",
-          "at": [
-            936,
-            604
-          ],
-          "extent": [
-            68,
-            96
-          ],
-          "depth": 696
-        },
-        {
-          "art": "foliage-v2-hydrangea-lg",
-          "at": [
-            58,
-            422
-          ],
-          "extent": [
-            96,
-            52
-          ],
-          "depth": 472
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            248,
-            434
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 474
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            446,
-            432
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 474
-        },
-        {
-          "art": "foliage-v2-hydrangea-lg",
-          "at": [
-            604,
-            422
-          ],
-          "extent": [
-            96,
-            52
-          ],
-          "depth": 472
-        },
-        {
-          "art": "foliage-v2-hydrangea-lg",
-          "at": [
-            806,
-            422
-          ],
-          "extent": [
-            96,
-            52
-          ],
-          "depth": 472
-        },
-        {
-          "art": "foliage-v2-hydrangea-sm",
-          "at": [
-            918,
-            434
-          ],
-          "extent": [
-            52,
-            44
-          ],
-          "depth": 474
-        }
-      ],
+      "buildings": [],
+      "scenery": [],
       "props": [
-        {
-          "id": "photo-bench",
-          "art": "station-v2-bench",
-          "variant": "station-v2-bench",
-          "at": [
-            96,
-            250
-          ],
-          "extent": [
-            96,
-            38
-          ],
-          "depth": 288
-        },
         {
           "id": "memory-photo",
           "art": "item-icons-12-0-24",
           "variant": "item-icons-12-0-24",
           "at": [
-            159,
-            265
+            142,
+            258
           ],
           "extent": [
             12,
@@ -1735,146 +783,76 @@
           "phase": "echo"
         },
         {
-          "id": "rail-buffer",
-          "art": "station-fixtures-v2-631-631",
-          "variant": "station-fixtures-v2-631-631",
+          "id": "fg-timetable",
+          "art": "station-v3-fg-timetable",
+          "variant": "station-v3-fg-timetable",
           "at": [
-            344,
+            286,
+            220
+          ],
+          "extent": [
+            48,
+            72
+          ],
+          "depth": 288
+        },
+        {
+          "id": "fg-west-lamp",
+          "art": "station-v3-fg-west-lamp",
+          "variant": "station-v3-fg-west-lamp",
+          "at": [
+            336,
+            152
+          ],
+          "extent": [
+            50,
             140
           ],
-          "extent": [
-            44,
-            40
-          ],
-          "depth": 182
+          "depth": 288
         },
         {
-          "id": "station-clock",
-          "art": "station-v2-clock",
-          "variant": "station-v2-clock",
+          "id": "fg-east-lamp",
+          "art": "station-v3-fg-east-lamp",
+          "variant": "station-v3-fg-east-lamp",
           "at": [
-            547,
-            146
+            804,
+            152
           ],
           "extent": [
-            26,
-            58
+            54,
+            140
           ],
-          "depth": 204
-        },
-        {
-          "id": "station-sign",
-          "art": "station-v2-sign",
-          "variant": "station-v2-sign",
-          "at": [
-            638,
-            154
-          ],
-          "extent": [
-            68,
-            48
-          ],
-          "depth": 202
-        },
-        {
-          "id": "prop-11-8",
-          "art": "station-v2-timetable",
-          "variant": "station-v2-timetable",
-          "at": [
-            348,
-            240
-          ],
-          "extent": [
-            40,
-            44
-          ],
-          "depth": 284
-        },
-        {
-          "id": "prop-12-8",
-          "art": "station-v2-lamp",
-          "variant": "station-v2-lamp",
-          "at": [
-            387,
-            206
-          ],
-          "extent": [
-            44,
-            80
-          ],
-          "depth": 286
-        },
-        {
-          "id": "prop-27-8",
-          "art": "station-v2-lamp",
-          "variant": "station-v2-lamp",
-          "at": [
-            867,
-            206
-          ],
-          "extent": [
-            44,
-            80
-          ],
-          "depth": 286
+          "depth": 288
         },
         {
           "id": "maintenance-chest",
-          "art": "exploration-props-447.5-4",
-          "variant": "station-v2-chest-open",
+          "art": "station-v3-chest-closed",
+          "variant": "station-v3-chest-open",
           "clearFlag": "matchesFound",
           "at": [
-            900,
-            306
+            856,
+            288
           ],
           "extent": [
-            52,
-            46
+            88,
+            80
           ],
-          "depth": 352
+          "depth": 350
         },
         {
           "id": "station-ticket-gate",
-          "art": "station-fixtures-v2-4-4",
-          "variant": "station-fixtures-v2-631-4",
+          "art": "station-v3-gate-locked",
+          "variant": "station-v3-gate-open",
           "solved": "station",
           "at": [
-            704,
-            402
+            626,
+            414
           ],
           "extent": [
-            96,
-            48
+            104,
+            66
           ],
-          "depth": 446
-        },
-        {
-          "id": "prop-21-16",
-          "art": "station-v2-stone-lantern",
-          "variant": "station-v2-stone-lantern",
-          "at": [
-            674,
-            498
-          ],
-          "extent": [
-            28,
-            42
-          ],
-          "depth": 540
-        },
-        {
-          "id": "prop-25-16",
-          "art": "station-v2-stone-lantern",
-          "variant": "station-v2-stone-lantern",
-          "at": [
-            802,
-            498
-          ],
-          "extent": [
-            28,
-            42
-          ],
-          "depth": 540
+          "depth": 445
         }
       ]
     },
@@ -10570,13 +9548,17 @@
             "y": 7,
             "cells": [
               [
+                5,
+                7
+              ],
+              [
                 6,
                 7
               ]
             ],
             "focusAt": [
-              208,
-              224
+              192,
+              232
             ]
           },
           {
@@ -10593,6 +9575,10 @@
             "y": 10,
             "cells": [
               [
+                27,
+                10
+              ],
+              [
                 28,
                 10
               ],
@@ -10602,8 +9588,8 @@
               ]
             ],
             "focusAt": [
-              926,
-              324
+              900,
+              314
             ]
           },
           {
@@ -10612,12 +9598,11 @@
             "phase": "present",
             "action": "waiting-bench",
             "mark": "inspect",
-            "support": "photo-bench",
             "focusOffset": {
               "x": 0.78,
               "y": -0.45
             },
-            "x": 4,
+            "x": 3,
             "y": 8,
             "cells": [
               [
@@ -10627,33 +9612,29 @@
               [
                 4,
                 8
-              ],
-              [
-                5,
-                8
               ]
             ],
             "focusAt": [
-              144,
-              266
+              124,
+              258
             ]
           },
           {
             "id": "timetable",
             "name": "褪色的时刻表",
-            "x": 11,
+            "x": 9,
             "y": 8,
             "action": "date",
             "mark": "inspect",
             "cells": [
               [
-                11,
+                9,
                 8
               ]
             ],
             "focusAt": [
-              368,
-              256
+              310,
+              232
             ]
           },
           {
@@ -10667,23 +9648,23 @@
               "x": 0,
               "y": -0.18
             },
-            "x": 5,
+            "x": 4,
             "y": 8,
             "cells": [
               [
-                5,
+                4,
                 8
               ]
             ],
             "focusAt": [
-              165,
-              271
+              148,
+              254
             ]
           },
           {
             "id": "station-lock",
             "name": "检票闸门",
-            "x": 23,
+            "x": 21,
             "y": 13,
             "action": "puzzle-station",
             "mark": "puzzle",
@@ -10694,47 +9675,47 @@
             },
             "cells": [
               [
+                20,
+                13
+              ],
+              [
+                21,
+                13
+              ],
+              [
                 22,
-                13
-              ],
-              [
-                23,
-                13
-              ],
-              [
-                24,
                 13
               ]
             ],
             "focusAt": [
-              752,
-              424
+              678,
+              428
             ]
           },
           {
             "id": "to-town",
             "name": "前往灯见街",
-            "x": 23,
-            "y": 19,
+            "x": 21,
+            "y": 20,
             "action": "go-town",
             "mark": "exit",
             "cells": [
               [
+                20,
+                20
+              ],
+              [
+                21,
+                20
+              ],
+              [
                 22,
-                19
-              ],
-              [
-                23,
-                19
-              ],
-              [
-                24,
-                19
+                20
               ]
             ],
             "focusAt": [
-              752,
-              624
+              684,
+              652
             ]
           },
           {
@@ -10743,21 +9724,17 @@
             "action": "waiting-bench-echo",
             "phase": "echo",
             "mark": "scenery",
-            "x": 4,
+            "x": 3,
             "y": 8,
             "cells": [
               [
                 3,
                 8
-              ],
-              [
-                4,
-                8
               ]
             ],
             "focusAt": [
-              128,
-              266
+              112,
+              258
             ]
           },
           {
@@ -10765,17 +9742,21 @@
             "name": "铁道与轨端",
             "action": "station-track",
             "mark": "scenery",
-            "x": 11,
+            "x": 10,
             "y": 5,
             "cells": [
+              [
+                10,
+                5
+              ],
               [
                 11,
                 5
               ]
             ],
             "focusAt": [
-              366,
-              152
+              336,
+              128
             ],
             "sceneText": "铁轨在雾里没走多远就断在轨端前。黄线外空无一车，站台寂静得只剩风声。"
           },
@@ -10784,17 +9765,17 @@
             "name": "西侧路灯",
             "action": "station-west-lamp",
             "mark": "scenery",
-            "x": 12,
+            "x": 10,
             "y": 8,
             "cells": [
               [
-                12,
+                10,
                 8
               ]
             ],
             "focusAt": [
-              416,
-              230
+              358,
+              200
             ],
             "sceneText": "旧铁架路灯守在时刻表旁，暖黄的灯光在雨后的石板水影里轻轻亮着。"
           },
@@ -10803,17 +9784,17 @@
             "name": "东侧路灯",
             "action": "station-east-lamp",
             "mark": "scenery",
-            "x": 27,
+            "x": 26,
             "y": 8,
             "cells": [
               [
-                27,
+                26,
                 8
               ]
             ],
             "focusAt": [
-              896,
-              230
+              834,
+              200
             ],
             "sceneText": "旧铁架路灯里留着一点暖光，照着东端的维修箱。离站房远了，从铁道吹来的风更急。"
           },
@@ -10822,17 +9803,17 @@
             "name": "站台旧钟",
             "action": "station-clock",
             "mark": "scenery",
-            "x": 17,
+            "x": 18,
             "y": 6,
             "cells": [
               [
-                17,
+                18,
                 6
               ]
             ],
             "focusAt": [
-              560,
-              162
+              596,
+              168
             ],
             "sceneText": "站台旧钟的指针停在 23:59。钟面落着薄雾，秒针一动不动。"
           },
@@ -10841,7 +9822,7 @@
             "name": "雾灯站名牌",
             "action": "station-sign",
             "mark": "scenery",
-            "x": 20,
+            "x": 21,
             "y": 6,
             "cells": [
               [
@@ -10851,11 +9832,15 @@
               [
                 21,
                 6
+              ],
+              [
+                22,
+                6
               ]
             ],
             "focusAt": [
-              672,
-              174
+              686,
+              176
             ],
             "sceneText": "旧铁牌上写着「雾灯」两个字，指向两侧的小字早已褪色，只剩通往灯见街的方向还能认出。"
           }

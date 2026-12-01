@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k7c16386b2ab6"
-path="res://.godot/imported/station-v2-stone-lantern.png-64a493dcc60e05017e8568134809da50.ctex"
+uid="uid://kpba21560b27c1"
+path="res://.godot/imported/station-v3-fg-east-lamp.png-ba21560b27c1ea508b444dcb56e06bdd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/station-v2-stone-lantern.png"
-dest_files=["res://.godot/imported/station-v2-stone-lantern.png-64a493dcc60e05017e8568134809da50.ctex"]
+source_file="res://content/station-v3-fg-east-lamp.png"
+dest_files=["res://.godot/imported/station-v3-fg-east-lamp.png-ba21560b27c1ea508b444dcb56e06bdd.ctex"]
 
 [params]
 

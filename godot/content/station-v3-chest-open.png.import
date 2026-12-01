@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k593cc0c44fff"
-path="res://.godot/imported/foliage-v2-hydrangea-lg.png-0cf2c4e5f9dab3bdad8fb4b05dc710d5.ctex"
+uid="uid://kpae72be538948"
+path="res://.godot/imported/station-v3-chest-open.png-ae72be53894829aeb7cfaecb3facf1f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/foliage-v2-hydrangea-lg.png"
-dest_files=["res://.godot/imported/foliage-v2-hydrangea-lg.png-0cf2c4e5f9dab3bdad8fb4b05dc710d5.ctex"]
+source_file="res://content/station-v3-chest-open.png"
+dest_files=["res://.godot/imported/station-v3-chest-open.png-ae72be53894829aeb7cfaecb3facf1f3.ctex"]
 
 [params]
 

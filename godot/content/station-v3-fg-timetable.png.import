@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kc44a1a8bf0fc"
-path="res://.godot/imported/foliage-v2-hydrangea-sm.png-6661402723e9d56153e6e74e9ccb16d2.ctex"
+uid="uid://kpbdc456f2afb7"
+path="res://.godot/imported/station-v3-fg-timetable.png-bdc456f2afb7dea6e9045d71e6053048.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/foliage-v2-hydrangea-sm.png"
-dest_files=["res://.godot/imported/foliage-v2-hydrangea-sm.png-6661402723e9d56153e6e74e9ccb16d2.ctex"]
+source_file="res://content/station-v3-fg-timetable.png"
+dest_files=["res://.godot/imported/station-v3-fg-timetable.png-bdc456f2afb7dea6e9045d71e6053048.ctex"]
 
 [params]
 

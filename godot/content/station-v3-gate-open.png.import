@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k5043fca76e07"
-path="res://.godot/imported/foliage-v2-cedar.png-891dbda372903e3644f5718d4a9e25c3.ctex"
+uid="uid://kp21aae2953b89"
+path="res://.godot/imported/station-v3-gate-open.png-21aae2953b895aaf5a8ee25de9d876af.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/foliage-v2-cedar.png"
-dest_files=["res://.godot/imported/foliage-v2-cedar.png-891dbda372903e3644f5718d4a9e25c3.ctex"]
+source_file="res://content/station-v3-gate-open.png"
+dest_files=["res://.godot/imported/station-v3-gate-open.png-21aae2953b895aaf5a8ee25de9d876af.ctex"]
 
 [params]
 

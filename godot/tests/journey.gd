@@ -172,8 +172,8 @@ func run() -> void:
 	inspect("ren")
 	press("我答应你。天亮后，我们一起回去。")
 	drain()
-	# Center cell [23,13] of the ticket gate must be inspectable directly from [23,12].
-	require(rules.can_investigate(object("puzzle-station"), Vector2i(23, 13)),
+	# Center cell [21,13] of the ticket gate must be inspectable directly from [21,12].
+	require(rules.can_investigate(object("puzzle-station"), Vector2i(21, 13)),
 		"Ticket gate center cell is directly inspectable")
 	inspect("puzzle-station", false)
 	for n: int in range(3):

@@ -68,7 +68,8 @@ if ($spec.boxes) {
     $br.Dispose()
     $g.DrawRectangle($boxPen, $rx + 1, $ry + 1, $rw - 3, $rh - 3)
     if ($b.label) {
-      $g.DrawString([string]$b.label, $font, $textBr, $rect, $sf)
+      $rectF = New-Object System.Drawing.RectangleF ([float]$rx), ([float]$ry), ([float]$rw), ([float]$rh)
+      $g.DrawString([string]$b.label, $font, $textBr, $rectF, $sf)
     }
   }
 }
