@@ -232,38 +232,46 @@ func run() -> void:
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(3, 14),
 		"Re-entering town arrives cleanly at [3,14]")
-	# Verify phase-gated landslide puzzle: blocked in Present, open in Echo
-	require(rules.is_open("town", Vector2i(8, 24)) and rules.is_open("town", Vector2i(27, 24)),
-		"South village house doorsteps are clear and walkable in Echo phase")
+	# Verify phase-gated landslide puzzle on the SW/SE lane chokepoints: blocked in Present, open in Echo
+	require(rules.is_open("town", Vector2i(13, 24)) and rules.is_open("town", Vector2i(23, 24)),
+		"South village cobblestone lanes are clear and walkable in Echo phase")
 	game.on_action("phase")
-	require(rules.state.phase == "present" and not rules.is_open("town", Vector2i(8, 24)) and not rules.is_open("town", Vector2i(27, 24)),
-		"Present landslides physically block both south village house entrances")
+	require(rules.state.phase == "present" and not rules.is_open("town", Vector2i(13, 24)) and not rules.is_open("town", Vector2i(23, 24)),
+		"Present hillside landslides physically block both south village lane chokepoints")
 	game.on_action("phase")
-	require(rules.state.phase == "echo", "Restoring Echo clears the landslide passages again")
+	require(rules.state.phase == "echo", "Restoring Echo clears the landslide lanes again")
 
 	inspect("nagi")
 	inspect("nagi")
 	inspect("crane")
-	inspect("basket")
-	# Explore all 3 new PixelLab village rooms and verify connected return doorsteps + anti-softlock
+	# Explore all 3 new PixelLab village rooms (including indoor red-thread basket in town-east-home!)
 	inspect("go-town-east-home")
 	require(rules.state.zone == "town-east-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"East eave parlor opens cleanly as an indoor room without rain")
+	inspect("basket")
+	require(rules.has("redThread"), "Red thread spool is collected indoors from east eave parlor basket")
 	inspect("eastHouseNote")
 	inspect("east-crane-table")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(26, 9), "Leaving east house arrives at its doorstep [26,9]")
 	inspect("go-town-sw-home")
 	require(rules.state.zone == "town-sw-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
-		"South watchman home opens through the Echo-cleared rockslide path")
+		"South watchman home opens through the Echo-cleared rockslide lane")
 	inspect("townRoster")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(8, 24), "Leaving south house arrives at its doorstep [8,24]")
+	# Walk onto the SW lane rockslide tile [13,24] and confirm anti-softlock refuses closing lantern inside Present rock
+	for s_i: int in range(5):
+		game.kbd_axis = Vector2i.RIGHT
+		game._process(.01)
+		game.kbd_axis = Vector2i.ZERO
+		game._process(.16)
+	require(StoryRules.cell(rules.state.player) == Vector2i(13, 24), "Walked onto SW lane landslide chokepoint [13,24]")
 	game.on_action("phase")
 	require(rules.state.phase == "echo", "Anti-softlock refuses closing the lantern while standing on a Present rockslide tile")
 	inspect("go-town-se-shop")
 	require(rules.state.zone == "town-se-shop" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
-		"Southeast lantern shop opens through the Echo-cleared rockslide path")
+		"Southeast lantern shop opens through the Echo-cleared rockslide lane")
 	inspect("shopMemo")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
@@ -282,6 +290,8 @@ func run() -> void:
 	require("town-all-houses-told" in rules.state.seen, "Nagi acknowledges discovering all three neighbor house notes")
 	inspect("go-shrine")
 	require(StoryRules.cell(rules.state.player) == Vector2i(14, 21), "Entering shrine arrives at the south entry")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 3 shrine renders via native Godot 4.7 TileMapLayer nodes")
 	inspect("lanternOrder")
 	inspect("puzzle-shrine", false)
 	for mark: String in ["月","山","川","舟"]:

@@ -372,6 +372,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		add_art(asset, asset.variant if variant else asset.art)
 	for source: Dictionary in map.lights:
 		if ((source.get("clockwork", false) and "tower" not in state.solved)
+			or (source.get("shrine", false) and "shrine" not in state.solved)
 			or (source.get("bridge", false) and "bridge-crossing" not in state.seen)):
 			continue
 		static_light(feet(Vector2(source.x, float(source.y) - .35)), float(source.get("radius", 1.6)) * TILE,

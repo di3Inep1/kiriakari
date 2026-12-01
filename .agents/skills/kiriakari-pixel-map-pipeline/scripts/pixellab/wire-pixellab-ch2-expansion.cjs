@@ -108,33 +108,49 @@ for (const [zid, cfg] of Object.entries(arrivals)) {
 // ============================================================================
 // 2. UPGRADE maps["town"] & story.zones["town"]:
 //    - Open all 4 house doorways ([7,8], [26,8], [8,23], [27,23]) for walk-in entry!
-//    - Add Present-only rockslide phase gates ([8,24] & [27,24]) that clear in Echo!
-//    - Add clean wet stone doorstep paving underneath both south doorways!
+//    - Seal outer south forest/embankment flanks so SW & SE cobblestone lanes form genuine chokepoints!
+//    - Place natural Present-only hillside landslides at lane chokepoints ([13,23..24] & [23,23..24])!
+//    - Move Echo red-thread basket indoors into town-east-home ([6,6])!
 // ============================================================================
 const tm = world.maps['town'];
-for (const [dx, dy] of [[7, 8], [26, 8], [8, 23], [27, 23]]) {
+for (const [dx, dy] of [[7, 8], [26, 8], [8, 23], [27, 23], [31, 10]]) {
   tm.solids[dy * tm.width + dx] = 0;
 }
+// Seal outer west forest hedge, SW rocky bank, SE cedar embankment & far-east canal thicket
+for (let y = 20; y <= 24; y++) {
+  for (let x = 1; x <= 4; x++) tm.solids[y * tm.width + x] = 1;
+  for (let x = 32; x <= 33; x++) tm.solids[y * tm.width + x] = 1;
+}
+for (let y = 20; y <= 22; y++) {
+  for (let x = 12; x <= 13; x++) tm.solids[y * tm.width + x] = 1;
+  for (let x = 22; x <= 25; x++) tm.solids[y * tm.width + x] = 1;
+}
+// Ensure the entire SW lane [5..16, 24] & [12..16, 23] and SE lane [21..31, 24] & [21..25, 23] are cleanly open!
+for (let x = 5; x <= 16; x++) tm.solids[24 * tm.width + x] = 0;
+for (let x = 12; x <= 16; x++) tm.solids[23 * tm.width + x] = 0;
+for (let x = 21; x <= 31; x++) tm.solids[24 * tm.width + x] = 0;
+for (let x = 21; x <= 25; x++) tm.solids[23 * tm.width + x] = 0;
+
 tm.gates = [
-  { id: 'sw-rockslide', phase: 'present', cells: [[8, 24]] },
-  { id: 'se-rockslide', phase: 'present', cells: [[27, 24]] }
+  { id: 'sw-rockslide', phase: 'present', cells: [[13, 23], [13, 24]] },
+  { id: 'se-rockslide', phase: 'present', cells: [[23, 23], [23, 24]] }
 ];
 
-// Add welcoming wet stone doorstep tiles right at [8, 24] & [27, 24] (revealed when Echo clears the boulders!)
+// Clean any legacy single doorstep tiles (full seamless Wang cobblestone lanes now lead straight to both doors!)
 const stLayer = tm.tilemap.layers.find((l) => l.name === 'Structure');
 if (stLayer) {
   stLayer.cells = stLayer.cells.filter(([x, y]) => !((x === 8 && y === 24) || (x === 27 && y === 24)));
-  stLayer.cells.push([8, 24, 0, 7, 5]);   // Cut stone step tile (tile_7) in front of SW house!
-  stLayer.cells.push([27, 24, 0, 7, 5]);  // Cut stone step tile (tile_7) in front of SE shop!
 }
 
-// Add Present-only landslide boulders blocking [8, 24] & [27, 24] (vanish in Echo!)
-tm.props = tm.props.filter((p) => !p.id.startsWith('sw-rockslide') && !p.id.startsWith('se-rockslide'));
+// Natural Present-only hillside rockslides cascading down from the rocky garden banks onto the SW & SE cobblestone lanes!
+tm.props = tm.props.filter((p) => !p.id.startsWith('sw-rockslide') && !p.id.startsWith('se-rockslide') && p.id !== 'thread-basket');
 tm.props.push(
-  makeProp('sw-rockslide-a', 'pl-ext-boulder', null, 272, 796, 796, { phase: 'present' }),
-  makeProp('sw-rockslide-b', 'pl-ext-rocks',   null, 254, 800, 800, { phase: 'present' }),
-  makeProp('se-rockslide-a', 'pl-ext-boulder', null, 880, 796, 796, { phase: 'present' }),
-  makeProp('se-rockslide-b', 'pl-ext-rocks',   null, 898, 800, 800, { phase: 'present' })
+  makeProp('sw-rockslide-top', 'pl-ext-boulder', null, 430, 766, 766, { phase: 'present' }),
+  makeProp('sw-rockslide-mid', 'pl-ext-rocks',   null, 444, 782, 782, { phase: 'present' }),
+  makeProp('sw-rockslide-bot', 'pl-ext-boulder', null, 428, 800, 800, { phase: 'present' }),
+  makeProp('se-rockslide-top', 'pl-ext-boulder', null, 750, 766, 766, { phase: 'present' }),
+  makeProp('se-rockslide-mid', 'pl-ext-rocks',   null, 738, 784, 784, { phase: 'present' }),
+  makeProp('se-rockslide-bot', 'pl-ext-boulder', null, 754, 800, 800, { phase: 'present' })
 );
 
 // Add warm doorway glow lights for the 3 newly enterable town houses!
@@ -145,22 +161,22 @@ tm.lights.push(
   { x: 27, y: 23.2, radius: 1.9, power: 0.15, doorTag: 'se' }
 );
 
-// Update town story objects (3 new house doors + 2 Present-only inspectable rockslides)
+// Update town story objects (3 new house doors + 2 natural Present-only lane rockslides; basket moved indoors to town-east-home!)
 const tz = world.story.zones['town'];
 tz.links = [...new Set([...(tz.links || []), 'town-workshop', 'town-east-home', 'town-sw-home', 'town-se-shop'])];
-const removeIds = new Set(['east-home-door', 'sw-home-door', 'se-shop-door', 'sw-rockslide', 'se-rockslide']);
+const removeIds = new Set(['east-home-door', 'sw-home-door', 'se-shop-door', 'sw-rockslide', 'se-rockslide', 'basket']);
 tz.objects = tz.objects.filter((o) => !removeIds.has(o.id));
 tz.objects.push(
   objDef('east-home-door', '进入东檐民居', 'go-town-east-home', 'exit', [[26, 8]]),
   objDef('sw-home-door',   '进入南侧民居', 'go-town-sw-home',   'exit', [[8, 23]]),
   objDef('se-shop-door',   '进入东南小铺', 'go-town-se-shop',   'exit', [[27, 23]]),
-  objDef('sw-rockslide',   '落石塞住的门路', 'sw-rockslide',    'inspect', [[8, 24]], {
+  objDef('sw-rockslide',   '落石断开的小路', 'sw-rockslide',    'inspect', [[13, 23], [13, 24]], {
     phase: 'present',
-    sceneText: '暴雨夜滑落的山石塞住了南侧屋门前的路。用引灯照回过去，也许能看见落石以前完好通行的路。'
+    sceneText: '暴雨夜从山侧滑落的山石断开了通往南侧民居的石路。用引灯照回过去，也许能看见路面完好通行的样子。'
   }),
-  objDef('se-rockslide',   '落石塞住的门路', 'se-rockslide',    'inspect', [[27, 24]], {
+  objDef('se-rockslide',   '落石断开的小路', 'se-rockslide',    'inspect', [[23, 23], [23, 24]], {
     phase: 'present',
-    sceneText: '暴雨落下的山石与旧木塞住了小铺门口。打开引灯回到祭典当夜，门前的石路或许还是完好的。'
+    sceneText: '暴雨落下的山石与旧木断开了通往东南小铺的石路。打开引灯回到祭典当夜，石路或许还是完好的。'
   })
 );
 
@@ -169,8 +185,11 @@ tz.objects.push(
 // ============================================================================
 world.maps['town-east-home'] = makeRoomMap(
   'town-east-home', 'pl-room-east-tileset', 'pl-re-',
-  [[1, 2], [2, 2], [1, 4], [3, 4], [4, 4], [5, 4], [7, 4], [7, 7]],
+  [[1, 2], [2, 2], [1, 4], [3, 4], [4, 4], [5, 4], [7, 4], [6, 6], [7, 7]],
   [{ x: 7, y: 7, radius: 2.8, power: 0.22 }, { x: 4, y: 4, radius: 2.2, power: 0.14 }]
+);
+world.maps['town-east-home'].props.push(
+  makeProp('thread-basket', 'pl-town-basket-full', 'pl-town-basket-empty', 208, 220, 220, { clearFlag: 'threadTaken', echoVariant: true })
 );
 world.story.zones['town-east-home'] = {
   name: '东檐民居',
@@ -182,12 +201,16 @@ world.story.zones['town-east-home'] = {
   returnAt: [26, 9],
   links: ['town'],
   objects: [
+    objDef('basket', '屋里的针线篮', 'basket', 'inspect', [[6, 6]], {
+      support: 'thread-basket',
+      focusOffset: { x: 0, y: -0.35 }
+    }),
     objDef('east-crane-table', '矮木桌上的折纸', 'east-crane-table', 'inspect', [[3, 4], [4, 4], [5, 4]], {
       sceneText: '矮桌上摆着一只空木框，桌边留着折过红纸的细痕。用引灯照一照，也许还能看见那夜桌前的影子。'
     }),
     objDef('east-thread-chest', '旧木柜与针线箱', 'eastHouseNote', 'inspect', [[1, 2], [2, 2]]),
     objDef('east-floor-lamp', '靠窗纸灯', 'east-floor-lamp', 'inspect', [[7, 7]], {
-      sceneText: '地上的纸灯早已熄灭，雨声正敲着北面的木窗。从窗缝望去，南侧两间屋门前好像被落石塞住了。'
+      sceneText: '地上的纸灯早已熄灭，雨声正敲着北面的木窗。从窗缝望去，通往南侧两间屋子的石路好像被落石断开了。'
     }),
     objDef('east-exit', '回到灯见街', 'go-town', 'exit', [[4, 8]])
   ]
@@ -245,6 +268,10 @@ world.story.zones['town-se-shop'] = {
   ]
 };
 
+// Update existing Ch2 clues so all references point to indoor town-east-home basket!
+world.story.clues.repairRecipe.text = '先用红线绑稳灯骨，再用清水调开干米糊，薄薄刷在破纸边缘。针线篮收在东侧民居屋里；主街南边的石井备有干净的水罐，糨糊台就在制灯铺东侧。';
+world.story.clues.festivalNotice.text = '七月十六日，灯见祭。制灯铺在主街西侧，取水到街南石井；散落的针线请送回东侧民居屋里的篮子。月见神社沿主街往北。请为每盏灯写下一个不愿忘记的名字。';
+
 // ============================================================================
 // 4. ADD THE 3 NEW JOURNAL CLUES & ECHO SCENERY STORIES
 // ============================================================================
@@ -252,7 +279,7 @@ world.story.clues.eastHouseNote = {
   title: '东檐民居的便笺',
   place: '东檐民居 · 回忆',
   presentText: '柜门半开，针线箱里只剩空轴。纸角字迹已经褪去，用引灯照一照吧。',
-  text: '抽屉里留着灯见街居民撤离前的便笺：「栞刚来借走最后一束红线，说要先替凪婆婆修好主街的灯。剩下的散线都收在东檐门外的针线篮里。」'
+  text: '抽屉里留着灯见街居民撤离前的便笺：「栞刚来借走最后一束红线，说要先替凪婆婆修好主街的灯。剩下的散线都收在屋里的针线篮里。」'
 };
 world.story.clues.townRoster = {
   title: '灯见街名簿',

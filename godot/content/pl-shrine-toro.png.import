@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gajgflbrtgor"
-path="res://.godot/imported/shrine-ground.png-8bc4b1bfff61102e50a543c4b1e88d6f.ctex"
+uid="uid://kp7557e92d9655"
+path="res://.godot/imported/pl-shrine-toro.png-7557e92d9655929e5beeb6270e04b33a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/shrine-ground.png"
-dest_files=["res://.godot/imported/shrine-ground.png-8bc4b1bfff61102e50a543c4b1e88d6f.ctex"]
+source_file="res://content/pl-shrine-toro.png"
+dest_files=["res://.godot/imported/pl-shrine-toro.png-7557e92d9655929e5beeb6270e04b33a.ctex"]
 
 [params]
 

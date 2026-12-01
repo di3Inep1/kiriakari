@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6b8384gtq6yq"
-path="res://.godot/imported/interior-native-32-480-480.png-3840ea9635655d52bf0506d57b811cf7.ctex"
+uid="uid://kp3f3e188b4e04"
+path="res://.godot/imported/pl-shrine-ema.png-3f3e188b4e043c12e014c7476ae309a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/interior-native-32-480-480.png"
-dest_files=["res://.godot/imported/interior-native-32-480-480.png-3840ea9635655d52bf0506d57b811cf7.ctex"]
+source_file="res://content/pl-shrine-ema.png"
+dest_files=["res://.godot/imported/pl-shrine-ema.png-3f3e188b4e043c12e014c7476ae309a4.ctex"]
 
 [params]
 

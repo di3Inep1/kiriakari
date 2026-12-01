@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bouasgcct4ddl"
-path="res://.godot/imported/interior-native-32-384-576.png-9fe7858be52f78ea97da20310e4bfcb5.ctex"
+uid="uid://kpac43d025199a"
+path="res://.godot/imported/pl-shrine-sakura-east.png-ac43d025199a6092acd5c86e85748bc6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/interior-native-32-384-576.png"
-dest_files=["res://.godot/imported/interior-native-32-384-576.png-9fe7858be52f78ea97da20310e4bfcb5.ctex"]
+source_file="res://content/pl-shrine-sakura-east.png"
+dest_files=["res://.godot/imported/pl-shrine-sakura-east.png-ac43d025199a6092acd5c86e85748bc6.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://chu3kfsba8v56"
-path="res://.godot/imported/interior-native-32-288-576.png-928db21dab26e3c3a0622aaa1536f6ae.ctex"
+uid="uid://kp98ff4a516f3d"
+path="res://.godot/imported/pl-shrine-fox-west.png-98ff4a516f3df239ec15540a97af277e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/interior-native-32-288-576.png"
-dest_files=["res://.godot/imported/interior-native-32-288-576.png-928db21dab26e3c3a0622aaa1536f6ae.ctex"]
+source_file="res://content/pl-shrine-fox-west.png"
+dest_files=["res://.godot/imported/pl-shrine-fox-west.png-98ff4a516f3df239ec15540a97af277e.ctex"]
 
 [params]
 

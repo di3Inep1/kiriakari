@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bw17oq4mrs1q5"
-path="res://.godot/imported/interior-native-32-0-576.png-de57ae45723ab705fe8e66849ddae990.ctex"
+uid="uid://kpe4f40a17165e"
+path="res://.godot/imported/pl-shrine-hokora.png-e4f40a17165ee4fccb83bab0aabdfed6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/interior-native-32-0-576.png"
-dest_files=["res://.godot/imported/interior-native-32-0-576.png-de57ae45723ab705fe8e66849ddae990.ctex"]
+source_file="res://content/pl-shrine-hokora.png"
+dest_files=["res://.godot/imported/pl-shrine-hokora.png-e4f40a17165ee4fccb83bab0aabdfed6.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckn1f6yk7avbs"
-path="res://.godot/imported/interior-native-32-96-672.png-68b2bffd6c5233f101642f352a537c94.ctex"
+uid="uid://kp75207eb67218"
+path="res://.godot/imported/pl-shrine-altar-unlit.png-75207eb67218e45f6f5dfd7c24b05c4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/interior-native-32-96-672.png"
-dest_files=["res://.godot/imported/interior-native-32-96-672.png-68b2bffd6c5233f101642f352a537c94.ctex"]
+source_file="res://content/pl-shrine-altar-unlit.png"
+dest_files=["res://.godot/imported/pl-shrine-altar-unlit.png-75207eb67218e45f6f5dfd7c24b05c4b.ctex"]
 
 [params]
 

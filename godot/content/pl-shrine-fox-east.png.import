@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cs1jlg8s1uee8"
-path="res://.godot/imported/shrine-shrine-haiden-building.png-f0324e91f4e9f9e573cd26a9958ad900.ctex"
+uid="uid://kp518bf3dab1cd"
+path="res://.godot/imported/pl-shrine-fox-east.png-518bf3dab1cd1c71c6d1f39a1ab8a58e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/shrine-shrine-haiden-building.png"
-dest_files=["res://.godot/imported/shrine-shrine-haiden-building.png-f0324e91f4e9f9e573cd26a9958ad900.ctex"]
+source_file="res://content/pl-shrine-fox-east.png"
+dest_files=["res://.godot/imported/pl-shrine-fox-east.png-518bf3dab1cd1c71c6d1f39a1ab8a58e.ctex"]
 
 [params]
 

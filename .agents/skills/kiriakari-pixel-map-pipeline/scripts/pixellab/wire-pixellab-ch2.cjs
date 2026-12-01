@@ -60,15 +60,17 @@ for (let vy = 0; vy <= H; vy++) {
       vForest[vy][vx] = true;
     }
 
-    // Main Town Cobblestone Avenues + North House Aprons + Well Courtyard (cleanly framing walkable streets!)
+    // Main Town Cobblestone Avenues + North House Aprons + Well Courtyard + Seamless SW & SE Garden Lanes!
     const mainAve      = (vy >= 12 && vy <= 17 && vx >= 1 && vx <= 32);
     const bridgeApr    = (vy >= 13 && vy <= 16 && vx >= 32 && vx <= 34);
     const northAve     = (vx >= 17 && vx <= 21 && vy >= 2 && vy <= 12);
     const southAve     = (vx >= 17 && vx <= 21 && vy >= 17 && vy <= 25);
     const wellCourt    = (vx >= 14 && vx <= 17 && vy >= 19 && vy <= 23);
+    const swLane       = (vx >= 6  && vx <= 17 && vy >= 23 && vy <= 25);
+    const seLane       = (vx >= 21 && vx <= 31 && vy >= 23 && vy <= 25);
     const wsPorch      = (vx >= 4 && vx <= 11 && vy >= 9 && vy <= 12);
     const eastPorch    = (vx >= 25 && vx <= 32 && vy >= 9 && vy <= 12);
-    if (mainAve || bridgeApr || northAve || southAve || wellCourt || wsPorch || eastPorch) {
+    if (mainAve || bridgeApr || northAve || southAve || wellCourt || swLane || seLane || wsPorch || eastPorch) {
       vCobble[vy][vx] = true;
     }
 
@@ -192,13 +194,14 @@ const tScenery = [
   ['tw-t5', 'pl-ext-cypress',     44, 796], ['tw-b1', 'pl-ext-bush',       108, 616],
   ['tw-h2', 'pl-ext-hydrangea-pale', 124, 728], ['tw-rk1','pl-ext-rocks',  102, 568],
 
-  // Mid-south cottage gardens (lush garden framing behind & beside SW/SE houses, never covering facades!)
+  // Mid-south cottage gardens & rocky embankments framing the SW/SE cobblestone lanes (NEVER blocking lanes!)
   ['tm-h1', 'pl-ext-hydrangea-blue', 216, 608], ['tm-f1', 'pl-ext-fern-b',  276, 616],
   ['tm-b1', 'pl-ext-bush',           346, 610], ['tm-r1', 'pl-ext-reeds',   416, 616],
-  ['tm-h2', 'pl-ext-hydrangea-pale', 416, 680], ['tm-rk1','pl-ext-boulder', 418, 742],
+  ['tm-h2', 'pl-ext-hydrangea-pale', 416, 676], ['tm-rk1','pl-ext-boulder', 426, 732],
   ['tm-b2', 'pl-ext-bush',           756, 612], ['tm-h3', 'pl-ext-hydrangea',866, 622],
   ['tm-f2', 'pl-ext-fern-a',         942, 624], ['tm-r2', 'pl-ext-reeds',   726, 650],
-  ['tm-h4', 'pl-ext-hydrangea-blue', 782, 704], ['tm-f3', 'pl-ext-fern-b',  778, 756],
+  ['tm-h4', 'pl-ext-hydrangea-blue', 782, 692], ['tm-t0', 'pl-ext-cypress', 744, 730],
+  ['tm-rk2','pl-ext-rocks',          784, 732],
 
   // Canal bank reeds, ferns & willow-like trees along col 33 (staying clear of the bridge rows 13..15!)
   ['tc-r1', 'pl-ext-reeds',         1056, 224], ['tc-f1', 'pl-ext-fern-a', 1054, 304],
@@ -206,14 +209,10 @@ const tScenery = [
   ['tc-b1', 'pl-ext-bush',          1054, 626], ['tc-f2', 'pl-ext-fern-b', 1056, 692],
   ['tc-t1', 'pl-ext-pine-twin',     1054, 796],
 
-  // South border lush rain-forest groves framing South River Exit [19, 23] & flanking SW/SE cottages WITHOUT blocking doorways!
-  ['ts-t1', 'pl-ext-maple',          114, 816], ['ts-h0', 'pl-ext-hydrangea',       166, 822],
-  ['ts-f0', 'pl-ext-fern-a',         364, 822], ['ts-t3', 'pl-ext-cypress',         424, 818],
-  ['ts-t4', 'pl-ext-pine-twin',      502, 824], ['ts-h1', 'pl-ext-hydrangea-blue',  516, 784],
-  ['ts-f1', 'pl-ext-fern-a',         446, 766],
-  ['ts-t5', 'pl-ext-cedar-tall',     734, 818], ['ts-t6', 'pl-ext-cypress',         794, 824],
-  ['ts-h2', 'pl-ext-hydrangea-pale', 832, 824], ['ts-f2', 'pl-ext-fern-b',         1014, 820],
-  ['ts-rk2','pl-ext-rocks',          718, 766]
+  // South-west & south-east outer framing groves (strictly outside the new SW/SE cobblestone lanes rows 23..24!)
+  ['ts-t1', 'pl-ext-maple',          114, 816], ['ts-h0', 'pl-ext-hydrangea',       156, 824],
+  ['ts-f1', 'pl-ext-fern-a',         446, 728], ['ts-h1', 'pl-ext-hydrangea-blue',  516, 728],
+  ['ts-f2', 'pl-ext-fern-b',        1026, 820]
 ].map(entry => Array.isArray(entry) ? makeProp(entry[0], entry[1], null, entry[2], entry[3], entry[3]) : entry);
 
 townMap.scenery = tScenery;
@@ -221,7 +220,6 @@ townMap.scenery = tScenery;
 townMap.props = [
   makeProp('eave-crane',    'pl-town-crane',        'pl-town-crane',        880, 248, 292, { phase: 'echo', thread: [880, 202, 224] }),
   makeProp('town-well',     'pl-town-well',         null,                   496, 668, 668),
-  makeProp('thread-basket', 'pl-town-basket-full',  'pl-town-basket-empty',1008, 350, 350, { clearFlag: 'threadTaken', echoVariant: true }),
   makeProp('prop-20-10',    'pl-town-notice',       null,                   656, 350, 350),
   makeProp('prop-13-11',    'pl-town-lamp',         null,                   432, 382, 382),
   makeProp('prop-23-11',    'pl-town-lamp',         null,                   752, 382, 382),
@@ -250,11 +248,17 @@ for (let y = 0; y < 11; y++)
 
 for (let y = 3; y <= 8; y++) {
   for (let x = 1; x <= 10; x++) {
-    // Left artisan alcove (cols 1..4, rows 3..6): crisp Japanese woven tatami mats!
+    // Left artisan alcove (cols 1..4, rows 3..6): authentic 2:1 Japanese shugijiki interlocking tatami mats!
+    // [4,0]=H-left, [5,0]=H-right, [6,0]=V-top, [7,0]=V-bottom
     if (x >= 1 && x <= 4 && y >= 3 && y <= 6) {
-      let tx = 6; // interior vertical tatami weave (tile_2 at [6,0])
-      if (y === 3) tx = 4;                 // uniform crisp horizontal top tatami border (tile_0)
-      else if (y === 6) tx = 7;            // uniform crisp bottom brocade border (tile_3)
+      let tx = 4;
+      if (y === 3 || y === 6) {
+        tx = (x === 1 || x === 3) ? 4 : 5;
+      } else if (x === 1 || x === 4) {
+        tx = (y === 4) ? 6 : 7;
+      } else {
+        tx = (x === 2) ? 4 : 5;
+      }
       wsFloor.push([x, y, 0, tx, 0]);
     } else {
       // Warm walnut workshop floorboards + subtle wood-shavings plank accents!

@@ -88,8 +88,70 @@ public static class PixelLabTownRoomsBuilder {
         return dst;
     }
 
+    static void PaintCleanJapaneseTatamiFloor(Bitmap atlas, Bitmap litSrc) {
+        // Authentic 2:1 Japanese shugijiki tatami layout for 7x6 interior floor (cols 1..7, rows 2..7 => x=32..255, y=64..255).
+        // Each mat is 64x32 (horizontal) or 32x64 (vertical) with calm woven igusa straw and crisp 2px dark brocade heri ONLY on its two long edges!
+        int[,] mats = new int[,] {
+            // { col0, row0, wCols, hRows } relative to floor origin (x=32, y=64)
+            {0,0, 2,1}, {2,0, 2,1}, {4,0, 2,1}, {6,0, 1,2},
+            {0,1, 1,2}, {1,1, 2,1}, {3,1, 2,1}, {5,1, 1,2},
+            {1,2, 2,1}, {3,2, 2,1}, {6,2, 1,2},
+            {0,3, 1,2}, {1,3, 2,1}, {3,3, 2,1}, {5,3, 1,2},
+            {1,4, 2,1}, {3,4, 2,1}, {6,4, 1,2},
+            {0,5, 2,1}, {2,5, 2,1}, {4,5, 2,1}
+        };
+        int ox = 32, oy = 64;
+        for (int m = 0; m < mats.GetLength(0); m++) {
+            int mc = mats[m, 0], mr = mats[m, 1], mw = mats[m, 2], mh = mats[m, 3];
+            bool horiz = mw > mh;
+            int px0 = ox + mc * 32, py0 = oy + mr * 32;
+            int pw = mw * 32, ph = mh * 32;
+            // Subtle per-mat tonal shift (warm/cool olive variation typical of real woven tatami depending on weave angle)
+            int tint = horiz ? 4 : -4;
+            for (int ly = 0; ly < ph; ly++) {
+                for (int lx = 0; lx < pw; lx++) {
+                    int ax = px0 + lx, ay = py0 + ly;
+                    Color c;
+                    bool onLongEdge = horiz ? (ly == 0 || ly == ph - 1) : (lx == 0 || lx == pw - 1);
+                    bool onHeriBand = horiz ? (ly == 1 || ly == ph - 2) : (lx == 1 || lx == pw - 2);
+                    bool onShortSeam = horiz ? (lx == 0 || lx == pw - 1) : (ly == 0 || ly == ph - 1);
+                    if (onLongEdge) {
+                        c = Color.FromArgb(255, 36, 54, 42);
+                    } else if (onHeriBand) {
+                        int pat = ((lx + ly) & 1) == 0 ? 5 : -3;
+                        c = Color.FromArgb(255, ClampByte(52 + pat), ClampByte(76 + pat), ClampByte(58 + pat));
+                    } else if (onShortSeam) {
+                        c = Color.FromArgb(255, 86, 102, 72);
+                    } else {
+                        // Fine crisp igusa reed weave running perpendicular to the mat's long axis
+                        int rib = horiz ? (lx & 1) : (ly & 1);
+                        int cross = horiz ? ((ly + (lx / 6)) % 4 == 0 ? -4 : 0) : ((lx + (ly / 6)) % 4 == 0 ? -4 : 0);
+                        int micro = (((ax * 13 + ay * 7) % 5) - 2);
+                        int d = (rib == 0 ? 3 : -3) + cross + micro + tint;
+                        c = Color.FromArgb(255, ClampByte(124 + d), ClampByte(138 + d), ClampByte(96 + d));
+                    }
+                    // Preserve subtle warm amber lantern glow wash in bottom-right corner from PixelLab lit.png
+                    double distLantern = Math.Sqrt(Math.Pow(ax - 242.0, 2) + Math.Pow(ay - 236.0, 2));
+                    if (distLantern < 86.0) {
+                        double glow = Math.Pow(1.0 - distLantern / 86.0, 1.8) * 0.42;
+                        c = Color.FromArgb(255,
+                            ClampByte(c.R + 76 * glow),
+                            ClampByte(c.G + 44 * glow),
+                            ClampByte(c.B - 10 * glow));
+                    }
+                    // Subtle top-wall ambient occlusion shadow along row 2 top 3px
+                    if (ay < oy + 3) {
+                        double ao = 0.72 + (ay - oy) * 0.09;
+                        c = Color.FromArgb(255, ClampByte(c.R * ao), ClampByte(c.G * ao), ClampByte(c.B * ao));
+                    }
+                    atlas.SetPixel(ax, ay, c);
+                }
+            }
+        }
+    }
+
     public static void BuildRoom(string roomDir, string contentDir, string atlasName, string spritePrefix,
-        int[][] shadows, int spriteCount, Bitmap stoneTile) {
+        int[][] shadows, int spriteCount, Bitmap stoneTile, bool cleanTatami) {
         using (var lit = new Bitmap(Path.Combine(roomDir, "lit.png")))
         using (var atlas = new Bitmap(288, 320, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(atlas)) {
@@ -99,6 +161,9 @@ public static class PixelLabTownRoomsBuilder {
 
             // Stamp PixelLab 256x256 furniture-free lit room at exact (+16, +16) so 7x6 floor aligns to integer cols 1..7, rows 2..7!
             g.DrawImage(lit, 16, 16, 256, 256);
+
+            // Optional: replace noisy irregular tatami lines with serene authentic 2:1 Japanese shugijiki tatami!
+            if (cleanTatami) PaintCleanJapaneseTatamiFloor(atlas, lit);
 
             // Apply PixelLab shadow.f density masks (R=0 transparent/no shadow, R>0 shadow darkening!)
             for (int i = 0; i < shadows.Length; i++) {
@@ -152,9 +217,9 @@ public static class PixelLabTownRoomsBuilder {
         string roomsRoot = @"e:\jrpg\art-src\pixellab\ch2\rooms";
         using (var cbSheet = new Bitmap(@"e:\jrpg\art-src\pixellab\ch2\town_cobble-sheet.png"))
         using (var stoneTile = Crop(cbSheet, cobbleX, cobbleY, 32, 32)) {
-            BuildRoom(Path.Combine(roomsRoot, "town-east-home"), contentDir, "pl-room-east-tileset", "pl-re-", eastShadows, eastCount, stoneTile);
-            BuildRoom(Path.Combine(roomsRoot, "town-sw-home"),   contentDir, "pl-room-sw-tileset",   "pl-rsw-", swShadows,  swCount,   stoneTile);
-            BuildRoom(Path.Combine(roomsRoot, "town-se-shop"),   contentDir, "pl-room-se-tileset",   "pl-rse-", seShadows,  seCount,   stoneTile);
+            BuildRoom(Path.Combine(roomsRoot, "town-east-home"), contentDir, "pl-room-east-tileset", "pl-re-", eastShadows, eastCount, stoneTile, true);
+            BuildRoom(Path.Combine(roomsRoot, "town-sw-home"),   contentDir, "pl-room-sw-tileset",   "pl-rsw-", swShadows,  swCount,   stoneTile, false);
+            BuildRoom(Path.Combine(roomsRoot, "town-se-shop"),   contentDir, "pl-room-se-tileset",   "pl-rse-", seShadows,  seCount,   stoneTile, false);
         }
     }
 }

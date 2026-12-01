@@ -233,8 +233,8 @@ func nagi() -> void:
 	if not rules.flag("nagiMet"):
 		game.talk([
 			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？"],
-			["凪婆婆", "东边民居的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"],
-			["凪婆婆", "整条灯见街的四间屋子都还留着门——东檐民居能直接进去；南边两间屋门前在现世被山石塞住，打开引灯照回过去，路面便会重新通开。"]
+			["凪婆婆", "东边民居屋里的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"],
+			["凪婆婆", "整条灯见街的四间屋子都还留着门——东檐民居能直接进去；通往南边两间屋子的石路在现世被山石断开了，打开引灯照回过去，路面便会重新通开。"]
 		], func():
 			rules.state.flags.nagiMet = true
 			rules.state.flags.repairRequested = true
@@ -300,7 +300,7 @@ func repair() -> void:
 		game.note("先去主街找凪婆婆问问这盏破灯。")
 	elif not rules.has("redThread") or not rules.has("ricePaste"):
 		var missing := "红线" if not rules.has("redThread") else "米糊"
-		game.note("纸灯还缺" + missing + "。红线在东侧民居的旧日针线篮，清水可以在街南石井取得。")
+		game.note("纸灯还缺" + missing + "。红线在东侧民居屋里的旧日针线篮，清水可以在街南石井取得。")
 	else:
 		game.talk([["凪婆婆", "材料都齐了。先绑灯骨，再补破纸，别把那一点光遮住。", [
 			["穿红线、补灯纸", func(): game.talk([

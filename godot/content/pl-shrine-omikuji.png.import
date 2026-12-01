@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d150ovqx60jea"
-path="res://.godot/imported/plant-13.png-024515e28c37e1f34aa2fa08a7575fee.ctex"
+uid="uid://kp320cc86ee5fb"
+path="res://.godot/imported/pl-shrine-omikuji.png-320cc86ee5fb07193e1ecddb9762ad4e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/plant-13.png"
-dest_files=["res://.godot/imported/plant-13.png-024515e28c37e1f34aa2fa08a7575fee.ctex"]
+source_file="res://content/pl-shrine-omikuji.png"
+dest_files=["res://.godot/imported/pl-shrine-omikuji.png-320cc86ee5fb07193e1ecddb9762ad4e.ctex"]
 
 [params]
 

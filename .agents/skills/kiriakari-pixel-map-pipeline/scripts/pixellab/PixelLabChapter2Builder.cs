@@ -315,10 +315,34 @@ public static class PixelLabChapter2Builder {
                 if (wn.Height < 64) g.DrawImage(wn, new Rectangle(0, 32 + wn.Height, 32, 64 - wn.Height), new Rectangle(0, wn.Height - (64 - wn.Height), Math.Min(32, wn.Width), 64 - wn.Height), GraphicsUnit.Pixel);
                 g.DrawImage(wsWin, 64, 0, 64, 64);
 
-                // [4..7, 0]: 4 crisp woven Japanese tatami tiles!
-                for (int t = 0; t < 4; t++) {
-                    using (var tt = new Bitmap(Path.Combine(ch2T, "tile_" + t + ".png"))) {
-                        g.DrawImage(tt, 128 + t * 32, 0, 32, 32);
+                // [4..7, 0]: Crisp serene 2:1 Japanese shugijiki tatami mat halves (matching town-east-home!):
+                //   [4,0]: Left half of 64x32 horizontal mat  | [5,0]: Right half of 64x32 horizontal mat
+                //   [6,0]: Top half of 32x64 vertical mat     | [7,0]: Bottom half of 32x64 vertical mat
+                for (int mode = 0; mode < 4; mode++) {
+                    bool horiz = mode < 2;
+                    int tx0 = 128 + mode * 32;
+                    int tint = horiz ? 4 : -4;
+                    for (int y = 0; y < 32; y++) {
+                        for (int x = 0; x < 32; x++) {
+                            bool onLongEdge = horiz ? (y == 0 || y == 31) : (x == 0 || x == 31);
+                            bool onHeriBand = horiz ? (y == 1 || y == 30) : (x == 1 || x == 30);
+                            bool onShortSeam = (mode == 0 && x == 0) || (mode == 1 && x == 31) || (mode == 2 && y == 0) || (mode == 3 && y == 31);
+                            Color c;
+                            if (onLongEdge) c = Color.FromArgb(255, 36, 54, 42);
+                            else if (onHeriBand) {
+                                int pat = ((x + y) & 1) == 0 ? 5 : -3;
+                                c = Color.FromArgb(255, ClampByte(52 + pat), ClampByte(76 + pat), ClampByte(58 + pat));
+                            } else if (onShortSeam) {
+                                c = Color.FromArgb(255, 86, 102, 72);
+                            } else {
+                                int rib = horiz ? (x & 1) : (y & 1);
+                                int cross = horiz ? ((y + (x / 6)) % 4 == 0 ? -4 : 0) : ((x + (y / 6)) % 4 == 0 ? -4 : 0);
+                                int micro = (((x * 13 + y * 7) % 5) - 2);
+                                int d = (rib == 0 ? 3 : -3) + cross + micro + tint;
+                                c = Color.FromArgb(255, ClampByte(124 + d), ClampByte(138 + d), ClampByte(96 + d));
+                            }
+                            wsAtlas.SetPixel(tx0 + x, y, c);
+                        }
                     }
                 }
                 // [4, 1]: Warm-matched walnut floorboard with subtle bright wood shavings (never a dark hole!)
