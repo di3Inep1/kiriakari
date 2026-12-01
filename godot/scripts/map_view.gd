@@ -3,6 +3,7 @@ extends Node2D
 
 const TILE := 32.0
 const ACTOR_HEIGHT := 56.0
+const HERO_COLS := 9
 const BASE_ZOOM := Vector2(1.18, 1.18)
 const HERO := preload("res://content/mio-walk-v2.png")
 const ACTORS := preload("res://content/sprites.png")
@@ -49,6 +50,9 @@ var memory_mix := 0.0
 var previous_echo := false
 var reveal := 0.0
 var arrival := 0.0
+var walk_phase := 0.0
+var walk_stop_grace := 0.0
+var prev_step := -1.0
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -66,8 +70,8 @@ func _ready() -> void:
 	atmosphere.shader = ATMOSPHERE
 	veil.material = atmosphere
 	for direction: int in range(4):
-		for frame: int in range(3):
-			hero_frames.append(cropped(HERO, 3, 4, frame, direction))
+		for frame: int in range(HERO_COLS):
+			hero_frames.append(cropped(HERO, HERO_COLS, 4, frame, direction))
 	for frame: int in range(5):
 		lamp_frames.append(cropped(LAMP, 5, 1, frame, 0))
 	var gradient := Gradient.new()
@@ -448,6 +452,8 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	hero = sprite(HERO, Vector2.ZERO, 0.0)
 	lamp = sprite(cropped(LAMP, 5, 1, 0, 0), Vector2.ZERO, 0.0)
 	light = static_light(Vector2.ZERO, 52.0, 0.0, map_size.y + 1)
+	prev_step = -1.0
+	walk_stop_grace = 0.0
 
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
@@ -515,16 +521,36 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	atmosphere.set_shader_parameter("arrival", arrival)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
-	var frame: int = 1 if step < 0 else mini(2, int(step * 3))
+	var frame := 0
+	if step >= 0.0:
+		var step_delta := step if prev_step < 0.0 else (step - prev_step if step >= prev_step else (1.0 - prev_step) + step)
+		walk_phase = fposmod(walk_phase + maxf(0.0, step_delta) * 4.0, 8.0)
+		walk_stop_grace = 0.05
+		frame = 1 + (int(floorf(walk_phase)) % 8)
+	elif walk_stop_grace > 0.0 and not reduced_motion:
+		walk_stop_grace = maxf(0.0, walk_stop_grace - dt)
+		if walk_stop_grace > 0.0:
+			frame = 1 + (int(floorf(walk_phase)) % 8)
+		else:
+			walk_phase = 4.0 if walk_phase < 4.0 else 0.0
+			frame = 0
+	else:
+		if prev_step >= 0.0:
+			walk_phase = 4.0 if walk_phase < 4.0 else 0.0
+		frame = 0
+	prev_step = step
+	var stride_bounce := sin(walk_phase * PI * 0.5) if frame > 0 and not reduced_motion else 0.0
 	var anchor := feet(cell)
-	hero.texture = hero_frames[facing * 3 + frame]
+	hero.texture = hero_frames[facing * HERO_COLS + frame]
 	var hero_tex_size := hero.texture.get_size()
-	var hero_scale := ACTOR_HEIGHT / hero_tex_size.y
+	var hero_scale := 1.0 if hero_tex_size.y >= 54.0 and hero_tex_size.y <= 62.0 else ACTOR_HEIGHT / hero_tex_size.y
 	var hero_width := hero_tex_size.x * hero_scale
+	var hero_height := hero_tex_size.y * hero_scale
 	hero.scale = Vector2(hero_scale, hero_scale)
-	hero.position = (anchor - Vector2(hero_width * .5, ACTOR_HEIGHT)).round()
+	hero.position = (anchor - Vector2(hero_width * .5, hero_height)).round()
 	hero.z_index = roundi(anchor.y * 2)
-	hero_shadow.position = (anchor - Vector2(10, 4)).round()
+	hero_shadow.scale = Vector2(1.0 - absf(stride_bounce) * 0.08, 1.0)
+	hero_shadow.position = (anchor - Vector2(10.0 * hero_shadow.scale.x, 4.0)).round()
 	hero_shadow.z_index = hero.z_index - 2
 	hero_reflect.visible = is_outdoor
 	if is_outdoor:
@@ -534,8 +560,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		hero_reflect.z_index = hero.z_index - 3
 	lamp.visible = rules.flag("lampFound")
 	var hand: Vector2 = anchor + HANDS[facing]
-	if step >= 0 and not reduced_motion:
-		hand.y += sin(step * PI) * 1.4
+	if frame > 0 and not reduced_motion:
+		hand.y += stride_bounce * 1.4
 	var lamp_frame := 0
 	if rules.flag("lantern"):
 		if reduced_motion:

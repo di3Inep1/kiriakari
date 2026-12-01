@@ -3,17 +3,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CONTENT = 'e:/jrpg/godot/content';
-const EXT_SRC = 'e:/jrpg/art-src/pixellab/station-exterior';
+const WILD_SRC = 'e:/jrpg/art-src/pixellab/station-exterior/wild-v2';
 const WORLD_PATH = path.join(CONTENT, 'world.json');
 
 function pngSize(name) {
   const buf = fs.readFileSync(path.join(CONTENT, name + '.png'));
-  // PNG IHDR starts at byte 16: 4-byte width, 4-byte height big-endian
   return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
 }
 
 function loadWangLookup(metaFile, offsetAx, offsetAy) {
-  const j = JSON.parse(fs.readFileSync(path.join(EXT_SRC, metaFile), 'utf8'));
+  const j = JSON.parse(fs.readFileSync(path.join(WILD_SRC, metaFile), 'utf8'));
   const map = new Map();
   for (const t of j.tileset_data.tiles) {
     const nw = t.corners.NW === 'upper' ? 8 : 0;
@@ -28,6 +27,12 @@ function loadWangLookup(metaFile, offsetAx, offsetAy) {
 
 const world = JSON.parse(fs.readFileSync(WORLD_PATH, 'utf8'));
 
+function makeProp(id, art, variant, centerX, bottomY, depth, extra = {}) {
+  const [w, h] = pngSize(art);
+  const at = [Math.round(centerX - w / 2), Math.round(bottomY - h)];
+  return Object.assign({ id, art, variant: variant || art, at, extent: [w, h], depth }, extra);
+}
+
 // ============================================================================
 // 1. WIRE maps["station-office"] (14x11) — PURE GODOT 4.7 TileMapLayer + 1:1 Props!
 // ============================================================================
@@ -37,21 +42,17 @@ const offWalls = [];
 const offBorder = [];
 
 for (let y = 0; y < 11; y++) {
-  for (let x = 0; x < 14; x++) {
-    offVoid.push([x, y, 0, 2, 2]); // Midnight void [2, 2]
-  }
+  for (let x = 0; x < 14; x++) offVoid.push([x, y, 0, 2, 2]);
 }
-// Interior walnut floorboards (cols 1..12, rows 3..8) + outdoor wet slate flagstones ([5..6, 9..10])
 for (let y = 3; y <= 8; y++) {
   for (let x = 1; x <= 12; x++) {
-    const alt = (x + y) % 3 === 0 ? 1 : 0;
+    const alt = ((x * 3 + y * 5) % 4 === 0) ? 1 : 0;
     offFloor.push([x, y, 0, alt, 0]);
   }
 }
 for (let y = 9; y <= 10; y++) {
   for (let x = 5; x <= 6; x++) offFloor.push([x, y, 0, 3, 2]);
 }
-// North walnut wall paneling (cols 1..12, rows 1..2), overridden by window1 [2..3, 1..2] & window2 [6..7, 1..2]!
 for (let x = 1; x <= 12; x++) {
   if (x === 2 || x === 3) {
     offWalls.push([x, 1, 0, 2 + (x - 2), 0]);
@@ -64,24 +65,17 @@ for (let x = 1; x <= 12; x++) {
     offWalls.push([x, 2, 0, 0, 2]);
   }
 }
-// Room timber border beams & 4 corner caps!
-offBorder.push([0, 0, 0, 4, 3]);   // NW corner
-offBorder.push([13, 0, 0, 5, 3]);  // NE corner
-offBorder.push([0, 9, 0, 6, 3]);   // SW corner
-offBorder.push([13, 9, 0, 7, 3]);  // SE corner
+offBorder.push([0, 0, 0, 4, 3]);
+offBorder.push([13, 0, 0, 5, 3]);
+offBorder.push([0, 9, 0, 6, 3]);
+offBorder.push([13, 9, 0, 7, 3]);
 for (let x = 1; x <= 12; x++) {
-  offBorder.push([x, 0, 0, 0, 3]); // Top beam
-  if (x !== 5 && x !== 6) offBorder.push([x, 9, 0, 1, 3]); // South beam (open at doorway 5..6!)
+  offBorder.push([x, 0, 0, 0, 3]);
+  if (x !== 5 && x !== 6) offBorder.push([x, 9, 0, 1, 3]);
 }
 for (let y = 1; y <= 8; y++) {
-  offBorder.push([0, y, 0, 2, 3]);  // Left beam
-  offBorder.push([13, y, 0, 3, 3]); // Right beam
-}
-
-function makeProp(id, art, variant, centerX, bottomY, depth, extra = {}) {
-  const [w, h] = pngSize(art);
-  const at = [Math.round(centerX - w / 2), Math.round(bottomY - h)];
-  return Object.assign({ id, art, variant: variant || art, at, extent: [w, h], depth }, extra);
+  offBorder.push([0, y, 0, 2, 3]);
+  offBorder.push([13, y, 0, 3, 3]);
 }
 
 const offMap = world.maps['station-office'];
@@ -123,34 +117,53 @@ offMap.props = [
   makeProp('fg-luggage',   'pl-office-luggage',      null,                      400, 286, 285)
 ];
 
-// Ensure office-route cells stay tightened to [[10,2],[11,2]]
 const routeObj = world.story.zones['station-office'].objects.find(o => o.id === 'office-route');
 if (routeObj) routeObj.cells = [[10, 2], [11, 2]];
 
 // ============================================================================
-// 2. WIRE maps["station"] (32x22) — PURE PIXELLAB WANG AUTOTILED TileMapLayer!
+// 2. WIRE maps["station"] (32x22) — CHAINED 4-TERRAIN WANG + RETAINING WALL + LUSH MULTI-LAYER VEGETATION!
 // ============================================================================
-const wangStone   = loadWangLookup('grass_stone-meta.json',   0, 0);
-const wangBallast = loadWangLookup('grass_ballast-meta.json', 4, 0);
-const wangForest  = loadWangLookup('grass_forest-meta.json',  0, 4);
+const wangStone   = loadWangLookup('wild_stone-meta.json',   0, 0);
+const wangBallast = loadWangLookup('wild_ballast-meta.json', 4, 0);
+const wangDirt    = loadWangLookup('wild_dirt-meta.json',    8, 0);
+const wangForest  = loadWangLookup('wild_forest-meta.json',  0, 4);
 
 const W = 32, H = 22;
-// Corner grids (33 x 23) for Wang autotiling
-const vForest = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
+const vForest  = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
+const vDirt    = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
 const vBallast = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
-const vStone = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
+const vStone   = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
 
 for (let vy = 0; vy <= H; vy++) {
   for (let vx = 0; vx <= W; vx++) {
-    // Deep cedar forest floor around outer left/right/north borders + organic south hillside patches
-    if (vx <= 2 || vx >= 30 || vy <= 2 || (vy >= 17 && (vx <= 6 || (vx >= 11 && vx <= 15) || vx >= 28))) {
+    // Organic curved mountain cedar forest groves (NO boxy rectangular blocks!)
+    const northRidge = vy <= 1 || (vy === 2 && (vx <= 5 || (vx >= 11 && vx <= 17) || vx >= 25));
+    const westEdge   = vx <= 1 || (vx === 2 && (vy <= 4 || vy >= 15));
+    const eastEdge   = vx >= 31 || (vx === 30 && (vy <= 4 || vy >= 15));
+    // Sculpted rolling SW hillside grove (curved organic contour)
+    const swGrove = (vy >= 17 && vx <= 4) || (vy >= 18 && vx <= 6) || (vy >= 19 && vx <= 8) || (vy >= 20 && vx <= 10);
+    // Organic central-south mossy knoll between boulders
+    const midKnoll = ((vy === 18 || vy === 19) && vx >= 13 && vx <= 16) || (vy >= 20 && vx >= 12 && vx <= 18);
+    // Organic SE cedar slope beside staircase
+    const seGrove = (vy >= 16 && vx >= 29) || (vy >= 17 && vx >= 28) || (vy >= 19 && vx >= 27);
+    if (northRidge || westEdge || eastEdge || swGrove || midKnoll || seGrove) {
       vForest[vy][vx] = true;
     }
-    // Railway track gravel ballast bed: cols 10..32, rows 3..5
+
+    // Subtle organic damp mossy mountain earth patches around lanterns & boulder bases (no oversized horizontal mud blobs!)
+    const lanternDirt = (vy >= 16 && vy <= 18 && (vx === 21 || vx === 25));
+    const boulderDirtW = (vy === 17 && vx >= 7 && vx <= 9) || (vy === 18 && vx >= 8 && vx <= 9);
+    const boulderDirtM = (vy === 18 && vx >= 15 && vx <= 17) || (vy === 17 && vx >= 16 && vx <= 17);
+    if (lanternDirt || boulderDirtW || boulderDirtM) {
+      vDirt[vy][vx] = true;
+    }
+
+    // Seamless chained dark wet slate railway ballast bed: cols 10..32, rows 3..5
     if (vx >= 10 && vx <= 32 && vy >= 3 && vy <= 5) {
       vBallast[vy][vx] = true;
     }
-    // Elevated wet indigo-slate station platform: cols 2..30, rows 6..13 (+ threshold [22..25, 13..14])
+
+    // Elevated wet indigo-slate station platform with 3D mossy retaining ledge: cols 2..30, rows 6..13 + gate threshold
     if ((vx >= 2 && vx <= 30 && vy >= 6 && vy <= 13 && !(vx <= 10 && vy === 6)) ||
         (vx >= 22 && vx <= 25 && vy >= 13 && vy <= 14)) {
       vStone[vy][vx] = true;
@@ -163,105 +176,225 @@ function cornerMask(grid, tx, ty) {
 }
 
 const stBase = [];
+const stDirt = [];
 const stPlatform = [];
 const stStructure = [];
 const stDetail = [];
 
 for (let y = 0; y < H; y++) {
   for (let x = 0; x < W; x++) {
-    // Base Layer: Grass <-> Forest Wang tiles everywhere!
+    // 1. Base Layer: Lush chained Grass <-> Raised Mossy Forest Floor
     const fm = cornerMask(vForest, x, y);
     const fc = wangForest.get(fm) || wangForest.get(0);
     stBase.push([x, y, 0, fc[0], fc[1]]);
 
-    // Track Ballast Wang transition where ballast > 0
+    // 2. Mountain Dirt / Mossy Footpath Clearings
+    const dm = cornerMask(vDirt, x, y);
+    if (dm > 0 && fm === 0) {
+      const dc = wangDirt.get(dm);
+      if (dc) stDirt.push([x, y, 0, dc[0], dc[1]]);
+    }
+
+    // 3. Chained Dark Wet Railway Ballast Bed
     const bm = cornerMask(vBallast, x, y);
     if (bm > 0) {
       const bc = wangBallast.get(bm);
       if (bc) stPlatform.push([x, y, 0, bc[0], bc[1]]);
     }
 
-    // Raised Stone Platform Wang transition where stone > 0
+    // 4. Chained Elevated Stone Platform with 3D Mossy Retaining Ledge
     const sm = cornerMask(vStone, x, y);
     if (sm > 0) {
       const sc = wangStone.get(sm);
       if (sc) stPlatform.push([x, y, 0, sc[0], sc[1]]);
     }
+
+    // 5. Soft-feathered botanical ground detail overlays (strictly exclude staircase cols 22..24, rows 14..21!)
+    const onStairs = (x >= 22 && x <= 24 && y >= 14);
+    const hash = ((x * 73 + y * 137 + x * y * 19) >>> 0) % 100;
+    if (sm === 0 && bm === 0 && dm === 0 && y !== 14 && !onStairs) {
+      if (fm === 0 && (y >= 15 || y <= 3)) {
+        // Meadow botanical scatters: wildflowers [8,5], pine needles [9,5], grass tufts [10,5], fern sprouts [11,5]
+        if (hash < 46) {
+          const variant = hash % 4;
+          stDetail.push([x, y, 0, 8 + variant, 5]);
+        }
+      } else if (fm === 15) {
+        // Deep shady forest floor scatters: moss cushion [8,6], pine roots [9,6], pale mushrooms [10,6], twigs [11,6]
+        if (hash < 52) {
+          const variant = hash % 4;
+          stDetail.push([x, y, 0, 8 + variant, 6]);
+        }
+      }
+    }
   }
 }
 
-// Structure Layer: Strictly 0-deg Horizontal Railway Rails, Yellow Safety Curb, & 90-deg Vertical Stone Staircase!
-// In pl-station-tileset.png [4..7, 4..7]:
-//   Rails: [4..7, 4] (tiles 0,1,2,3 -> wait: let's check exact row placement of _0.._15!)
-//   Look at pl-station-tileset.png we just inspected visually via read_file:
-//     (4..7, 4) = horizontal steel railway rails & wooden sleepers!
-//     (4..7, 5) = horizontal stone platform coping + yellow safety strip!
-//     (4, 6) = vertical 90-deg stone stair LEFT curb, (5, 6) = stair CENTER treads, (6, 6) = stair RIGHT curb, (7, 6) = wet stair treads!
-//     (4, 7) = stone puddle, (5, 7) = grass puddle, (6..7, 7) = dark gravel ballast!
-for (let x = 11; x < 32; x++) {
-  stStructure.push([x, 3, 0, 6 + (x % 2), 7]); // upper gravel bed row 3
-  stStructure.push([x, 4, 0, 4 + ((x - 11) % 4), 4]); // crisp 0-deg horizontal rails + sleepers row 4!
+// Structure Layer:
+//   - Row 4 (cols 10..31): Crisp 0° horizontal steel railway rails & wooden sleepers (flush with station house!)
+//   - Row 5 (cols 10..29): Crisp 0° stone platform coping + yellow tactile safety strip (closes col 10 gap!)
+//   - Row 14 (cols 2..21 & 25..29): NEW 4-variant Mossy Stone Masonry Retaining Wall beneath the south railing!
+//   - Cols 22..24, Rows 14..21: Strictly 90° dead-vertical stone staircase descending the hillside!
+for (let x = 10; x < 32; x++) {
+  stStructure.push([x, 4, 0, 4 + ((x - 10) % 4), 4]);
 }
-for (let x = 11; x <= 29; x++) {
-  stStructure.push([x, 5, 0, 4 + ((x - 11) % 4), 5]); // crisp 0-deg stone coping + yellow tactile strip row 5!
+for (let x = 10; x <= 29; x++) {
+  stStructure.push([x, 5, 0, 4 + ((x - 10) % 4), 5]);
 }
-// Strictly 90.000-deg Dead-Vertical South Stone Staircase: cols 22..24, rows 14..21!
+for (let x = 2; x <= 29; x++) {
+  if (x >= 22 && x <= 24) continue; // Open for the vertical stone staircase!
+  const wallVar = ((x * 3 + 1) % 4); // Cycles mossy cap, weep-hole, ivy vines, cut stone blocks
+  stStructure.push([x, 14, 0, 8 + wallVar, 4]);
+}
 for (let y = 14; y <= 21; y++) {
-  stStructure.push([22, y, 0, 4, 6]); // Left stone curb + step
-  stStructure.push([23, y, 0, 5, 6]); // Center stone treads (uniform; wet-tread tile read as a glitch)
-  stStructure.push([24, y, 0, 6, 6]); // Right stone curb + step
+  stStructure.push([22, y, 0, 4, 6]);
+  stStructure.push([23, y, 0, 5, 6]);
+  stStructure.push([24, y, 0, 6, 6]);
 }
-// Detail Layer: Native 32x32 rain-rippled stone puddles & grass puddles!
-for (const [px, py] of [[5, 10], [14, 9], [19, 11], [25, 9]]) stDetail.push([px, py, 0, 4, 7]);
-
+// Organic alpha-masked glistening rain puddles on the stone platform (ZERO 32x32 square box!)
+for (const [px, py] of [[5, 10], [14, 9], [19, 11], [25, 9]]) {
+  stDetail.push([px, py, 0, 4, 7]);
+}
 
 const stMap = world.maps['station'];
 stMap.tilemap = {
   tile_size: 32,
   sources: [{ id: 0, atlas: 'pl-station-tileset' }],
   layers: [
-    { name: 'Terrain',   z: -6, cells: stBase },
+    { name: 'Terrain',   z: -7, cells: stBase },
+    { name: 'GroundPath',z: -6, cells: stDirt },
     { name: 'Platform',  z: -5, cells: stPlatform },
     { name: 'Structure', z: -4, cells: stStructure },
     { name: 'Detail',    z: -3, cells: stDetail }
   ]
 };
 
-// Buildings, Scenery (trees, hydrangeas, rocks, modular iron railing, clock, sign, bench, lanterns), & Stateful/Y-Sort Props!
+// Buildings
 const [shW, shH] = pngSize('pl-station-house');
 stMap.buildings = [
   { id: 'station-house', art: 'pl-station-house', at: [64, 256 - shH], extent: [shW, shH], depth: 248 }
 ];
 
 const stScenery = [];
-// South wrought-iron railing bays along row 13 (Y bottom = 448), cleanly flanking [22..24, 13] gate & tucked behind outer cedars!
+
+// 1. South wrought-iron railing along row 13 (flush-joined to left & right gate pillars, ZERO gap!)
 const [rlW, rlH] = pngSize('pl-ext-railing');
-for (let x = 52; x + rlW <= 706; x += rlW - 3) {
+for (let x = 52; x + rlW <= 708; x += rlW - 3) {
   stScenery.push({ id: 'rail-l-' + x, art: 'pl-ext-railing', at: [x, 448 - rlH], extent: [rlW, rlH], depth: 440 });
 }
-for (let x = 798; x + rlW <= 980; x += rlW - 3) {
+// Final clamped segment meeting the left gate pillar at x=708 seamlessly!
+stScenery.push({ id: 'rail-l-join', art: 'pl-ext-railing', at: [708 - rlW, 448 - rlH], extent: [rlW, rlH], depth: 440 });
+for (let x = 796; x + rlW <= 984; x += rlW - 3) {
   stScenery.push({ id: 'rail-r-' + x, art: 'pl-ext-railing', at: [x, 448 - rlH], extent: [rlW, rlH], depth: 440 });
 }
-// Lush rain-beaded hydrangeas & mossy hillside boulders
-for (const [id, cx, by, dp] of [
-  ['hydra-n1', 148,  88,  88], ['hydra-n2', 300,  90,  90], ['hydra-n3', 748,  90,  90],
-  ['hydra-s1',  64, 492, 492], ['hydra-s2', 644, 494, 494], ['hydra-s3', 864, 494, 494]
-]) stScenery.push(makeProp(id, 'pl-ext-hydrangea', null, cx, by, dp));
 
-for (const [id, cx, by, dp] of [
-  ['rock-1', 248, 566, 566], ['rock-2', 490, 610, 610], ['rock-3', 636, 668, 668], ['rock-4', 884, 654, 654], ['rock-5', 908, 86, 86]
-]) stScenery.push(makeProp(id, 'pl-ext-rock', null, cx, by, dp));
+// 2. NORTH MOUNTAIN RIDGE FOREST (dense, staggered, overlapping 4-species canopy + shrubs & ferns!)
+const northFlora = [
+  // Back canopy row (varied species & organic staggered y depths)
+  ['n-tree-1', 'pl-ext-cedar-tall', 52,  82],
+  ['n-tree-2', 'pl-ext-cypress',   132,  92],
+  ['n-tree-3', 'pl-ext-maple',     224,  88],
+  ['n-tree-4', 'pl-ext-pine-twin', 322,  94],
+  ['n-tree-5', 'pl-ext-cedar-tall',418,  84],
+  ['n-tree-6', 'pl-ext-cypress',   508,  90],
+  ['n-tree-7', 'pl-ext-maple',     604,  86],
+  ['n-tree-8', 'pl-ext-pine-twin', 706,  92],
+  ['n-tree-9', 'pl-ext-cedar-tall',808,  84],
+  ['n-tree-10','pl-ext-cypress',   902,  90],
+  ['n-tree-11','pl-ext-maple',     976,  86],
+  // North bank understory shrubs, hydrangeas & reeds softening the railway embankment
+  ['n-bush-1',  'pl-ext-bush',           180,  98],
+  ['n-hydra-1', 'pl-ext-hydrangea-blue', 274, 102],
+  ['n-reeds-1', 'pl-ext-reeds',          368, 100],
+  ['n-bush-2',  'pl-ext-bush',           462,  98],
+  ['n-hydra-2', 'pl-ext-hydrangea-pale', 558, 100],
+  ['n-fern-1',  'pl-ext-fern-a',         654,  98],
+  ['n-hydra-3', 'pl-ext-hydrangea-blue', 756, 102],
+  ['n-bush-3',  'pl-ext-bush',           854,  98],
+  ['n-rock-1',  'pl-ext-rocks',          932, 104]
+];
+for (const [id, art, cx, by] of northFlora) stScenery.push(makeProp(id, art, null, cx, by, by));
 
-// Towering rain-drenched cedar forest borders (north mist line + left cols 0..1 + right cols 30..31 overlapping outer railing ends!)
-for (const [id, cx, by, dp] of [
-  ['cedar-n1',  88,  86,  86], ['cedar-n2', 224,  84,  84], ['cedar-n3', 420,  86,  86], ['cedar-n4', 580,  84,  84], ['cedar-n5', 830,  86,  86],
-  ['cedar-l1',  28, 128, 128], ['cedar-l2',  24, 248, 248], ['cedar-l3',  28, 368, 368], ['cedar-l4',  26, 468, 468], ['cedar-l5',  30, 596, 596], ['cedar-l6',  24, 698, 698],
-  ['cedar-r1', 996, 128, 128], ['cedar-r2',1000, 248, 248], ['cedar-r3', 996, 368, 368], ['cedar-r4', 998, 468, 468], ['cedar-r5', 994, 596, 596], ['cedar-r6',1000, 698, 698]
-]) stScenery.push(makeProp(id, 'pl-ext-cedar', null, cx, by, dp));
+// 3. WEST & EAST TOWERING FOREST WALLS (staggered overlapping canopies framing platform borders!)
+const sideTrees = [
+  // West border (left of platform)
+  ['w-tree-1', 'pl-ext-cypress',    26, 168],
+  ['w-tree-2', 'pl-ext-cedar-tall', 18, 256],
+  ['w-tree-3', 'pl-ext-maple',      24, 348],
+  ['w-tree-4', 'pl-ext-pine-twin',  22, 456],
+  ['w-bush-1', 'pl-ext-bush',       46, 474],
+  // East border (right of platform)
+  ['e-tree-1', 'pl-ext-cedar-tall',1000, 174],
+  ['e-tree-2', 'pl-ext-maple',      998, 268],
+  ['e-tree-3', 'pl-ext-cypress',   1004, 366],
+  ['e-tree-4', 'pl-ext-pine-twin',  998, 464],
+  ['e-bush-1', 'pl-ext-bush',       974, 480]
+];
+for (const [id, art, cx, by] of sideTrees) stScenery.push(makeProp(id, art, null, cx, by, by));
 
-// Exact integer-tile platform landmarks + twin symmetrical wooden path lanterns!
+// 4. SOUTH RETAINING WALL FOOT & LUSH RAINY HILLSIDE GARDEN (multi-layered botanical storytelling!)
+const southWild = [
+  // Foot of mossy stone retaining wall (row 14 bottom = y=480): natural asymmetrical clusters leaving mossy stonework visible!
+  ['sw-hydra-1', 'pl-ext-hydrangea-blue',  94, 496],
+  ['sw-fern-1',  'pl-ext-fern-a',         146, 498],
+  ['sw-reeds-1', 'pl-ext-reeds',          182, 494],
+  // Open mossy stone retaining wall reveal x=200..295 with one low fern tuck
+  ['sw-fern-2',  'pl-ext-fern-b',         256, 502],
+  // Mid-wall botanical cluster (hydrangea-pale + bush + reeds)
+  ['sw-bush-1',  'pl-ext-bush',           338, 498],
+  ['sw-hydra-2', 'pl-ext-hydrangea-pale', 392, 496],
+  ['sw-reeds-2', 'pl-ext-reeds',          434, 494],
+  // Open mossy stone + ivy retaining wall reveal x=455..565
+  ['sw-fern-3',  'pl-ext-fern-a',         534, 502],
+  // Left staircase-cheek botanical cluster
+  ['sw-bush-2',  'pl-ext-bush',           592, 498],
+  ['sw-hydra-3', 'pl-ext-hydrangea',      642, 498],
+  ['sw-reeds-3', 'pl-ext-reeds',          684, 496],
+
+  // Right side of stair cheek along retaining wall foot (asymmetrical pairing)
+  ['se-reeds-1', 'pl-ext-reeds',          820, 496],
+  ['se-hydra-1', 'pl-ext-hydrangea-blue', 868, 498],
+  ['se-fern-1',  'pl-ext-fern-b',         934, 500],
+
+  // Mid-hillside boulders, mushroom rocks, ferns & woodland shrubs
+  ['hill-boulder-1', 'pl-ext-boulder',    236, 562],
+  ['hill-fern-1',    'pl-ext-fern-b',     278, 576],
+  ['hill-reeds-1',   'pl-ext-reeds',      190, 578],
+  ['hill-rocks-1',   'pl-ext-rocks',      366, 558],
+  ['hill-bush-1',    'pl-ext-bush',       444, 574],
+  ['hill-boulder-2', 'pl-ext-boulder',    514, 602],
+  ['hill-fern-2',    'pl-ext-fern-a',     564, 610],
+  ['hill-hydra-mid', 'pl-ext-hydrangea-pale', 626, 594],
+  ['hill-fern-l',    'pl-ext-fern-b',     686, 618], // Left stair flank
+  ['hill-reeds-l',   'pl-ext-reeds',      684, 678],
+  ['hill-rocks-l',   'pl-ext-rocks',      642, 686],
+  ['hill-fern-r',    'pl-ext-fern-a',     822, 608], // Right stair flank
+  ['hill-hydra-r',   'pl-ext-hydrangea-pale', 862, 646],
+  ['hill-boulder-r', 'pl-ext-boulder',    898, 576],
+  ['hill-reeds-r',   'pl-ext-reeds',      824, 676],
+
+  // Lower SW & SE dense rain-forest groves (framing the hillside like a studio JRPG vista!)
+  ['sw-grove-1', 'pl-ext-cypress',         42, 576],
+  ['sw-grove-2', 'pl-ext-cedar-tall',     118, 608],
+  ['sw-grove-3', 'pl-ext-maple',           54, 672],
+  ['sw-grove-4', 'pl-ext-pine-twin',      168, 678],
+  ['sw-grove-5', 'pl-ext-bush',           258, 668],
+  ['sw-grove-6', 'pl-ext-cypress',        312, 696],
+  ['sw-grove-7', 'pl-ext-fern-a',         382, 658],
+  ['sw-grove-8', 'pl-ext-maple',          456, 696],
+  ['sw-grove-9', 'pl-ext-cedar-tall',     564, 696],
+  ['sw-grove-10','pl-ext-bush',           610, 694],
+
+  ['se-grove-1', 'pl-ext-cedar-tall',     986, 578],
+  ['se-grove-2', 'pl-ext-cypress',        954, 666],
+  ['se-grove-3', 'pl-ext-pine-twin',      892, 696],
+  ['se-grove-4', 'pl-ext-bush',           994, 694]
+];
+for (const [id, art, cx, by] of southWild) stScenery.push(makeProp(id, art, null, cx, by, by));
+
+// 5. Exact integer-tile platform landmarks + twin symmetrical wooden path lanterns!
 stScenery.push(makeProp('bench',     'pl-ext-bench',   null, 144, 286, 284));
-stScenery.push(makeProp('buffer',    'pl-ext-buffer',  null, 368, 186, 186));
+stScenery.push(makeProp('buffer',    'pl-ext-buffer',  null, 346, 160, 162)); // Right on the end of the row-4 steel rails!
 stScenery.push(makeProp('clock',     'pl-ext-clock',   null, 560, 224, 224));
 stScenery.push(makeProp('sign',      'pl-ext-sign',    null, 672, 226, 226));
 stScenery.push(makeProp('lantern-l', 'pl-ext-lantern', null, 688, 548, 548));
@@ -277,4 +410,4 @@ stMap.props = [
 ];
 
 fs.writeFileSync(WORLD_PATH, JSON.stringify(world, null, 2) + '\n', 'utf8');
-console.log('Wired pure PixelLab TileMapLayer + 1:1 props for station-office and station into world.json!');
+console.log('Wired upgraded station-office + lush wilderness station into world.json!');

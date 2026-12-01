@@ -80,8 +80,8 @@ function Render-TilemapZone([string]$zoneName, [bool]$unlocked, $mioPositions, [
       $ax = ($it.TX + 0.5) * 32.0; $ay = ($it.TY + 0.92) * 32.0
       $sb = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(105, 5, 14, 20))
       $g.FillEllipse($sb, [float]($ax - 9), [float]($ay - 4), 18.0, 7.0); $sb.Dispose()
-      $g.DrawImage($mio, (New-Object System.Drawing.Rectangle ([int][Math]::Round($ax - 18)), ([int][Math]::Round($ay - 56)), 36, 56),
-        (New-Object System.Drawing.Rectangle 36, ($it.Dir * 56), 36, 56), [System.Drawing.GraphicsUnit]::Pixel)
+      $g.DrawImage($mio, (New-Object System.Drawing.Rectangle ([int][Math]::Round($ax - 18)), ([int][Math]::Round($ay - 60)), 36, 60),
+        (New-Object System.Drawing.Rectangle 0, ($it.Dir * 60), 36, 60), [System.Drawing.GraphicsUnit]::Pixel)
     }
   }
 
@@ -189,4 +189,5 @@ $hudImg.Save("$scratch\pl-final-hud-dialogue.png", [System.Drawing.Imaging.Image
 $hudImg.Dispose()
 foreach ($d in @($uiPanel,$uiPlaque,$uiSlate,$uiAmber,$uiSlot,$orbInsp,$orbPres,$stStickB,$stStickK,$fTitle,$fBody,$goldBr,$ivoryBr,$mio,$npcs,$ports)) { $d.Dispose() }
 Write-Host "Rendered all 5 PixelLab final verification previews!"
+
 

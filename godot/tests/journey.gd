@@ -78,6 +78,8 @@ func run() -> void:
 		"NPC sprites preserve their native 1:2 aspect ratio")
 	require(absf(game.map.hero.scale.x - game.map.hero.scale.y) < 0.001,
 		"Hero sprite uses uniform aspect-preserving scale")
+	require(game.map.hero_frames.size() == 36,
+		"Hero sprite sheet provides 4 directions x (1 idle + 8 walk) frames")
 	game.on_action("phase")
 	require(game.hud.toast.text.contains("还没拿到引灯") and rules.state.phase == "present",
 		"Pressing unlit lantern shows guidance instead of failing silently")

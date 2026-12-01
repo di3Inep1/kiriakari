@@ -11,26 +11,29 @@ Reference implementation: Chapter 1 `station` (32×22) + `station-office` (14×1
 ## 2. Sizing rules (PixelLab leaves ~30–35 % transparent margin inside the canvas)
 | Target in game (32 px tiles) | Generate at | Typical opaque result |
 |---|---|---|
-| Character, `ACTOR_HEIGHT = 56` | `64×64` (`create_character_pro_flash`, 8 dirs) | ~30×59 |
+| Character, `ACTOR_HEIGHT = 56` | `64×64` (`create_character_pro_flash`, 8 dirs) | ~30×58 |
+| Hero 8-frame walk (`mio-walk-v2.png`) | `animate_character(mode="pixminimax", keep_first_frame=true, frame_count=8, direction_prompts=...)` | `84×84` canvas, 100% scale-locked ~58 px tall! Crop ALL 36 frames with one shared fixed box (`36×60`) → `9×4` sheet (`324×240`) |
+| Towering forest trees | `112×160` / `128×144` / `128×136` / `120×148` with `48×48` `style_image` foliage swatch | ~85–105 × 115–135 px |
+| Shrubs, ferns, reeds, boulders | `64×48` / `80×56` / `80×64` with `48×48` `style_image` swatch (`style_image` must fit inside canvas!) | ~48–68 px |
 | 1×1 prop | `48×48` / `64×64` | ~32 px |
 | 2×1 / 2×2 furniture | `96×64` / `96×96` | ~56–62 px wide |
 | 3×1 bench | `128×64` | ~90 px wide |
 | Dialogue portrait | `128×128` | packed 2×2 into `portraits.png` (256×256) |
 | Building facade | `256×160`, prompt "strictly front-facing 0°/90°, no isometric" | |
 
-- Always `TightCrop` downloads, then place with `makeProp(id, art, variant, centerX, bottomY, depth)` (bottom-center anchor).
+- **Hero walk scale trap**: `template` and `skeleton-v3` on a `64×64` character normalize height to ~60 % (~39 px), causing mixel distortion if upscaled to 56 px. Always use `mode="pixminimax"` with `keep_first_frame=true` + per-direction `direction_prompts` (4 gen total for 4 dirs), then crop all `4×9` frames with ONE shared union crop box so vertical walk bob is preserved with zero scaling (`hero.scale = 1.0`). Drive in `MapView` with continuous multi-tile `walk_phase` (`4 frames/tile` = 2 tiles per 8-frame left+right stride, 50 ms stop grace).
+- Always `TightCrop` static props, then place with `makeProp(id, art, variant, centerX, bottomY, depth)` (bottom-center anchor).
 - Stateful pairs (`lantern-cabinet` / `-empty`, `parcel-shelf`, chest, gate): generate the second state with
   `create_object_state` from the first so pixels stay locked; normalise both to the same canvas (`SavePairNormalized`).
-- Avoid the word "action" in UI orb prompts (PixelLab draws crossed swords).
+- Avoid the word "action" in UI orb prompts (PixelLab draws crossed swords); forbid "lanterns, glowing dots, fireflies, orange lights" in forest/rock prompts so trees & boulders never clone stray orange specks.
 - Kanji on signs: repaint with `KiriakariUI.ttf` + `SingleBitPerPixelGridFit` (only glyphs inside the 845-glyph font).
 - Check every prop for baked white/near-white floor strips under legs and strip them (see south-bench fix).
 
 ## 3. Tiles
-- Exterior terrain: `create_topdown_tileset` (Wang, 32 px) per pair (`grass↔stone`, `grass↔ballast`, `grass↔forest`).
-  `get_topdown_tileset` returns a 4×4 sheet + JSON with `corners.NW/NE/SW/SE = lower|upper`.
-  Autotile by building a `(W+1)×(H+1)` corner grid and mapping mask `NW*8+NE*4+SW*2+SE` → atlas cell.
-- Structural 0°/90° pieces (rails, curb, stairs, puddles): `create_tiles_pro` 32 px, packed into the atlas' free 4×4 block.
-- Interiors: `create_building_kit` (wood interior, 32 px) → floor / wall paneling / windows; border beams are cut from wall pieces.
+- Exterior terrain: generate ONE anchor `create_topdown_tileset(mode="pro", tile_size=32, view="low top-down", boundary_amplitude=0.2)` (e.g. `grass↔forest`), then **chain every other terrain tileset** (`grass↔stone` with `transition_size=0.25` mossy retaining ledge, `grass↔ballast`, `grass↔dirt`) using the exact same `lower_base_tile_id` so all terrains blend pixel-for-pixel BOTH in Godot AND automatically attach together in PixelLab Web Map Workshop!
+- Retaining walls & botanical ground-scatter details: `create_tiles_pro` (`outline_mode="segmentation"`, `tile_view="top-down"`, 32 px). Keep retaining-wall masonry opaque (`row 14`), and Bayer-feather grass/forest ground-scatter overlays onto transparent (excluding walkable stairs!) so wild ground never looks copy-pasted.
+- Structural 0°/90° pieces (rails, curb, stairs, alpha-masked puddles): `create_tiles_pro` 32 px, packed into `pl-station-tileset.png` (`384×256` = `12×8`).
+- Interiors: `create_building_kit` (wood interior, 32 px) → floor (horizontal-flip + row-shift `[1,0]` at identical brightness so floors never checkerboard) / wall paneling / windows; flush 14×14 mitered corner posts.
 - Avoid noisy "wet/glitch" tile variants on long runs (stair center uses one uniform tread tile).
 
 ## 4. world.json contract

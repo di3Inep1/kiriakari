@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kpa237e811dfee"
-path="res://.godot/imported/pl-ext-cedar.png-a237e811dfee8a694726ad6cc039d6f1.ctex"
+uid="uid://kp29086a347bd9"
+path="res://.godot/imported/pl-ext-reeds.png-29086a347bd94b9623cf1f26a5e3dccc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/pl-ext-cedar.png"
-dest_files=["res://.godot/imported/pl-ext-cedar.png-a237e811dfee8a694726ad6cc039d6f1.ctex"]
+source_file="res://content/pl-ext-reeds.png"
+dest_files=["res://.godot/imported/pl-ext-reeds.png-29086a347bd94b9623cf1f26a5e3dccc.ctex"]
 
 [params]
 

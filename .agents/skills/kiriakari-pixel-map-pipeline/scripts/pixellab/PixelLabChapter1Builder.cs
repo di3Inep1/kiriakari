@@ -7,11 +7,6 @@ using System.IO;
 
 public static class PixelLabChapter1Builder {
 
-    struct DrawCmd {
-        public double Depth;
-        public Action Draw;
-    }
-
     static Bitmap Crop(Bitmap src, int x, int y, int w, int h) {
         var dst = new Bitmap(w, h, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(dst)) {
@@ -68,7 +63,84 @@ public static class PixelLabChapter1Builder {
         }
     }
 
-    // Touch up crisp pixel Kanji on wooden/cream signboards using KiriakariUI.ttf with SingleBitPerPixelGridFit (zero blur!)
+    // Soft organic alpha-feathered 32x32 botanical overlay tile (zero hard 32x32 square edges when stamped on Detail layer!)
+    static Bitmap MakeFeatheredOverlayTile(Bitmap src, Color targetTint, double tintMix, double innerRadius, double outerRadius) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        // Compute src average RGB so we gently harmonize brightness with the underlying Wang terrain tile
+        double sr = 0, sg = 0, sb = 0; int cnt = 0;
+        for (int y = 0; y < 32; y++)
+            for (int x = 0; x < 32; x++) {
+                var c = src.GetPixel(x, y);
+                if (c.A > 128) { sr += c.R; sg += c.G; sb += c.B; cnt++; }
+            }
+        double ar = cnt > 0 ? sr / cnt : targetTint.R;
+        double ag = cnt > 0 ? sg / cnt : targetTint.G;
+        double ab = cnt > 0 ? sb / cnt : targetTint.B;
+
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                double dx = (x - 15.5) / 15.5;
+                double dy = (y - 15.5) / 15.5;
+                // Organic slightly uneven radius so edges never look like mathematical circles
+                double wobble = 0.08 * Math.Sin(x * 0.7 + y * 0.4) + 0.06 * Math.Cos(x * 0.5 - y * 0.8);
+                double d = Math.Sqrt(dx * dx + dy * dy) + wobble;
+                if (d >= outerRadius) continue;
+                double alphaF = d <= innerRadius ? 1.0 : Math.Max(0.0, 1.0 - (d - innerRadius) / (outerRadius - innerRadius));
+                // Bayer-style dither threshold for authentic 32-bit crisp pixel edge instead of muddy semi-alpha!
+                int bayer = ((x & 1) * 2 + (y & 1) * 3) % 4;
+                if (alphaF < 0.18 || (alphaF < 0.78 && alphaF < (bayer + 0.5) / 4.2)) continue;
+                var c = src.GetPixel(x, y);
+                int nr = ClampByte(c.R + (targetTint.R - ar) * tintMix);
+                int ng = ClampByte(c.G + (targetTint.G - ag) * tintMix);
+                int nb = ClampByte(c.B + (targetTint.B - ab) * tintMix);
+                int na = alphaF >= 0.72 ? 255 : (int)(alphaF * 255);
+                dst.SetPixel(x, y, Color.FromArgb(na, nr, ng, nb));
+            }
+        }
+        return dst;
+    }
+
+    // Extract ONLY the glistening water reflection + wet rim of a 32x32 puddle tile (transparent outer corners -> zero 32x32 square box!)
+    static Bitmap MakeOrganicPuddleTile(Bitmap src) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                double dx = (x - 15.5) / 13.0;
+                double dy = (y - 16.0) / 10.5;
+                double wobble = 0.14 * Math.Sin(x * 0.55 + y * 0.35) + 0.10 * Math.Cos(x * 0.4 - y * 0.75);
+                double d = Math.Sqrt(dx * dx + dy * dy) + wobble;
+                if (d > 1.02) continue;
+                var c = src.GetPixel(x, y);
+                // Keep crisp pixel water core + subtle dark damp stone rim
+                if (d < 0.78) {
+                    int nr = ClampByte(c.R * 0.92 + 10);
+                    int ng = ClampByte(c.G * 0.95 + 14);
+                    int nb = ClampByte(c.B * 1.05 + 22);
+                    dst.SetPixel(x, y, Color.FromArgb(228, nr, ng, nb));
+                } else {
+                    dst.SetPixel(x, y, Color.FromArgb(125, 16, 22, 36));
+                }
+            }
+        }
+        return dst;
+    }
+
+    static Color AvgTileColor(Bitmap sheet, int tx, int ty) {
+        double r = 0, g = 0, b = 0; int n = 0;
+        for (int y = ty; y < ty + 32; y++)
+            for (int x = tx; x < tx + 32; x++) {
+                var c = sheet.GetPixel(x, y);
+                if (c.A > 128) { r += c.R; g += c.G; b += c.B; n++; }
+            }
+        return n > 0 ? Color.FromArgb(255, (int)(r / n), (int)(g / n), (int)(b / n)) : Color.FromArgb(255, 24, 52, 56);
+    }
+
+    static int ClampByte(double v) {
+        if (v < 0) return 0;
+        if (v > 255) return 255;
+        return (int)Math.Round(v);
+    }
+
     static void PaintCrispPixelKanji(Bitmap bmp, Rectangle panelRect, Color bgFill, Color textCol, string text, float fontSize) {
         using (var g = Graphics.FromImage(bmp)) {
             g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SingleBitPerPixelGridFit;
@@ -88,39 +160,44 @@ public static class PixelLabChapter1Builder {
     public static void BuildChapter1(string contentDir, string scratchDir,
         int[][] wangStoneMap, int[][] wangBallastMap, int[][] wangForestMap)
     {
-        string offSrc = @"e:\jrpg\art-src\pixellab\station-office";
-        string bkDir  = @"e:\jrpg\art-src\pixellab\preview-wave1\bk-extracted";
-        string extSrc = @"e:\jrpg\art-src\pixellab\station-exterior";
-        string extSt  = @"e:\jrpg\art-src\pixellab\station-exterior\structural-tiles";
+        string offSrc  = @"e:\jrpg\art-src\pixellab\station-office";
+        string bkDir   = @"e:\jrpg\art-src\pixellab\preview-wave1\bk-extracted";
+        string extSrc  = @"e:\jrpg\art-src\pixellab\station-exterior";
+        string extSt   = @"e:\jrpg\art-src\pixellab\station-exterior\structural-tiles";
+        string wildDir = @"e:\jrpg\art-src\pixellab\station-exterior\wild-v2";
+        string gdDir   = Path.Combine(wildDir, "ground-details");
 
         // =========================================================================
         // PART 1: BUILD pl-office-tileset.png (256x128 = 8x4 of native 32x32 PixelLab tiles!)
         // =========================================================================
         using (var bkFloor0 = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_0.png")))
-        using (var bkFloor1 = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_44.png")))
         using (var bkWallN  = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_1.png")))
         using (var bkWallW  = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_4.png")))
         using (var win1     = new Bitmap(Path.Combine(offSrc, "window1.png")))
         using (var win2     = new Bitmap(Path.Combine(offSrc, "window2.png")))
-        using (var gsSheet  = new Bitmap(Path.Combine(extSrc, "grass_stone-sheet.png")))
+        using (var gsSheet  = new Bitmap(Path.Combine(wildDir, "wild_stone-sheet.png")))
         using (var offAtlas = new Bitmap(256, 128, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(offAtlas)) {
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
 
-            // Tight crop #0 & #44 floor tiles (32x28 -> tile cleanly across 32x32) and #1 north wall (32x62 -> 32x64)
             using (var f0 = TightCrop(bkFloor0))
-            using (var f1 = TightCrop(bkFloor1))
             using (var wn = TightCrop(bkWallN))
             using (var ww = TightCrop(bkWallW)) {
-                // [0,0] & [1,0]: 32x32 native walnut floor planks (1:1 pixel rows stacked cleanly without stretching!)
-                g.DrawImage(f0, new Rectangle(0, 0, 32, f0.Height), new Rectangle(0, 0, Math.Min(32, f0.Width), f0.Height), GraphicsUnit.Pixel);
-                if (f0.Height < 32) g.DrawImage(f0, new Rectangle(0, f0.Height, 32, 32 - f0.Height), new Rectangle(0, 2, Math.Min(32, f0.Width), 32 - f0.Height), GraphicsUnit.Pixel);
+                // [0,0]: 32x32 native walnut floor planks; [1,0]: horizontal-flipped + row-offset variant at IDENTICAL brightness (no checkerboard!)
+                using (var floorA = new Bitmap(32, 32, PixelFormat.Format32bppArgb))
+                using (var fg = Graphics.FromImage(floorA)) {
+                    fg.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    fg.DrawImage(f0, new Rectangle(0, 0, 32, f0.Height), new Rectangle(0, 0, Math.Min(32, f0.Width), f0.Height), GraphicsUnit.Pixel);
+                    if (f0.Height < 32) fg.DrawImage(f0, new Rectangle(0, f0.Height, 32, 32 - f0.Height), new Rectangle(0, 2, Math.Min(32, f0.Width), 32 - f0.Height), GraphicsUnit.Pixel);
+                    g.DrawImage(floorA, 0, 0, 32, 32);
+                    // Subtle shifted plank grain variant for [1,0]
+                    for (int y = 0; y < 32; y++)
+                        for (int x = 0; x < 32; x++)
+                            offAtlas.SetPixel(32 + x, y, floorA.GetPixel(31 - x, (y + 16) % 32));
+                }
 
-                g.DrawImage(f1, new Rectangle(32, 0, 32, f1.Height), new Rectangle(0, 0, Math.Min(32, f1.Width), f1.Height), GraphicsUnit.Pixel);
-                if (f1.Height < 32) g.DrawImage(f1, new Rectangle(32, f1.Height, 32, 32 - f1.Height), new Rectangle(0, 2, Math.Min(32, f1.Width), 32 - f1.Height), GraphicsUnit.Pixel);
-
-                // [0, 1..2]: 32x64 native vertical walnut north wall paneling (1:1 pixels!)
+                // [0, 1..2]: 32x64 native vertical walnut north wall paneling
                 g.DrawImage(wn, new Rectangle(0, 32, 32, Math.Min(64, wn.Height)), new Rectangle(0, 0, Math.Min(32, wn.Width), Math.Min(64, wn.Height)), GraphicsUnit.Pixel);
                 if (wn.Height < 64) g.DrawImage(wn, new Rectangle(0, 32 + wn.Height, 32, 64 - wn.Height), new Rectangle(0, wn.Height - (64 - wn.Height), Math.Min(32, wn.Width), 64 - wn.Height), GraphicsUnit.Pixel);
 
@@ -131,33 +208,25 @@ public static class PixelLabChapter1Builder {
                 // [2, 2]: Midnight exterior void (#0b111e)
                 using (var vb = new SolidBrush(Color.FromArgb(255, 11, 17, 30))) g.FillRectangle(vb, 64, 64, 32, 32);
 
-                // [3, 2]: Outdoor wet indigo-slate flagstone tile (all-upper tile from grass_stone Wang sheet!)
+                // [3, 2]: Outdoor wet indigo-slate flagstone tile (all-upper tile from wild_stone Wang sheet!)
                 for (int i = 0; i < wangStoneMap.Length; i++) {
-                    if (wangStoneMap[i][0] == 15) { // NW=1,NE=1,SW=1,SE=1 -> all upper stone!
+                    if (wangStoneMap[i][0] == 15) {
                         g.DrawImage(gsSheet, new Rectangle(96, 64, 32, 32), new Rectangle(wangStoneMap[i][1], wangStoneMap[i][2], 32, 32), GraphicsUnit.Pixel);
                         break;
                     }
                 }
 
-                // Build crisp 32x32 half-tile room border wall caps & 4 corners at row 3 ([0..7, 3]) from wn crown & ww beam!
-                // Top horizontal beam ([0, 3], occupies bottom 14px of row 0), Bottom horizontal beam ([1, 3], occupies top 14px of row 9)
-                // Left vertical beam ([2, 3], right 14px of col 0), Right vertical beam ([3, 3], left 14px of col 13)
-                // Corners NW ([4, 3]), NE ([5, 3]), SW ([6, 3]), SE ([7, 3])
+                // Exact flush 14px room border beams & 14x14 corner posts (zero lintel overhang!)
                 using (var hCap = Crop(wn, 0, 0, Math.Min(32, wn.Width), 14))
                 using (var vCap = Crop(ww, 0, 12, Math.Min(14, ww.Width), 32)) {
-                    // [0, 3] Top wall cap (y=18..31)
-                    g.DrawImage(hCap, 0, 96 + 18, 32, 14);
-                    // [1, 3] South wall cap (y=0..13)
-                    g.DrawImage(hCap, 32, 96, 32, 14);
-                    // [2, 3] Left wall cap (x=18..31)
-                    g.DrawImage(vCap, 64 + 18, 96, 14, 32);
-                    // [3, 3] Right wall cap (x=0..13)
-                    g.DrawImage(vCap, 96, 96, 14, 32);
-                    // 4 crisp corner post blocks (16x16 timber post from hCap/vCap)
-                    g.DrawImage(hCap, new Rectangle(128 + 16, 96 + 16, 16, 16), new Rectangle(0, 0, 16, 14), GraphicsUnit.Pixel); // NW
-                    g.DrawImage(hCap, new Rectangle(160, 96 + 16, 16, 16), new Rectangle(0, 0, 16, 14), GraphicsUnit.Pixel);      // NE
-                    g.DrawImage(hCap, new Rectangle(192 + 16, 96, 16, 16), new Rectangle(0, 0, 16, 14), GraphicsUnit.Pixel);      // SW
-                    g.DrawImage(hCap, new Rectangle(224, 96, 16, 16), new Rectangle(0, 0, 16, 14), GraphicsUnit.Pixel);           // SE
+                    g.DrawImage(hCap, 0, 96 + 18, 32, 14);      // [0,3] Top beam (y=18..31)
+                    g.DrawImage(hCap, 32, 96, 32, 14);          // [1,3] South beam (y=0..13)
+                    g.DrawImage(vCap, 64 + 18, 96, 14, 32);     // [2,3] Left beam (x=18..31)
+                    g.DrawImage(vCap, 96, 96, 14, 32);          // [3,3] Right beam (x=0..13)
+                    g.DrawImage(hCap, new Rectangle(128 + 18, 96 + 18, 14, 14), new Rectangle(0, 0, 14, 14), GraphicsUnit.Pixel); // NW
+                    g.DrawImage(hCap, new Rectangle(160,      96 + 18, 14, 14), new Rectangle(0, 0, 14, 14), GraphicsUnit.Pixel); // NE
+                    g.DrawImage(hCap, new Rectangle(192 + 18, 96,      14, 14), new Rectangle(0, 0, 14, 14), GraphicsUnit.Pixel); // SW
+                    g.DrawImage(hCap, new Rectangle(224,      96,      14, 14), new Rectangle(0, 0, 14, 14), GraphicsUnit.Pixel); // SE
                 }
             }
             offAtlas.Save(Path.Combine(contentDir, "pl-office-tileset.png"), ImageFormat.Png);
@@ -173,10 +242,18 @@ public static class PixelLabChapter1Builder {
         SaveTight(Path.Combine(offSrc, "wall-lamp.png"), Path.Combine(contentDir, "pl-office-wall-lamp.png")).Dispose();
         SaveTight(Path.Combine(offSrc, "landscape-painting.png"), Path.Combine(contentDir, "pl-office-painting.png")).Dispose();
         SaveTight(Path.Combine(offSrc, "wall-clock.png"), Path.Combine(contentDir, "pl-office-clock.png")).Dispose();
-        using (var rs = SaveTight(Path.Combine(offSrc, "route-map-kiriakari.png"), Path.Combine(contentDir, "pl-office-route-sign.png"))) {
-            // Ensure razor-crisp Japanese Kanji 霧灯線 on the cream interior of the route board!
-            PaintCrispPixelKanji(rs, new Rectangle(6, 10, rs.Width - 12, 14), Color.FromArgb(255, 232, 220, 196), Color.FromArgb(255, 34, 24, 20), "霧灯線", 11f);
-            rs.Save(Path.Combine(contentDir, "pl-office-route-sign.png"), ImageFormat.Png);
+        // Widen route signboard by +12px cleanly so all 3 crisp Kanji 霧灯線 fit without clipping!
+        using (var rsRaw = new Bitmap(Path.Combine(offSrc, "route-map-kiriakari.png")))
+        using (var rsTc = TightCrop(rsRaw))
+        using (var rsWide = new Bitmap(rsTc.Width + 12, rsTc.Height, PixelFormat.Format32bppArgb))
+        using (var rg = Graphics.FromImage(rsWide)) {
+            rg.InterpolationMode = InterpolationMode.NearestNeighbor;
+            int half = rsTc.Width / 2;
+            rg.DrawImage(rsTc, new Rectangle(0, 0, half, rsTc.Height), new Rectangle(0, 0, half, rsTc.Height), GraphicsUnit.Pixel);
+            rg.DrawImage(rsTc, new Rectangle(half, 0, 12, rsTc.Height), new Rectangle(half - 4, 0, 8, rsTc.Height), GraphicsUnit.Pixel);
+            rg.DrawImage(rsTc, new Rectangle(half + 12, 0, rsTc.Width - half, rsTc.Height), new Rectangle(half, 0, rsTc.Width - half, rsTc.Height), GraphicsUnit.Pixel);
+            PaintCrispPixelKanji(rsWide, new Rectangle(6, 9, rsWide.Width - 12, 15), Color.FromArgb(255, 232, 220, 196), Color.FromArgb(255, 34, 24, 20), "霧灯線", 11f);
+            rsWide.Save(Path.Combine(contentDir, "pl-office-route-sign.png"), ImageFormat.Png);
         }
         SaveTight(Path.Combine(offSrc, "office_east_bench.png"), Path.Combine(contentDir, "pl-office-east-bench.png")).Dispose();
         SaveTight(Path.Combine(offSrc, "duty-desk.png"), Path.Combine(contentDir, "pl-office-duty-desk.png")).Dispose();
@@ -184,7 +261,6 @@ public static class PixelLabChapter1Builder {
         SaveTight(Path.Combine(offSrc, "shoji-screen.png"), Path.Combine(contentDir, "pl-office-screen.png")).Dispose();
         using (var sb = SaveTight(Path.Combine(offSrc, "south-bench.png"), Path.Combine(contentDir, "pl-office-south-bench.png")))
         using (var sbFix = new Bitmap(sb)) {
-            // Strip the stray near-white floor strip PixelLab baked under the bench legs
             for (int y = sbFix.Height - 8; y < sbFix.Height; y++)
                 for (int x = 0; x < sbFix.Width; x++) {
                     var c = sbFix.GetPixel(x, y);
@@ -206,33 +282,95 @@ public static class PixelLabChapter1Builder {
             Path.Combine(contentDir, "pl-office-parcel-full.png"), Path.Combine(contentDir, "pl-office-parcel-empty.png"), out pw, out ph);
 
         // =========================================================================
-        // PART 3: BUILD pl-station-tileset.png (256x256 = 8x8 of native 32x32 PixelLab tiles!)
-        //   [0..3, 0..3]: grass_stone-sheet.png (16 Wang tiles)
-        //   [4..7, 0..3]: grass_ballast-sheet.png (16 Wang tiles)
-        //   [0..3, 4..7]: grass_forest-sheet.png (16 Wang tiles)
-        //   [4..7, 4..7]: 16 ext-structural 32x32 tiles!
+        // PART 3: BUILD UPGRADED pl-station-tileset.png (384x256 = 12x8 of native 32x32 tiles!)
+        //   [0..3,  0..3]: wild_stone-sheet.png   (Chained Grass <-> Mossy-Ledge Wet Flagstones)
+        //   [4..7,  0..3]: wild_ballast-sheet.png (Chained Grass <-> Dark Wet Slate Railway Ballast)
+        //   [8..11, 0..3]: wild_dirt-sheet.png    (Chained Grass <-> Rainy Mountain Mossy Earth Trail)
+        //   [0..3,  4..7]: wild_forest-sheet.png  (Chained Grass <-> Raised Mossy Cedar Forest Floor)
+        //   [4..7,  4..7]: Structural 0°/90° tiles (rails, yellow curb, stairs, alpha-masked puddle!)
+        //   [8..11, 4..7]: Retaining Wall Masonry (row 4) + Soft-Feathered Botanical Ground Details (rows 5..7)!
         // =========================================================================
-        using (var gs = new Bitmap(Path.Combine(extSrc, "grass_stone-sheet.png")))
-        using (var gb = new Bitmap(Path.Combine(extSrc, "grass_ballast-sheet.png")))
-        using (var gf = new Bitmap(Path.Combine(extSrc, "grass_forest-sheet.png")))
-        using (var stAtlas = new Bitmap(256, 256, PixelFormat.Format32bppArgb))
+        using (var gs = new Bitmap(Path.Combine(wildDir, "wild_stone-sheet.png")))
+        using (var gb = new Bitmap(Path.Combine(wildDir, "wild_ballast-sheet.png")))
+        using (var gd = new Bitmap(Path.Combine(wildDir, "wild_dirt-sheet.png")))
+        using (var gf = new Bitmap(Path.Combine(wildDir, "wild_forest-sheet.png")))
+        using (var stAtlas = new Bitmap(384, 256, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(stAtlas)) {
             g.InterpolationMode = InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(gs, 0, 0, 128, 128);
-            g.DrawImage(gb, 128, 0, 128, 128);
-            g.DrawImage(gf, 0, 128, 128, 128);
+            g.DrawImage(gs,   0,   0, 128, 128);
+            g.DrawImage(gb, 128,   0, 128, 128);
+            // Gently cool & deepen warm brown dirt pixels in wild_dirt so wet soil harmonizes with the rainy midnight palette!
+            using (var gdCool = new Bitmap(gd)) {
+                for (int y = 0; y < gdCool.Height; y++) {
+                    for (int x = 0; x < gdCool.Width; x++) {
+                        var c = gdCool.GetPixel(x, y);
+                        if (c.A > 20 && c.R > c.B + 8) {
+                            int nr = ClampByte(c.R * 0.70);
+                            int ng = ClampByte(c.G * 0.78 + 4);
+                            int nb = ClampByte(c.B * 0.94 + 10);
+                            gdCool.SetPixel(x, y, Color.FromArgb(c.A, nr, ng, nb));
+                        }
+                    }
+                }
+                g.DrawImage(gdCool, 256, 0, 128, 128);
+            }
+            g.DrawImage(gf,   0, 128, 128, 128);
 
+            // Compute exact anchor grass & forest colors from wild_forest so ground details blend with zero seams!
+            int grassX = 0, grassY = 0, forestX = 0, forestY = 0;
+            for (int i = 0; i < wangForestMap.Length; i++) {
+                if (wangForestMap[i][0] == 0)  { grassX = wangForestMap[i][1];  grassY = wangForestMap[i][2]; }
+                if (wangForestMap[i][0] == 15) { forestX = wangForestMap[i][1]; forestY = wangForestMap[i][2]; }
+            }
+            Color grassTone  = AvgTileColor(gf, grassX, grassY);
+            Color forestTone = AvgTileColor(gf, forestX, forestY);
+
+            // Place 16 structural tiles into [4..7, 4..7]
             var stFiles = Directory.GetFiles(extSt, "*.png");
             Array.Sort(stFiles, StringComparer.Ordinal);
-            // Parse trailing _N index so tile index N maps deterministically to (4 + N%4, 4 + N/4)!
             foreach (var sf in stFiles) {
                 string bn = Path.GetFileNameWithoutExtension(sf);
                 int us = bn.LastIndexOf('_');
                 int idx = int.Parse(bn.Substring(us + 1));
                 if (idx >= 0 && idx < 16) {
                     using (var tb = new Bitmap(sf)) {
-                        g.DrawImage(tb, 128 + (idx % 4) * 32, 128 + (idx / 4) * 32, 32, 32);
+                        if (idx == 12) {
+                            // [4, 7] -> Organic alpha-masked rain puddle overlay (zero 32x32 square box!)
+                            using (var pud = MakeOrganicPuddleTile(tb)) {
+                                g.DrawImage(pud, 128 + (idx % 4) * 32, 128 + (idx / 4) * 32, 32, 32);
+                            }
+                        } else {
+                            g.DrawImage(tb, 128 + (idx % 4) * 32, 128 + (idx / 4) * 32, 32, 32);
+                        }
+                    }
+                }
+            }
+
+            // Place 16 wild-v2/ground-details tiles into [8..11, 4..7]:
+            //   tile_0..3  -> [8..11, 4]: FULL OPAQUE Mossy Stone Masonry Retaining Wall (row 14!)
+            //   tile_4..7  -> [8..11, 5]: Feathered Botanical Grass Detail Overlays (wildflowers, pine needles, tufts, fern sprouts)
+            //   tile_8..11 -> [8..11, 6]: Feathered Deep Forest Floor Detail Overlays (moss cushions, pine roots, mushrooms, twigs)
+            //   tile_12..15-> [8..11, 7]: Wet flagstone accents (unused or subtle leaf accents)
+            for (int idx = 0; idx < 16; idx++) {
+                string p = Path.Combine(gdDir, "tile_" + idx + ".png");
+                if (!File.Exists(p)) continue;
+                int dx = 256 + (idx % 4) * 32;
+                int dy = 128 + (idx / 4) * 32;
+                using (var tb = new Bitmap(p)) {
+                    if (idx < 4) {
+                        // Retaining wall masonry: full crisp 32x32 tile + subtle 2px dark base shadow to ground into hillside grass
+                        g.DrawImage(tb, dx, dy, 32, 32);
+                    } else if (idx < 8) {
+                        using (var ov = MakeFeatheredOverlayTile(tb, grassTone, 0.55, 0.52, 0.94)) {
+                            g.DrawImage(ov, dx, dy, 32, 32);
+                        }
+                    } else if (idx < 12) {
+                        using (var ov = MakeFeatheredOverlayTile(tb, forestTone, 0.45, 0.52, 0.94)) {
+                            g.DrawImage(ov, dx, dy, 32, 32);
+                        }
+                    } else {
+                        g.DrawImage(tb, dx, dy, 32, 32);
                     }
                 }
             }
@@ -240,18 +378,15 @@ public static class PixelLabChapter1Builder {
         }
 
         // =========================================================================
-        // PART 4: SAVE ALL 1:1 NATIVE PIXELLAB STATION EXTERIOR BUILDINGS & PROPS!
+        // PART 4: SAVE ALL 1:1 NATIVE PIXELLAB STATION EXTERIOR BUILDINGS, PROPS & NEW VEGETATION!
         // =========================================================================
-        // Align station-house-ortho.png so open doorway centers dead-on X=208 ([6, 7]) when house sits at X=64!
         using (var shRaw = new Bitmap(Path.Combine(extSrc, "station-house-ortho.png")))
         using (var shTc = TightCrop(shRaw))
         using (var shOut = new Bitmap(256, shTc.Height, PixelFormat.Format32bppArgb))
         using (var sg = Graphics.FromImage(shOut)) {
             sg.InterpolationMode = InterpolationMode.NearestNeighbor;
-            // Shift house body +12px right inside 256px and fill left 12px seamlessly from leftmost timber/roof bay so doorway lands at x=144 (64+144=208=[6,7])!
             sg.DrawImage(shTc, new Rectangle(12, 0, Math.Min(244, shTc.Width), shTc.Height), new Rectangle(0, 0, Math.Min(244, shTc.Width), shTc.Height), GraphicsUnit.Pixel);
             sg.DrawImage(shTc, new Rectangle(0, 0, 14, shTc.Height), new Rectangle(0, 0, 14, shTc.Height), GraphicsUnit.Pixel);
-            // Paint crisp Japanese Kanji 霧灯駅 on the wooden eave signboard above doorway!
             PaintCrispPixelKanji(shOut, new Rectangle(124, 46, 40, 16), Color.FromArgb(255, 74, 46, 30), Color.FromArgb(255, 238, 214, 168), "霧灯駅", 11f);
             shOut.Save(Path.Combine(contentDir, "pl-station-house.png"), ImageFormat.Png);
         }
@@ -268,8 +403,20 @@ public static class PixelLabChapter1Builder {
         SaveTight(Path.Combine(extSrc, "ext-timetable.png"), Path.Combine(contentDir, "pl-ext-timetable.png")).Dispose();
         SaveTight(Path.Combine(extSrc, "ext-streetlamp.png"), Path.Combine(contentDir, "pl-ext-streetlamp.png")).Dispose();
         SaveTight(Path.Combine(extSrc, "ext-hydrangea.png"), Path.Combine(contentDir, "pl-ext-hydrangea.png")).Dispose();
-        SaveTight(Path.Combine(extSrc, "ext-cedar-tree.png"), Path.Combine(contentDir, "pl-ext-cedar.png")).Dispose();
-        SaveTight(Path.Combine(extSrc, "ext-moss-rock.png"), Path.Combine(contentDir, "pl-ext-rock.png")).Dispose();
+
+        // NEW Multi-Variety Lush Rainy Mountain Vegetation & Boulders (ZERO orange specks!)
+        SaveTight(Path.Combine(wildDir, "veg-cedar-tall.png"),     Path.Combine(contentDir, "pl-ext-cedar-tall.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-cypress-broad.png"),  Path.Combine(contentDir, "pl-ext-cypress.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-maple-night.png"),    Path.Combine(contentDir, "pl-ext-maple.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-pine-twin.png"),      Path.Combine(contentDir, "pl-ext-pine-twin.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-hydrangea-blue.png"), Path.Combine(contentDir, "pl-ext-hydrangea-blue.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-hydrangea-pale.png"), Path.Combine(contentDir, "pl-ext-hydrangea-pale.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-bush-wild.png"),      Path.Combine(contentDir, "pl-ext-bush.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-ferns-a.png"),        Path.Combine(contentDir, "pl-ext-fern-a.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-ferns-b.png"),        Path.Combine(contentDir, "pl-ext-fern-b.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-reeds-grass.png"),    Path.Combine(contentDir, "pl-ext-reeds.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-boulder-lg.png"),     Path.Combine(contentDir, "pl-ext-boulder.png")).Dispose();
+        SaveTight(Path.Combine(wildDir, "veg-rocks-sm.png"),       Path.Combine(contentDir, "pl-ext-rocks.png")).Dispose();
 
         int cw, ch, gw, gh;
         SavePairNormalized(Path.Combine(extSrc, "ext-chest.png"), Path.Combine(extSrc, "ext-chest-open.png"),
@@ -277,7 +424,7 @@ public static class PixelLabChapter1Builder {
         SavePairNormalized(Path.Combine(extSrc, "ext-gate.png"), Path.Combine(extSrc, "ext-gate-open.png"),
             Path.Combine(contentDir, "pl-ext-gate-locked.png"), Path.Combine(contentDir, "pl-ext-gate-open.png"), out gw, out gh);
 
-        // Space the 2 gate pillars out to exact 3-tile [22..24, 13] geometry (92px wide: left pillar in [22,13], 44px clear [23,13] passage, right pillar in [24,13]) at 1:1 native pixels!
+        // Space the 2 gate pillars out to exact 3-tile [22..24, 13] geometry (92px wide)
         using (var gl = new Bitmap(Path.Combine(contentDir, "pl-ext-gate-locked.png")))
         using (var go = new Bitmap(Path.Combine(contentDir, "pl-ext-gate-open.png"))) {
             int sw = gl.Width, sh = gl.Height;
@@ -289,22 +436,17 @@ public static class PixelLabChapter1Builder {
                 ggl.InterpolationMode = InterpolationMode.NearestNeighbor;
                 ggo.InterpolationMode = InterpolationMode.NearestNeighbor;
                 int pilW = 19;
-                // Left pillar at x=2..20, Right pillar at x=outW-2-pilW..outW-3
                 ggl.DrawImage(gl, new Rectangle(2, 0, pilW, sh), new Rectangle(0, 0, pilW, sh), GraphicsUnit.Pixel);
                 ggl.DrawImage(gl, new Rectangle(outW - 2 - pilW, 0, pilW, sh), new Rectangle(sw - pilW, 0, pilW, sh), GraphicsUnit.Pixel);
                 ggo.DrawImage(go, new Rectangle(2, 0, pilW, sh), new Rectangle(0, 0, pilW, sh), GraphicsUnit.Pixel);
                 ggo.DrawImage(go, new Rectangle(outW - 2 - pilW, 0, pilW, sh), new Rectangle(sw - pilW, 0, pilW, sh), GraphicsUnit.Pixel);
-                // Center brass lock medallion + extended 1:1 horizontal brass crossbar on locked state!
                 int midSrcW = sw - pilW * 2;
                 int midDstX = (outW - midSrcW) / 2;
                 ggl.DrawImage(gl, new Rectangle(midDstX, 0, midSrcW, sh), new Rectangle(pilW, 0, midSrcW, sh), GraphicsUnit.Pixel);
-                // Fill the two 15px horizontal bar extensions cleanly from a 3px bar slice right next to left/right hinges!
-                for (int x = 2 + pilW; x < midDstX + 2; x++) {
+                for (int x = 2 + pilW; x < midDstX + 2; x++)
                     for (int y = 0; y < sh; y++) wl.SetPixel(x, y, gl.GetPixel(pilW + 2, y));
-                }
-                for (int x = midDstX + midSrcW - 2; x < outW - 2 - pilW; x++) {
+                for (int x = midDstX + midSrcW - 2; x < outW - 2 - pilW; x++)
                     for (int y = 0; y < sh; y++) wl.SetPixel(x, y, gl.GetPixel(sw - pilW - 3, y));
-                }
                 gl.Dispose(); go.Dispose();
                 wl.Save(Path.Combine(contentDir, "pl-ext-gate-locked.png"), ImageFormat.Png);
                 wo.Save(Path.Combine(contentDir, "pl-ext-gate-open.png"), ImageFormat.Png);

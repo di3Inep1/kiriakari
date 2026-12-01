@@ -14,7 +14,7 @@ function Get-WangArray([string]$jsonPath) {
   }
   return ,[int[][]]$list
 }
-$d = 'e:\jrpg\art-src\pixellab\station-exterior'
+$d = 'e:\jrpg\art-src\pixellab\station-exterior\wild-v2'
 [PixelLabChapter1Builder]::BuildChapter1('e:\jrpg\godot\content', $scratch,
-  (Get-WangArray "$d\grass_stone-meta.json"), (Get-WangArray "$d\grass_ballast-meta.json"), (Get-WangArray "$d\grass_forest-meta.json"))
+  (Get-WangArray "$d\wild_stone-meta.json"), (Get-WangArray "$d\wild_ballast-meta.json"), (Get-WangArray "$d\wild_forest-meta.json"))
 Write-Host 'PixelLabChapter1Builder completed!'

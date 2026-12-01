@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kpdc86e24519ab"
-path="res://.godot/imported/pl-ext-rock.png-dc86e24519ab828865bd81df879a4093.ctex"
+uid="uid://kp76a455c69b89"
+path="res://.godot/imported/pl-ext-hydrangea-pale.png-76a455c69b8992bd8446a3509d7c165b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/pl-ext-rock.png"
-dest_files=["res://.godot/imported/pl-ext-rock.png-dc86e24519ab828865bd81df879a4093.ctex"]
+source_file="res://content/pl-ext-hydrangea-pale.png"
+dest_files=["res://.godot/imported/pl-ext-hydrangea-pale.png-76a455c69b8992bd8446a3509d7c165b.ctex"]
 
 [params]
 
