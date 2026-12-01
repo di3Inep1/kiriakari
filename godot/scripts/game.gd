@@ -267,7 +267,7 @@ func update_focus() -> void:
 	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
 	var action_label := "进入" if focused.get("mark") == "exit" else ("对话" if focused.has("character") else "调查")
 	hud.set_inspect_visual(not focused.is_empty(), action_label)
-	map.set_focus(focused.get("id", ""), front, focused.has("character"))
+	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
 
 func doorway_slide(axis: Vector2i) -> Vector2i:
 	# Classic 2D RPG doorway corner-slide assist: if pushing into a wall right beside an exit doorway

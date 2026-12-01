@@ -135,7 +135,12 @@ func run() -> void:
 	game.kbd_axis = Vector2i.ZERO
 	require(rules.state.zone == "station-office", "Continuing UP glides smoothly into the station office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
+	require(game.map.star_frames.size() == 2 and game.map.exit_frames.size() == 2
+		and game.map.focus_inspect_frames.size() == 2 and game.map.focus_exit_frames.size() == 2,
+		"MapView builds distinct 2-frame pixel sparkles and inspect/exit corner focus frames")
 	inspect("old-lantern")
+	require(game.map.focus_kind == "inspect" and game.map.focus_frame.texture in game.map.focus_inspect_frames,
+		"Focusing an inspectable prop uses the brass corner-bracket frame")
 	require(not game.map.markers.has("old-lantern"), "Collecting the lamp clears its world marker")
 	require(game.actions.display_name(object("old-lantern")) == "已经取空的引灯柜",
 		"Collected lantern cabinet updates its display name")

@@ -25,14 +25,20 @@ var actor_facings := {}
 var current_zone_id := ""
 var is_outdoor := true
 var markers := {}
-var focus_ring: Line2D
+var focus_ring: Node2D
+var focus_frame: Sprite2D
+var focus_glow: Sprite2D
+var focus_kind := "inspect"
 var npc_cue: Sprite2D
 var focus_id := ""
 var map_size := Vector2.ZERO
 var tint: Color = PRESENT
 var glow_texture: GradientTexture2D
 var shadow_texture: ImageTexture
-var star_texture: ImageTexture
+var star_frames: Array[ImageTexture] = []
+var exit_frames: Array[ImageTexture] = []
+var focus_inspect_frames: Array[ImageTexture] = []
+var focus_exit_frames: Array[ImageTexture] = []
 var cue_texture: ImageTexture
 var hero_frames: Array[AtlasTexture] = []
 var lamp_frames: Array[AtlasTexture] = []
@@ -72,13 +78,22 @@ func _ready() -> void:
 	glow_texture.fill = GradientTexture2D.FILL_RADIAL
 	glow_texture.fill_from = Vector2(.5,.5)
 	glow_texture.fill_to = Vector2(1,.5)
-	var pixels := Image.create_empty(9, 9, false, Image.FORMAT_RGBA8)
-	for offset: int in range(-4, 5):
-		var color := Color("#fff0be")
-		color.a = 1.0 - absf(offset) / 5.0
-		pixels.set_pixel(4 + offset, 4, color)
-		pixels.set_pixel(4, 4 + offset, color)
-	star_texture = ImageTexture.create_from_image(pixels)
+	star_frames = [
+		build_sparkle_texture(false, false),
+		build_sparkle_texture(false, true)
+	]
+	exit_frames = [
+		build_sparkle_texture(true, false),
+		build_sparkle_texture(true, true)
+	]
+	focus_inspect_frames = [
+		build_focus_frame_texture(false, 2),
+		build_focus_frame_texture(false, 1)
+	]
+	focus_exit_frames = [
+		build_focus_frame_texture(true, 2),
+		build_focus_frame_texture(true, 1)
+	]
 	var shadow := Image.create_empty(20, 8, false, Image.FORMAT_RGBA8)
 	for py: int in range(8):
 		for px: int in range(20):
@@ -106,6 +121,125 @@ func _ready() -> void:
 		cue.set_pixel(dx, 4, dot_col)
 		cue.set_pixel(dx, 5, dot_col)
 	cue_texture = ImageTexture.create_from_image(cue)
+
+static func build_sparkle_texture(is_exit: bool, alt: bool) -> ImageTexture:
+	var img := Image.create_empty(13, 13, false, Image.FORMAT_RGBA8)
+	var c_dark := Color(0.06, 0.11, 0.16, 0.36) if is_exit else Color(0.11, 0.08, 0.07, 0.36)
+	var c_outer := Color("#5aa8bc") if is_exit else Color("#d99238")
+	var c_mid := Color("#9be0ec") if is_exit else Color("#f4c261")
+	var c_hi := Color("#d7f7fc") if is_exit else Color("#ffe59b")
+	var c_core := Color("#f4feff") if is_exit else Color("#fffbe8")
+	var cx := 6
+	var cy := 6
+	# Soft dark contrast diamond behind core so the sparkle reads clearly over both wood and bright parchment
+	for dy: int in range(-2, 3):
+		for dx: int in range(-2, 3):
+			if absi(dx) + absi(dy) == 2:
+				img.set_pixel(cx + dx, cy + dy, c_dark)
+	if is_exit:
+		# Moonlit mist-cyan diamond beacon + subtle threshold chevron underneath
+		var rad := 2 if alt else 3
+		for d: int in range(-rad, rad + 1):
+			var ad := absi(d)
+			var fade := 1.0 - float(ad) / float(rad + 1)
+			var col := c_hi if ad <= 1 else Color(c_outer.r, c_outer.g, c_outer.b, 0.42 + fade * 0.55)
+			img.set_pixel(cx + d, cy, col)
+			img.set_pixel(cx, cy + d, col)
+		for pair: Array in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+			img.set_pixel(cx + int(pair[0]), cy + int(pair[1]), Color(c_mid.r, c_mid.g, c_mid.b, 0.88 if alt else 0.72))
+		# Crisp 3-pixel beckoning chevron below diamond (shifts 1px on alt frame)
+		var chev_y := 10 if alt else 9
+		img.set_pixel(cx - 1, chev_y, Color(c_mid.r, c_mid.g, c_mid.b, 0.78))
+		img.set_pixel(cx + 1, chev_y, Color(c_mid.r, c_mid.g, c_mid.b, 0.78))
+		img.set_pixel(cx, chev_y + 1, Color(c_hi.r, c_hi.g, c_hi.b, 0.92))
+		img.set_pixel(cx, cy, c_core)
+	else:
+		# Warm antique-gold firefly 4-point star (alternates tall cross <-> crisp diamond + diagonal glints)
+		var reach := 3 if alt else 4
+		for d: int in range(-reach, reach + 1):
+			var ad := absi(d)
+			var col := c_core
+			if ad == 1:
+				col = c_hi
+			elif ad == 2:
+				col = Color(c_mid.r, c_mid.g, c_mid.b, 0.72 if alt else 0.94)
+			elif ad == 3:
+				col = Color(c_outer.r, c_outer.g, c_outer.b, 0.36 if alt else 0.70)
+			elif ad == 4:
+				col = Color(c_outer.r, c_outer.g, c_outer.b, 0.34)
+			img.set_pixel(cx + d, cy, col)
+			img.set_pixel(cx, cy + d, col)
+		for pair: Array in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+			img.set_pixel(cx + int(pair[0]), cy + int(pair[1]), Color(c_mid.r, c_mid.g, c_mid.b, 0.92 if alt else 0.76))
+		if alt:
+			for pair: Array in [[-2, -2], [2, -2], [-2, 2], [2, 2]]:
+				img.set_pixel(cx + int(pair[0]), cy + int(pair[1]), Color(c_hi.r, c_hi.g, c_hi.b, 0.62))
+		img.set_pixel(cx, cy, c_core)
+	return ImageTexture.create_from_image(img)
+
+static func build_focus_frame_texture(is_exit: bool, inset: int) -> ImageTexture:
+	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+	var lo := inset
+	var hi := 31 - inset
+	var wash := Color(0.58, 0.88, 0.95, 0.10) if is_exit else Color(0.95, 0.83, 0.56, 0.10)
+	var hair := Color(0.70, 0.92, 0.97, 0.30) if is_exit else Color(0.90, 0.75, 0.46, 0.30)
+	var outline := Color(0.04, 0.08, 0.13, 0.86) if is_exit else Color(0.09, 0.06, 0.05, 0.86)
+	var mid := Color("#6ec2d4") if is_exit else Color("#d9a754")
+	var bright := Color("#c6f2f9") if is_exit else Color("#f6dc99")
+	var tip := Color("#f2feff") if is_exit else Color("#fff9e2")
+
+	# 1. Whisper-light translucent tile fill (chamfered corners, keeps pixel art crisp underneath)
+	for py: int in range(lo + 2, hi - 1):
+		for px: int in range(lo + 2, hi - 1):
+			var corner := (px == lo + 2 or px == hi - 2) and (py == lo + 2 or py == hi - 2)
+			if not corner:
+				img.set_pixel(px, py, wash)
+
+	# 2. Delicate dotted inner hairline connecting the 4 ornate brackets (matching HUD OrnateFrame)
+	for p: int in range(lo + 7, hi - 6):
+		if p % 2 == 0:
+			img.set_pixel(p, lo + 1, hair)
+			img.set_pixel(p, hi - 1, hair)
+			img.set_pixel(lo + 1, p, hair)
+			img.set_pixel(hi - 1, p, hair)
+
+	# 3. Four crisp L-shaped ornate 32-bit pixel corner brackets with full 1px dark contrast halo
+	var arm := 6
+	var corners := [
+		[lo, lo, 1, 1],
+		[hi, lo, -1, 1],
+		[lo, hi, 1, -1],
+		[hi, hi, -1, -1]
+	]
+	# First lay dark 1px contrast outline on ALL sides of each bracket so all 4 corners pop over bright lamps & wood!
+	for item: Array in corners:
+		var cx: int = item[0]
+		var cy: int = item[1]
+		var sx: int = item[2]
+		var sy: int = item[3]
+		for k: int in range(-1, arm + 1):
+			for o: int in [-1, 0, 1]:
+				var hx := cx + sx * k
+				var hy := cy + sy * o
+				if hx >= 0 and hx < 32 and hy >= 0 and hy < 32:
+					img.set_pixel(hx, hy, outline)
+				var vx := cx + sx * o
+				var vy := cy + sy * k
+				if vx >= 0 and vx < 32 and vy >= 0 and vy < 32:
+					img.set_pixel(vx, vy, outline)
+	# Then lay crisp brass/cyan bracket arms + weighted inner corner pixel + jewel tip
+	for item: Array in corners:
+		var cx: int = item[0]
+		var cy: int = item[1]
+		var sx: int = item[2]
+		var sy: int = item[3]
+		for k: int in range(1, arm):
+			var col := bright if k <= 3 else mid
+			img.set_pixel(cx + sx * k, cy, col)
+			img.set_pixel(cx, cy + sy * k, col)
+		img.set_pixel(cx, cy, tip)
+		img.set_pixel(cx + sx, cy + sy, bright)
+	return ImageTexture.create_from_image(img)
 
 static func point(value: Array) -> Vector2:
 	return Vector2(float(value[0]), float(value[1]))
@@ -227,19 +361,48 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var anchor := point(object.focusAt)
 			if object.has("character"):
 				anchor.y -= ACTOR_HEIGHT
-			var marker := sprite(star_texture, anchor - Vector2(4,4), map_size.y + 2)
-			marker.set_meta("phase", anchor.x * .07)
-			marker.self_modulate = Color("#bcdde2") if object.get("mark") == "exit" else Color.WHITE
+			var is_exit: bool = object.get("mark") == "exit"
+			var base_pos := (anchor - Vector2(6.5, 6.5)).round()
+			var marker := sprite(exit_frames[0] if is_exit else star_frames[0], base_pos, map_size.y + 2)
+			marker.set_meta("phase", anchor.x * .07 + anchor.y * .03)
+			marker.set_meta("base_pos", base_pos)
+			marker.set_meta("is_exit", is_exit)
+			var halo := Sprite2D.new()
+			halo.texture = glow_texture
+			halo.centered = true
+			halo.position = Vector2(6.5, 6.5)
+			var halo_size := 18.0 if is_exit else 20.0
+			halo.scale = Vector2.ONE * (halo_size / glow_texture.get_size().x)
+			halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			halo.z_as_relative = true
+			halo.z_index = -1
+			var add_mat := CanvasItemMaterial.new()
+			add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+			halo.material = add_mat
+			halo.self_modulate = Color(0.56, 0.88, 0.96, 0.24) if is_exit else Color(1.0, 0.82, 0.42, 0.28)
+			marker.add_child(halo)
+			marker.set_meta("halo", halo)
 			markers[object.id] = marker
-	focus_ring = Line2D.new()
-	focus_ring.default_color = Color("#f4d59a9c")
-	focus_ring.width = 1.4
-	focus_ring.antialiased = true
-	focus_ring.closed = true
-	for index: int in range(24):
-		var angle := TAU * index / 24.0
-		focus_ring.add_point(Vector2(cos(angle) * 11.0, sin(angle) * 4.0))
+	focus_ring = Node2D.new()
+	focus_ring.z_index = roundi((map_size.y + 2.0) * 2.0)
 	world.add_child(focus_ring)
+	focus_glow = Sprite2D.new()
+	focus_glow.texture = glow_texture
+	focus_glow.centered = true
+	focus_glow.position = Vector2(0.0, -10.44)
+	focus_glow.scale = Vector2.ONE * (36.0 / glow_texture.get_size().x)
+	focus_glow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var fg_mat := CanvasItemMaterial.new()
+	fg_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	focus_glow.material = fg_mat
+	focus_glow.self_modulate = Color(1.0, 0.84, 0.48, 0.16)
+	focus_ring.add_child(focus_glow)
+	focus_frame = Sprite2D.new()
+	focus_frame.texture = focus_inspect_frames[0]
+	focus_frame.centered = false
+	focus_frame.position = Vector2(-16.0, -26.44)
+	focus_frame.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	focus_ring.add_child(focus_frame)
 	focus_ring.hide()
 	npc_cue = sprite(cue_texture, Vector2.ZERO, map_size.y + 3)
 	npc_cue.hide()
@@ -266,12 +429,18 @@ func face_actor(id: String, direction: int) -> void:
 	if refl != null and is_instance_valid(refl):
 		(refl as Sprite2D).texture = tex
 
-func set_focus(id: String, cell: Vector2i, is_character := false) -> void:
+func set_focus(id: String, cell: Vector2i, is_character := false, kind := "inspect") -> void:
 	focus_id = id
+	focus_kind = kind
 	focus_ring.visible = not id.is_empty()
 	if focus_ring.visible:
 		focus_ring.position = feet(Vector2(cell)) - Vector2(0, 3)
 		focus_ring.z_index = roundi((map_size.y + 2.0) * 2.0)
+		var is_exit := kind == "exit"
+		if is_instance_valid(focus_frame):
+			focus_frame.texture = focus_exit_frames[0] if is_exit else focus_inspect_frames[0]
+		if is_instance_valid(focus_glow):
+			focus_glow.self_modulate = Color(0.56, 0.88, 0.96, 0.16) if is_exit else Color(1.0, 0.84, 0.48, 0.16)
 	if is_instance_valid(npc_cue):
 		npc_cue.visible = is_character and actors.has(id)
 		if npc_cue.visible:
@@ -347,11 +516,39 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	light.self_modulate.a = (echo_glow if is_echo else .16) if rules.flag("lantern") else 0.0
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
-		marker.visible = not (id == focus_id and is_instance_valid(npc_cue) and npc_cue.visible)
+		var is_focused: bool = id == focus_id
+		marker.visible = not (is_focused and is_instance_valid(npc_cue) and npc_cue.visible)
+		var base_pos: Vector2 = marker.get_meta("base_pos", marker.position)
+		var is_exit: bool = marker.get_meta("is_exit", false)
+		var frames: Array[ImageTexture] = exit_frames if is_exit else star_frames
+		var halo: Variant = marker.get_meta("halo", null)
 		if reduced_motion:
-			marker.self_modulate.a = 1.0 if id == focus_id else .82
+			marker.position = base_pos
+			marker.texture = frames[0]
+			marker.self_modulate.a = 1.0 if is_focused else .86
+			if halo != null and is_instance_valid(halo):
+				(halo as Sprite2D).self_modulate.a = 0.36 if is_focused else 0.22
 		else:
-			marker.self_modulate.a = 1.0 if id == focus_id else .62 + sin(time * 3.8 + float(marker.get_meta("phase"))) * .32
+			var ph: float = float(marker.get_meta("phase", 0.0))
+			var pulse := sin(time * 3.1 + ph)
+			marker.position = base_pos + Vector2(0, roundf(sin(time * 2.2 + ph) * 1.3))
+			marker.texture = frames[1] if pulse > 0.2 else frames[0]
+			marker.self_modulate.a = 1.0 if is_focused else 0.78 + pulse * 0.20
+			if halo != null and is_instance_valid(halo):
+				(halo as Sprite2D).self_modulate.a = (0.42 + pulse * 0.08) if is_focused else (0.24 + pulse * 0.10)
+	if is_instance_valid(focus_ring) and focus_ring.visible and is_instance_valid(focus_frame):
+		var f_frames: Array[ImageTexture] = focus_exit_frames if focus_kind == "exit" else focus_inspect_frames
+		if reduced_motion:
+			focus_frame.texture = f_frames[0]
+			focus_frame.self_modulate.a = 0.92
+			if is_instance_valid(focus_glow):
+				focus_glow.self_modulate.a = 0.14
+		else:
+			var breath := sin(time * 3.8)
+			focus_frame.texture = f_frames[1] if breath > 0.18 else f_frames[0]
+			focus_frame.self_modulate.a = 0.86 + breath * 0.14
+			if is_instance_valid(focus_glow):
+				focus_glow.self_modulate.a = 0.14 + breath * 0.05
 	if is_instance_valid(npc_cue) and npc_cue.visible:
 		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
 		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
