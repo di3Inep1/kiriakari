@@ -1,0 +1,137 @@
+class_name VfxLayer
+extends Node2D
+
+const SHEET := preload("res://content/pl-vfx-sheet.png")
+const COLS := 8
+const ROWS := 4
+const ROW_MAP := {"ripple": 0, "flame": 1, "ring": 2, "sparkle": 3}
+const FPS_MAP := {"ripple": 14.0, "flame": 16.0, "ring": 15.0, "sparkle": 15.0}
+const MOTE_COUNT := 14
+
+var frames: Array[AtlasTexture] = []
+var active: Array[Dictionary] = []
+var motes: Array[Dictionary] = []
+var mote_texture: ImageTexture
+var add_mat := CanvasItemMaterial.new()
+var map_extent := Vector2(1024.0, 704.0)
+var rain_timer := 0.25
+var rng := RandomNumberGenerator.new()
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	rng.seed = 1307
+	add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	for row: int in range(ROWS):
+		for col: int in range(COLS):
+			frames.append(MapView.cropped(SHEET, COLS, ROWS, col, row))
+	# Crisp 5x5 warm golden memory firefly mote
+	var img := Image.create_empty(5, 5, false, Image.FORMAT_RGBA8)
+	var c_edge := Color(0.95, 0.72, 0.30, 0.38)
+	var c_mid := Color(1.0, 0.87, 0.54, 0.82)
+	var c_core := Color(1.0, 0.98, 0.86, 1.0)
+	for p: Array in [[2, 0], [0, 2], [4, 2], [2, 4]]:
+		img.set_pixel(int(p[0]), int(p[1]), c_edge)
+	for p: Array in [[2, 1], [1, 2], [3, 2], [2, 3]]:
+		img.set_pixel(int(p[0]), int(p[1]), c_mid)
+	img.set_pixel(2, 2, c_core)
+	mote_texture = ImageTexture.create_from_image(img)
+
+func configure(extent: Vector2) -> void:
+	map_extent = extent
+	for item: Dictionary in active:
+		var sp: Sprite2D = item.sprite
+		if is_instance_valid(sp):
+			sp.queue_free()
+	active.clear()
+	for m: Dictionary in motes:
+		var sp: Sprite2D = m.sprite
+		if is_instance_valid(sp):
+			sp.queue_free()
+	motes.clear()
+	rain_timer = 0.22
+	if mote_texture == null:
+		return
+	for i: int in range(MOTE_COUNT):
+		var sp := Sprite2D.new()
+		sp.texture = mote_texture
+		sp.material = add_mat
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sp.z_index = roundi((extent.y + 4.0) * 2.0)
+		sp.visible = false
+		add_child(sp)
+		motes.append({
+			"sprite": sp,
+			"base": Vector2(rng.randf_range(32.0, maxf(64.0, extent.x - 32.0)),
+				rng.randf_range(48.0, maxf(96.0, extent.y - 32.0))),
+			"phase": rng.randf_range(0.0, TAU),
+			"speed": rng.randf_range(7.0, 15.0),
+			"sway": rng.randf_range(6.0, 14.0),
+			"scale": rng.randf_range(0.85, 1.45)
+		})
+
+func burst(kind: String, pos: Vector2, scale_mul := 1.0, tint := Color.WHITE,
+	z_val := 2600, reduced_motion := false) -> void:
+	if frames.is_empty() or not ROW_MAP.has(kind):
+		return
+	var row: int = ROW_MAP[kind]
+	var sp := Sprite2D.new()
+	sp.texture = frames[row * COLS]
+	sp.centered = true
+	sp.position = pos.round()
+	sp.scale = Vector2.ONE * scale_mul
+	sp.self_modulate = tint
+	sp.z_index = z_val
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if kind != "ripple":
+		sp.material = add_mat
+	add_child(sp)
+	active.append({
+		"sprite": sp,
+		"row": row,
+		"fps": FPS_MAP.get(kind, 15.0),
+		"age": 0.0,
+		"life": 0.12 if reduced_motion else float(COLS) / float(FPS_MAP.get(kind, 15.0))
+	})
+
+func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
+	memory_mix: float, reduced_motion: bool, time: float) -> void:
+	var keep: Array[Dictionary] = []
+	for item: Dictionary in active:
+		var sp: Sprite2D = item.sprite
+		if not is_instance_valid(sp):
+			continue
+		item.age = float(item.age) + dt
+		if item.age >= float(item.life):
+			sp.queue_free()
+			continue
+		var idx := clampi(int(floorf(item.age * float(item.fps))), 0, COLS - 1)
+		sp.texture = frames[int(item.row) * COLS + idx]
+		keep.append(item)
+	active = keep
+
+	# Subtle crisp pixel raindrop splash ripples across outdoor surfaces in Present rain mode
+	if outdoor and not is_echo and not reduced_motion:
+		rain_timer -= dt
+		if rain_timer <= 0.0:
+			rain_timer = rng.randf_range(0.24, 0.50)
+			var rx := clampf(rng.randf_range(view_rect.position.x + 24.0, view_rect.end.x - 24.0), 32.0, maxf(64.0, map_extent.x - 32.0))
+			var ry := clampf(rng.randf_range(view_rect.position.y + 32.0, view_rect.end.y - 24.0), 48.0, maxf(96.0, map_extent.y - 32.0))
+			burst("ripple", Vector2(rx, ry), rng.randf_range(0.55, 0.85), Color(0.76, 0.90, 1.0, 0.62), -1, false)
+
+	# Gently drifting warm golden memory fireflies in Echo phase
+	var show_motes := not reduced_motion and memory_mix > 0.02
+	for m: Dictionary in motes:
+		var sp: Sprite2D = m.sprite
+		if not is_instance_valid(sp):
+			continue
+		sp.visible = show_motes
+		if not show_motes:
+			continue
+		var base: Vector2 = m.base
+		var ph: float = float(m.phase)
+		var drift_y := fposmod(base.y - time * float(m.speed), maxf(120.0, map_extent.y))
+		var drift_x := base.x + sin(time * 0.9 + ph) * float(m.sway)
+		sp.position = Vector2(drift_x, drift_y).round()
+		var twinkle := 0.48 + 0.52 * sin(time * 3.2 + ph * 1.7)
+		sp.scale = Vector2.ONE * (float(m.scale) * (0.85 + 0.25 * twinkle))
+		sp.self_modulate = Color(1.0, 0.88, 0.58, memory_mix * (0.35 + 0.55 * twinkle))

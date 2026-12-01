@@ -110,7 +110,8 @@ func clue(id: String) -> void:
 		lines.append(["", "末页另记着：「东侧寄物架上，还有一包要送去凪家灯铺的灯芯。别让制灯的人再等一个夜晚。」"])
 	game.talk(lines, func():
 		rules.add_unique(rules.state.clues, id)
-		game.changed("线索已记入手记 · " + data.title))
+		game.changed("线索已记入手记 · " + data.title)
+		game.map.play_vfx("sparkle", Vector2(game.from), 1.05))
 
 func lighting_table() -> void:
 	if rules.flag("lantern"):
@@ -134,6 +135,9 @@ func memory(id: String) -> void:
 	game.talk([["栞" if id == "tape" else "", data.text]], func():
 		rules.add_unique(rules.state.memories, id)
 		game.changed("找回回忆 · " + data.title if fresh else "")
+		if fresh:
+			game.map.play_vfx("ring", Vector2(game.from), 1.4, Color(1.0, 0.88, 0.56, 1.0))
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.2)
 		if fresh and id != "names":
 			game.show_cg(id))
 
@@ -149,6 +153,7 @@ func find_lamp() -> void:
 func obtain(key: String) -> void:
 	rules.pickup(key)
 	game.changed("背包获得 · " + StoryRules.ITEMS[StoryRules.PICKUPS[key]])
+	game.map.play_vfx("sparkle", Vector2(game.from), 1.15)
 
 func toolbox() -> void:
 	if rules.flag("matchesFound"):
@@ -165,6 +170,8 @@ func ignite() -> void:
 	var result := rules.ignite()
 	game.changed()
 	if result.is_empty():
+		game.map.play_vfx("flame", Vector2(game.from), 1.25)
+		game.map.play_vfx("ring", Vector2(game.from), 1.35, Color(1.0, 0.82, 0.42, 1.0))
 		game.show_cg("ignition")
 	else:
 		game.note(result)
@@ -294,7 +301,9 @@ func repair() -> void:
 				rules.state.items.erase("ricePaste")
 				rules.state.flags.helpedNagi = true
 				rules.add_unique(rules.state.clues, "lanternOrder")
-				game.changed("修好了纸灯，学会归舟歌。"))],
+				game.changed("修好了纸灯，学会归舟歌。")
+				game.map.play_vfx("flame", Vector2(game.from), 1.15)
+				game.map.play_vfx("sparkle", Vector2(game.from), 1.25))],
 			["稍后再修", func(): game.hud.show_notice("材料会留在背包里。")]
 		]]])
 

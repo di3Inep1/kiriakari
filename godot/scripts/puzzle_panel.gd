@@ -307,6 +307,8 @@ func submit() -> void:
 	hud.close()
 	game.score.cue(id == "tower")
 	game.changed()
+	game.map.play_vfx("ring", Vector2(game.from), 1.7, Color(1.0, 0.86, 0.50, 1.0))
+	game.map.play_vfx("sparkle", Vector2(game.from), 1.25)
 	var solved := id
 	game.talk(REWARDS[id], func():
 		if solved == "shrine":

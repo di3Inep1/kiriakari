@@ -87,6 +87,8 @@ func run() -> void:
 		"Outdoor station enables rain-night drizzle shader")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Outdoor station renders via native Godot 4.7 TileMapLayer nodes")
+	require(game.map.vfx != null and game.map.vfx.frames.size() == 32,
+		"VfxLayer loads 4x8 pixel VFX frames (ripple, flame, ring, sparkle)")
 	await screenshot("station")
 
 	game._process(.1)
@@ -169,6 +171,8 @@ func run() -> void:
 	inspect("go-station")
 	require(not rules.visible_object(object("photo")), "The bench photo is hidden in the present")
 	game.on_action("phase")
+	require(game.map.vfx.active.size() >= 1,
+		"Toggling guide-lamp phase emits a pixel VFX ring burst")
 	game._process(1.0)
 	await screenshot("station-echo")
 	inspect("waiting-bench-echo")
@@ -194,6 +198,8 @@ func run() -> void:
 	drain()
 	inspect("go-town")
 	require(rules.state.zone == "town", "The station gate unlocks a path to town")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 2 town renders via native Godot 4.7 TileMapLayer nodes")
 
 	inspect("nagi")
 	inspect("nagi")
@@ -201,6 +207,8 @@ func run() -> void:
 	inspect("basket")
 	inspect("well")
 	inspect("go-town-workshop")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 2 town-workshop renders via native Godot 4.7 TileMapLayer nodes")
 	inspect("paste-table")
 	inspect("workbench", false)
 	press("穿红线、补灯纸")

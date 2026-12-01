@@ -32,10 +32,18 @@ void fragment() {
 	float dust = grain(floor(uv * vec2(242.0, 463.0)) + floor(TIME * 8.0)) * motion;
 	float rain_amount = rain * motion * (1.0 - memory);
 	float streaks = rain_amount > 0.01 ? drizzle(uv, TIME) * rain_amount : 0.0;
+	// Synchronized expanding lantern phase-shift light ring (inspired by radial shockwave ring, 100% GLES-safe)
+	vec2 aspect_uv = (uv - vec2(0.5, 0.5)) * vec2(1.7778, 1.0);
+	float rad = length(aspect_uv);
+	float wave_r = mix(0.04, 0.82, 1.0 - reveal);
+	float wave_d = (rad - wave_r) / 0.042;
+	float wave_ring = exp(-wave_d * wave_d) * smoothstep(0.0, 0.25, reveal) * motion;
+	vec3 wave_tint = mix(vec3(.48, .82, .94), vec3(1.0, .80, .42), memory);
 	vec3 color = mix(vec3(.025, .055, .072), vec3(.18, .123, .066), memory * .63);
 	color = mix(color, vec3(.71, .57, .34), drift * memory * .24 + reveal * motion * .34);
+	color = mix(color, wave_tint, wave_ring * .72);
 	color = mix(color, vec3(.66, .77, .88), streaks * .55);
 	float alpha = edge * mix(.22, .34, memory) + top * .44 + bottom * .49;
-	alpha += memory * (dust * .023 + drift * .047) + reveal * motion * .10 + streaks * .17;
+	alpha += memory * (dust * .023 + drift * .047) + reveal * motion * .10 + wave_ring * .28 + streaks * .17;
 	COLOR = vec4(mix(color, vec3(.024, .046, .056), arrival), mix(clamp(alpha, 0.0, .76), .9, arrival));
 }

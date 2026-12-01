@@ -341,6 +341,7 @@ func land_step() -> void:
 		rules.state.seen.append("bridge-crossing")
 		score.cue(true)
 		changed("第十二声钟响了。桥栏上的灯沿水面亮起。")
+		map.play_vfx("ring", Vector2(from), 1.9, Color(1.0, 0.86, 0.48, 1.0))
 	var expected := queued_inspection
 	queued_inspection = ""
 	if not expected.is_empty() and focused.get("id", "") == expected:
@@ -476,7 +477,10 @@ func changed(message := "") -> void:
 
 func toggle_phase() -> void:
 	if rules.change_phase():
-		changed("回忆中的文字与物件浮现了。" if rules.state.phase == "echo" else "回到现世。")
+		var is_echo: bool = rules.state.phase == "echo"
+		changed("回忆中的文字与物件浮现了。" if is_echo else "回到现世。")
+		map.play_vfx("ring", Vector2(from), 1.55, Color(1.0, 0.86, 0.48, 1.0) if is_echo else Color(0.62, 0.88, 1.0, 0.95))
+		map.play_vfx("sparkle", Vector2(from), 1.15, Color(1.0, 0.92, 0.66, 1.0) if is_echo else Color(0.75, 0.92, 1.0, 0.9))
 	elif not rules.flag("lampFound"):
 		hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
 	else:

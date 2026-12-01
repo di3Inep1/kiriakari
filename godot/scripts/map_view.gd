@@ -53,6 +53,7 @@ var arrival := 0.0
 var walk_phase := 0.0
 var walk_stop_grace := 0.0
 var prev_step := -1.0
+var vfx: VfxLayer
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -452,8 +453,18 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	hero = sprite(HERO, Vector2.ZERO, 0.0)
 	lamp = sprite(cropped(LAMP, 5, 1, 0, 0), Vector2.ZERO, 0.0)
 	light = static_light(Vector2.ZERO, 52.0, 0.0, map_size.y + 1)
+	vfx = VfxLayer.new()
+	world.add_child(vfx)
+	vfx.configure(map_size)
 	prev_step = -1.0
 	walk_stop_grace = 0.0
+
+func play_vfx(kind: String, cell: Vector2, scale_mul := 1.0, tint_col := Color.WHITE) -> void:
+	if not is_instance_valid(vfx):
+		return
+	var pos := feet(cell) - Vector2(0.0, 18.0)
+	var z_val := roundi((map_size.y + 5.0) * 2.0)
+	vfx.burst(kind, pos, scale_mul, tint_col, z_val, reduced_motion)
 
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
@@ -617,3 +628,5 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
 	camera.position = focus.round()
+	if is_instance_valid(vfx):
+		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time)
