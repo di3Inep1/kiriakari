@@ -49,6 +49,21 @@
 - `[7..8, 6..7]` (`224, 192, 64×64`): `2×2` rain-rippled grass puddle
 - `[9..10, 6..7]` (`288, 192, 64×64`) & `[11, 4..7]` (`352, 128, 32×128`): Seamless cedar/pine forest canopy & vertical forest edge borders
 
+## 3b. Reusable `32×32` Interior Tileset & Transparent Furniture Library
+
+- **Interior Tileset (`art-src/tilesets/kiriakari-interior-32.png`, `384×256` = `12×8` × `32×32`)**:
+  - `[0..3, 0..3]`: Seamless `4×4` warm dark-walnut horizontal wood floorboards (`wrapX + wrapY`)
+  - `[4..7, 0..1]`: Seamless `4×2` vertical-boarded walnut north wall paneling + crown & baseboard (`wrapX`)
+  - `[8..9, 0..1]` & `[10..11, 0..1]`: Two `2×2` rain-night mullioned wooden windows (lantern & hydrangea views)
+  - `[4..7, 2..3]`: `4×2` ornate indigo-and-gold floral parlor rug
+  - `[8..9, 2..3]`: `2×2` woven entrance doormat + warm wooden threshold step
+  - `[10..11, 2..3]`: `2×2` textured dark-walnut wall beams & 90° corner timber caps
+  - `[0..3, 4..7]`: Seamless `4×4` aged oak floorboards (`town-workshop` / `archive`)
+  - `[4..7, 4..5]`: Seamless `4×2` interior indigo-slate stone floor tiles (`archive` / `tower`)
+  - `[4..7, 6..7]`: Seamless `4×2` dark walnut wainscoting; `[8..11, 4..7]`: warm lamplit honey-walnut floorboards
+- **Native-Transparent Interior Props Library (`art-src/props/interior/`, 23 sprites)**:
+  - Generated natively with `--background transparent` on a grid-allocated `12×8` blueprint (with explicit `(tw×th)` footprints + empty transparent gutter rows, using `interior_tileset_raw.png` as same-source material anchor) and extracted by connected-component islands — zero chroma-key fringe, zero floor bleed, full top silhouettes for Y-sorting (`sideboard-flowers`, `umbrella-stand`, `potted-plant`, `duty-desk`, `lantern-cabinet-full/empty`, `parcel-shelf-full/empty`, plus reusable `tall-bookshelf`, `craft-workbench`, etc.).
+
 ## 4. Hard-Won Pitfalls (DO NOT REPEAT)
 
 0. **Hybrid Exterior Rule (Strict Core Grid + Holistic Wilderness + Clean Transitions)**:

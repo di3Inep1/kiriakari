@@ -8002,143 +8002,171 @@
       "props": [
         {
           "id": "lamp-cabinet",
-          "art": "office-v5-lamp-full",
-          "variant": "office-v5-lamp-empty",
+          "art": "office-v6-lantern-cabinet-full",
+          "variant": "office-v6-lantern-cabinet-empty",
           "at": [
-            128,
-            112
+            131,
+            113
           ],
           "extent": [
-            58,
-            64
+            56,
+            62
           ],
           "depth": 175,
           "clearFlag": "lampFound"
         },
         {
-          "id": "parcel-shelf",
-          "art": "office-v5-parcel-full",
-          "variant": "office-v5-parcel-empty",
+          "id": "fg-desk",
+          "art": "office-v6-duty-desk",
+          "variant": "office-v6-duty-desk",
           "at": [
-            256,
-            256
+            34,
+            123
           ],
           "extent": [
             58,
-            32
-          ],
-          "depth": 285,
-          "clearFlag": "parcelTaken"
-        },
-        {
-          "id": "fg-desk",
-          "art": "office-v5-fg-desk",
-          "variant": "office-v5-fg-desk",
-          "at": [
-            33,
-            136
-          ],
-          "extent": [
-            60,
-            39
+            52
           ],
           "depth": 175
         },
         {
           "id": "fg-counter",
-          "art": "office-v5-fg-counter",
-          "variant": "office-v5-fg-counter",
+          "art": "office-v6-reception-counter",
+          "variant": "office-v6-reception-counter",
           "at": [
-            191,
-            137
+            194,
+            138
           ],
           "extent": [
-            29,
-            38
+            28,
+            37
           ],
           "depth": 175
         },
         {
           "id": "fg-screen",
-          "art": "office-v5-fg-screen",
-          "variant": "office-v5-fg-screen",
+          "art": "office-v6-shoji-screen",
+          "variant": "office-v6-shoji-screen",
           "at": [
-            256,
-            124
+            259,
+            140
           ],
           "extent": [
-            27,
-            68
+            24,
+            52
           ],
           "depth": 192
         },
         {
           "id": "fg-bench",
-          "art": "office-v5-fg-bench",
-          "variant": "office-v5-fg-bench",
+          "art": "office-v6-south-bench",
+          "variant": "office-v6-south-bench",
           "at": [
-            319,
-            198
+            321,
+            188
           ],
           "extent": [
-            65,
-            30
+            61,
+            38
           ],
-          "depth": 228
+          "depth": 226
         },
         {
           "id": "fg-lighting",
-          "art": "office-v5-fg-lighting",
-          "variant": "office-v5-fg-lighting",
+          "art": "office-v6-lighting-table",
+          "variant": "office-v6-lighting-table",
           "at": [
-            33,
-            198
+            35,
+            184
           ],
           "extent": [
-            60,
-            28
+            45,
+            42
           ],
           "depth": 226
         },
         {
           "id": "fg-wardrobe",
-          "art": "office-v5-fg-wardrobe",
-          "variant": "office-v5-fg-wardrobe",
+          "art": "office-v6-wardrobe",
+          "variant": "office-v6-wardrobe",
           "at": [
-            32,
-            230
+            34,
+            231
           ],
           "extent": [
-            61,
-            58
+            60,
+            55
+          ],
+          "depth": 285
+        },
+        {
+          "id": "fg-plant",
+          "art": "office-v6-potted-plant",
+          "variant": "office-v6-potted-plant",
+          "at": [
+            128,
+            242
+          ],
+          "extent": [
+            25,
+            44
           ],
           "depth": 285
         },
         {
           "id": "fg-umbrellas",
-          "art": "office-v5-fg-umbrellas",
-          "variant": "office-v5-fg-umbrellas",
+          "art": "office-v6-umbrella-stand",
+          "variant": "office-v6-umbrella-stand",
           "at": [
-            226,
-            264
+            229,
+            240
           ],
           "extent": [
-            23,
-            24
+            19,
+            46
           ],
           "depth": 285
         },
         {
-          "id": "fg-sideboard",
-          "art": "office-v5-fg-sideboard",
-          "variant": "office-v5-fg-sideboard",
+          "id": "parcel-shelf",
+          "art": "office-v6-parcel-shelf-full",
+          "variant": "office-v6-parcel-shelf-empty",
           "at": [
-            320,
-            260
+            259,
+            248
           ],
           "extent": [
-            63,
-            28
+            58,
+            38
+          ],
+          "depth": 285,
+          "clearFlag": "parcelTaken"
+        },
+        {
+          "id": "fg-sideboard",
+          "art": "office-v6-sideboard-flowers",
+          "variant": "office-v6-sideboard-flowers",
+          "at": [
+            321,
+            236
+          ],
+          "extent": [
+            48,
+            50
+          ],
+          "depth": 285
+        },
+        {
+          "id": "fg-luggage",
+          "art": "office-v6-vintage-luggage",
+          "variant": "office-v6-vintage-luggage",
+          "at": [
+            386,
+            257
+          ],
+          "extent": [
+            28,
+            29
           ],
           "depth": 285
         }
@@ -11132,10 +11160,6 @@
             "x": 10,
             "y": 2,
             "cells": [
-              [
-                9,
-                2
-              ],
               [
                 10,
                 2
