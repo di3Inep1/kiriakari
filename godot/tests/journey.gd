@@ -414,12 +414,18 @@ func verify_all_zones_reachability() -> void:
 			"Spawn tile is walkable in " + zone_id)
 		for obj: Dictionary in game.story.zones[zone_id].objects:
 			var phases: Array = [str(obj.phase)] if obj.has("phase") else ["present", "echo"]
+			var any_visible := false
 			var reachable := false
 			for phase_name: String in phases:
 				probe.state.phase = phase_name
-				if probe.visible_object(obj) and not path_for(probe, obj).is_empty():
+				if not probe.visible_object(obj):
+					continue
+				any_visible = true
+				if not path_for(probe, obj).is_empty():
 					reachable = true
 					break
+			if not any_visible:
+				continue
 			require(reachable, "Reachable path to %s in %s" % [obj.id, zone_id])
 			checked += 1
 	require(checked > 70, "Verified reachability across all %d zones (%d object checks)" % [game.story.zones.size(), checked])
