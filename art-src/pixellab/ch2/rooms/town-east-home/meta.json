@@ -1,0 +1,62 @@
+{
+  "room_id": "1261a3f7-04cc-4710-bab1-9d21be4e08d3",
+  "w": 256,
+  "h": 256,
+  "sprites": [
+    {
+      "idx": 0,
+      "name": "wooden chest of drawers",
+      "x": 6,
+      "y": 6,
+      "foot": 60,
+      "shadow": {
+        "x": 16,
+        "y": 10
+      }
+    },
+    {
+      "idx": 1,
+      "name": "blue floor cushion",
+      "x": 4,
+      "y": 100,
+      "foot": 143,
+      "shadow": {
+        "x": 16,
+        "y": 110
+      }
+    },
+    {
+      "idx": 2,
+      "name": "low round wooden table",
+      "x": 93,
+      "y": 101,
+      "foot": 149,
+      "shadow": {
+        "x": 103,
+        "y": 111
+      }
+    },
+    {
+      "idx": 3,
+      "name": "brush holder with brushes",
+      "x": 207,
+      "y": 90,
+      "foot": 142,
+      "shadow": {
+        "x": 218,
+        "y": 100
+      }
+    },
+    {
+      "idx": 4,
+      "name": "lantern stand",
+      "x": 208,
+      "y": 197,
+      "foot": 235,
+      "shadow": {
+        "x": 219,
+        "y": 213
+      }
+    }
+  ]
+}

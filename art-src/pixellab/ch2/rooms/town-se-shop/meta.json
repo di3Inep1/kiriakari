@@ -1,0 +1,128 @@
+{
+  "room_id": "fc5977e4-8e81-4c4c-9ddc-384097f4d87f",
+  "w": 256,
+  "h": 256,
+  "sprites": [
+    {
+      "idx": 0,
+      "name": "wooden shelf with jars and sacks",
+      "x": 4,
+      "y": 26,
+      "foot": 105,
+      "shadow": {
+        "x": 17,
+        "y": 48
+      }
+    },
+    {
+      "idx": 1,
+      "name": "bar counter with jugs and mugs",
+      "x": 53,
+      "y": 50,
+      "foot": 108,
+      "shadow": {
+        "x": 64,
+        "y": 60
+      }
+    },
+    {
+      "idx": 2,
+      "name": "standing paper lantern",
+      "x": 210,
+      "y": 54,
+      "foot": 102,
+      "shadow": {
+        "x": 220,
+        "y": 64
+      }
+    },
+    {
+      "idx": 3,
+      "name": "round stool (left)",
+      "x": 49,
+      "y": 148,
+      "foot": 183,
+      "shadow": {
+        "x": 59,
+        "y": 158
+      }
+    },
+    {
+      "idx": 4,
+      "name": "round stool (top)",
+      "x": 69,
+      "y": 138,
+      "foot": 173,
+      "shadow": {
+        "x": 80,
+        "y": 149
+      }
+    },
+    {
+      "idx": 5,
+      "name": "round stool (bottom)",
+      "x": 79,
+      "y": 162,
+      "foot": 197,
+      "shadow": {
+        "x": 89,
+        "y": 172
+      }
+    },
+    {
+      "idx": 6,
+      "name": "dark sofa",
+      "x": 163,
+      "y": 143,
+      "foot": 185,
+      "shadow": {
+        "x": 174,
+        "y": 153
+      }
+    },
+    {
+      "idx": 7,
+      "name": "floor cushion (left of sofa)",
+      "x": 142,
+      "y": 154,
+      "foot": 181,
+      "shadow": {
+        "x": 152,
+        "y": 164
+      }
+    },
+    {
+      "idx": 8,
+      "name": "floor cushion (right of sofa)",
+      "x": 198,
+      "y": 154,
+      "foot": 181,
+      "shadow": {
+        "x": 210,
+        "y": 164
+      }
+    },
+    {
+      "idx": 9,
+      "name": "floor cushion (below sofa)",
+      "x": 170,
+      "y": 175,
+      "foot": 202,
+      "shadow": {
+        "x": 180,
+        "y": 184
+      }
+    },
+    {
+      "idx": 10,
+      "name": "stack of wooden crates",
+      "x": 6,
+      "y": 171,
+      "foot": 239,
+      "shadow": {
+        "x": 17,
+        "y": 181
+      }
+    }
+  ]
+}

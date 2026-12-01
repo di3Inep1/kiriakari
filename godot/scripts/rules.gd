@@ -6,8 +6,9 @@ const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
 	"archive": ["letter", "lantern", "gate", "bell"], "tower": [3, 1, 2]
 }
-const PARTS := {"town": 1, "shrine": 1, "town-workshop": 1, "archive": 2,
-	"tower": 3, "tower-trail": 3, "river": 4}
+const PARTS := {"town": 1, "shrine": 1, "town-workshop": 1,
+	"town-east-home": 1, "town-sw-home": 1, "town-se-shop": 1,
+	"archive": 2, "tower": 3, "tower-trail": 3, "river": 4}
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const ITEMS := {
 	"guideLamp": "引灯", "lockerKey": "维修箱黄铜钥匙", "dryMatches": "防潮火柴",
@@ -59,15 +60,21 @@ func pickup(key: String) -> void:
 func can_visit(zone: String) -> bool:
 	return maps.has(zone) and state.solved.size() >= PARTS.get(zone, 0)
 
-func is_open(zone: String, tile: Vector2i) -> bool:
+func is_open(zone: String, tile: Vector2i, phase_override := "") -> bool:
 	var map: Dictionary = maps[zone]
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
 		return false
 	if int(map.solids[tile.y * width + tile.x]) != 0:
 		return false
+	var check_phase: String = state.phase if phase_override.is_empty() else phase_override
 	for gate: Dictionary in map.gates:
-		if gate.puzzle not in state.solved:
+		var blocked := false
+		if gate.has("phase"):
+			blocked = check_phase == str(gate.phase)
+		elif gate.has("puzzle"):
+			blocked = gate.puzzle not in state.solved
+		if blocked:
 			for pair: Array in gate.cells:
 				if tile == cell(pair):
 					return false
@@ -92,8 +99,14 @@ func can_investigate(object: Dictionary, front: Vector2i) -> bool:
 			return true
 	return false
 
-func change_phase() -> bool:
+func can_change_phase() -> bool:
 	if not flag("lantern"):
+		return false
+	var next_phase := "echo" if state.phase == "present" else "present"
+	return is_open(state.zone, cell(state.player), next_phase)
+
+func change_phase() -> bool:
+	if not can_change_phase():
 		return false
 	state.phase = "echo" if state.phase == "present" else "present"
 	return true
@@ -103,7 +116,7 @@ func ignite() -> String:
 		return "引灯的灯芯里已经留住了火种。"
 	if not has("dryMatches"):
 		return "火种还没找到。去问问站台上的莲。"
-	if state.zone not in ["station-office", "town-workshop", "archive"]:
+	if state.zone not in ["station-office", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive"]:
 		state.flags.windTried = true
 		return "火苗被风吹灭了。火柴还在，找个背风的室内再试试。"
 	state.items.erase("dryMatches")

@@ -145,7 +145,7 @@ func run() -> void:
 	game._process(.3)
 	require(rules.state.zone == "station", "Walking into the office doorway returns to the platform")
 	drain()
-	# Walking UP from [7,8] (1 tile right of the glowing doorway [6,7]) must trigger doorway slide assist smoothly!
+	# Keyboard must stay strictly on-grid at [7,8] (never involuntarily sliding sideways into [6,7]).
 	game.kbd_axis = Vector2i.RIGHT
 	game._process(.01)
 	game.kbd_axis = Vector2i.ZERO
@@ -154,10 +154,17 @@ func run() -> void:
 	game.kbd_axis = Vector2i.UP
 	game._process(.01)
 	game._process(.18)
-	require(StoryRules.cell(rules.state.player) == Vector2i(6, 8), "Pushing UP beside the doorway glides 1 tile to align")
-	game._process(.18)
 	game.kbd_axis = Vector2i.ZERO
-	require(rules.state.zone == "station-office", "Continuing UP glides smoothly into the station office")
+	require(StoryRules.cell(rules.state.player) == Vector2i(7, 8) and rules.state.zone == "station",
+		"Keyboard UP beside a doorway stays cleanly on-grid without sideways drift")
+	# Touch joystick retains doorway corner-slide assist for mobile play.
+	game.hud.stick.direction = Vector2i.UP
+	game._process(.01)
+	game._process(.18)
+	require(StoryRules.cell(rules.state.player) == Vector2i(6, 8), "Touch stick UP beside the doorway glides 1 tile to align")
+	game._process(.18)
+	game.hud.stick.clear()
+	require(rules.state.zone == "station-office", "Touch stick UP glides smoothly into the station office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	require(game.map.star_frames.size() == 2 and game.map.exit_frames.size() == 2
 		and game.map.focus_inspect_frames.size() == 2 and game.map.focus_exit_frames.size() == 2,
@@ -214,13 +221,52 @@ func run() -> void:
 	drain()
 	inspect("go-town")
 	require(rules.state.zone == "town", "The station gate unlocks a path to town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(3, 14),
+		"Entering town from station arrives at the connecting west road cell")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 2 town renders via native Godot 4.7 TileMapLayer nodes")
+	# Verify returning town -> station spawns at the connecting south staircase [23,18], not initial [17,10]
+	inspect("go-station")
+	require(rules.state.zone == "station" and StoryRules.cell(rules.state.player) == Vector2i(23, 18),
+		"Returning from town to station arrives at the south staircase entrance")
+	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(3, 14),
+		"Re-entering town arrives cleanly at [3,14]")
+	# Verify phase-gated landslide puzzle: blocked in Present, open in Echo
+	require(rules.is_open("town", Vector2i(8, 24)) and rules.is_open("town", Vector2i(27, 24)),
+		"South village house doorsteps are clear and walkable in Echo phase")
+	game.on_action("phase")
+	require(rules.state.phase == "present" and not rules.is_open("town", Vector2i(8, 24)) and not rules.is_open("town", Vector2i(27, 24)),
+		"Present landslides physically block both south village house entrances")
+	game.on_action("phase")
+	require(rules.state.phase == "echo", "Restoring Echo clears the landslide passages again")
 
 	inspect("nagi")
 	inspect("nagi")
 	inspect("crane")
 	inspect("basket")
+	# Explore all 3 new PixelLab village rooms and verify connected return doorsteps + anti-softlock
+	inspect("go-town-east-home")
+	require(rules.state.zone == "town-east-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"East eave parlor opens cleanly as an indoor room without rain")
+	inspect("eastHouseNote")
+	inspect("east-crane-table")
+	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(26, 9), "Leaving east house arrives at its doorstep [26,9]")
+	inspect("go-town-sw-home")
+	require(rules.state.zone == "town-sw-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"South watchman home opens through the Echo-cleared rockslide path")
+	inspect("townRoster")
+	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(8, 24), "Leaving south house arrives at its doorstep [8,24]")
+	game.on_action("phase")
+	require(rules.state.phase == "echo", "Anti-softlock refuses closing the lantern while standing on a Present rockslide tile")
+	inspect("go-town-se-shop")
+	require(rules.state.zone == "town-se-shop" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"Southeast lantern shop opens through the Echo-cleared rockslide path")
+	inspect("shopMemo")
+	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
 	inspect("well")
 	inspect("go-town-workshop")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
@@ -231,7 +277,11 @@ func run() -> void:
 	drain()
 	require(rules.flag("helpedNagi") and rules.flag("parcelDelivered"), "Repair and parcel quests complete")
 	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(7, 9), "Leaving workshop arrives at its doorstep [7,9]")
+	inspect("nagi")
+	require("town-all-houses-told" in rules.state.seen, "Nagi acknowledges discovering all three neighbor house notes")
 	inspect("go-shrine")
+	require(StoryRules.cell(rules.state.player) == Vector2i(14, 21), "Entering shrine arrives at the south entry")
 	inspect("lanternOrder")
 	inspect("puzzle-shrine", false)
 	for mark: String in ["月","山","川","舟"]:
@@ -244,6 +294,8 @@ func run() -> void:
 	press("确认")
 	drain()
 	inspect("go-town")
+	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
+		"Returning from shrine arrives at the north Torii entrance [18,4]")
 	inspect("go-archive")
 	inspect("archiveMail")
 	inspect("archiveLamp")

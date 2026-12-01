@@ -233,13 +233,24 @@ func nagi() -> void:
 	if not rules.flag("nagiMet"):
 		game.talk([
 			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？"],
-			["凪婆婆", "东边民居的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"]
+			["凪婆婆", "东边民居的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"],
+			["凪婆婆", "整条灯见街的四间屋子都还留着门——东檐民居能直接进去；南边两间屋门前在现世被山石塞住，打开引灯照回过去，路面便会重新通开。"]
 		], func():
 			rules.state.flags.nagiMet = true
 			rules.state.flags.repairRequested = true
 			game.changed("记下了修纸灯所需的材料。"))
 	elif rules.has("oldParcel") and not rules.flag("parcelDelivered"):
 		deliver()
+	elif (rules.flag("helpedNagi") and "eastHouseNote" in rules.state.clues
+		and "townRoster" in rules.state.clues and "shopMemo" in rules.state.clues
+		and "town-all-houses-told" not in rules.state.seen):
+		game.talk([
+			["凪婆婆", "你把整条街四间屋子里留下的话都看过了吗？……原来灯见街的大家，一直都替我们记着栞的名字。"],
+			["凪婆婆", "纸灯已经亮起来了。拿着这盏光，继续往北去月见神社，再往东去旧校书库吧。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-all-houses-told")
+			game.changed("整条灯见街的心意都记在心上了。")
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.3))
 	else:
 		repair()
 

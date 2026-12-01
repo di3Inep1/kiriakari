@@ -1,0 +1,62 @@
+{
+  "room_id": "63aa323c-525f-4a09-a697-7dc8ada63dff",
+  "w": 256,
+  "h": 256,
+  "sprites": [
+    {
+      "idx": 0,
+      "name": "wooden cabinet with drawers",
+      "x": 6,
+      "y": 2,
+      "foot": 71,
+      "shadow": {
+        "x": 16,
+        "y": 10
+      }
+    },
+    {
+      "idx": 1,
+      "name": "wooden side table with open book and candle",
+      "x": 106,
+      "y": 31,
+      "foot": 77,
+      "shadow": {
+        "x": 115,
+        "y": 43
+      }
+    },
+    {
+      "idx": 2,
+      "name": "hanging cauldron on chain",
+      "x": 48,
+      "y": 50,
+      "foot": 175,
+      "shadow": {
+        "x": 46,
+        "y": 61
+      }
+    },
+    {
+      "idx": 3,
+      "name": "blue cushioned armchair",
+      "x": 192,
+      "y": 115,
+      "foot": 160,
+      "shadow": {
+        "x": 204,
+        "y": 125
+      }
+    },
+    {
+      "idx": 4,
+      "name": "barrel with brooms and bundle",
+      "x": 198,
+      "y": 176,
+      "foot": 236,
+      "shadow": {
+        "x": 209,
+        "y": 188
+      }
+    }
+  ]
+}

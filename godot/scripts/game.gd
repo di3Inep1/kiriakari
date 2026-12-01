@@ -7,7 +7,7 @@ const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
 const SPEAKERS := ["澪", "栞", "莲", "凪婆婆"]
-const MOVE_TIME := .155
+const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
 	"ignition": ["第一簇火", "cg-first-flame", "这一次，是你亲手护住了灯火。"],
@@ -54,6 +54,7 @@ var destination := Vector2i.ZERO
 var progress := -1.0
 var facing := 0
 var kbd_axis := Vector2i.ZERO
+var kbd_pending := Vector2i.ZERO
 var held_keys: Array[int] = []
 var queued_inspection := ""
 var walk_save_elapsed := 0.0
@@ -236,6 +237,7 @@ func reposition() -> void:
 
 func clear_input() -> void:
 	kbd_axis = Vector2i.ZERO
+	kbd_pending = Vector2i.ZERO
 	held_keys.clear()
 	queued_inspection = ""
 	hud.stick.clear()
@@ -299,16 +301,19 @@ func _process(delta: float) -> void:
 		else:
 			progress += remaining / MOVE_TIME
 	if progress < 0.0 and not hud.panel_open:
-		var axis := hud.stick.take_direction()
+		var stick_axis := hud.stick.take_direction()
+		var from_stick := stick_axis != Vector2i.ZERO
+		var axis := stick_axis
 		if axis == Vector2i.ZERO:
-			axis = kbd_axis
+			axis = kbd_axis if kbd_axis != Vector2i.ZERO else kbd_pending
+		kbd_pending = Vector2i.ZERO
 		if axis != Vector2i.ZERO:
 			facing = LOCKS.find(axis)
 			rules.state.facing = facing
 			if rules.is_open(rules.state.zone, from + axis):
 				destination = from + axis
 				progress = minf(remaining / MOVE_TIME, .999)
-			else:
+			elif from_stick:
 				var slide := doorway_slide(axis)
 				if slide != Vector2i.ZERO:
 					facing = LOCKS.find(slide)
@@ -372,6 +377,7 @@ func _input(event: InputEvent) -> void:
 			if code not in held_keys:
 				held_keys.append(code)
 			kbd_axis = LOCKS[index]
+			kbd_pending = kbd_axis
 	if not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
@@ -465,13 +471,19 @@ func change_zone(id: String) -> void:
 	var previous_id: String = rules.state.zone
 	var previous := current_zone()
 	var arriving: Dictionary = story.zones[id]
-	var spawn: Array = arriving.get("arrivalFrom", {}).get(previous_id,
+	var arrival_from: Dictionary = arriving.get("arrivalFrom", {})
+	var arrival_facing: Dictionary = arriving.get("arrivalFacing", {})
+	var spawn: Array = arrival_from.get(previous_id,
 		previous.returnAt if previous.get("parent") == id else arriving.spawn)
+	if previous.get("parent") == id and not rules.is_open(id, StoryRules.cell(spawn)):
+		hud.show_notice("门外现世被落石塞住了。打开引灯回到回忆，门前的路才会重新通开。")
+		return
 	rules.state.zone = id
 	rules.state.player = spawn.duplicate()
 	if not rules.is_open(id, StoryRules.cell(spawn)):
 		rules.state.player = arriving.spawn.duplicate()
-	rules.state.facing = 3 if (id == "tower" and previous_id == "tower-trail") or id in ["station-office", "town-workshop"] else 0
+	var default_facing := 3 if arriving.has("parent") else 0
+	rules.state.facing = int(arrival_facing.get(previous_id, default_facing))
 	if id == "tower":
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()
@@ -497,6 +509,8 @@ func toggle_phase() -> void:
 		changed("回忆中的文字与物件浮现了。" if is_echo else "回到现世。")
 		map.play_vfx("ring", Vector2(from), 1.55, Color(1.0, 0.86, 0.48, 1.0) if is_echo else Color(0.62, 0.88, 1.0, 0.95))
 		map.play_vfx("sparkle", Vector2(from), 1.15, Color(1.0, 0.92, 0.66, 1.0) if is_echo else Color(0.75, 0.92, 1.0, 0.9))
+	elif rules.flag("lantern"):
+		hud.show_notice("现世此处被山石压塞，走开一步再收起引灯吧。")
 	elif not rules.flag("lampFound"):
 		hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
 	else:

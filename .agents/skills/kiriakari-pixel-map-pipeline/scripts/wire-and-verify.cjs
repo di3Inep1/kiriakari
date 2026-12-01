@@ -121,50 +121,60 @@ console.log('\n=== Running godot/tools/verify-content.cjs ===');
 const vc = spawnSync(process.execPath, [path.join(godotDir, 'tools', 'verify-content.cjs')], { stdio: 'inherit' });
 if (vc.status !== 0) process.exit(vc.status || 1);
 
-// 4. Full 9-zone dual-phase BFS reachability verification
-console.log('\n=== Running 9-zone dual-phase BFS reachability check ===');
+// 4. Full dual-phase BFS reachability verification (phase-gate aware!)
+console.log('\n=== Running dual-phase BFS reachability check ===');
 const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
 let checked = 0;
 let failed = 0;
 for (const [zid, zone] of Object.entries(world.story.zones || {})) {
   const m = world.maps[zid];
-  const open = (x, y) => x >= 0 && x < m.width && y >= 0 && y < m.height && !m.solids[y * m.width + x];
   const [sx, sy] = m.spawn;
-  if (!open(sx, sy)) {
+  const runBfs = (phase) => {
+    const blocked = new Set();
+    for (const g of m.gates || []) {
+      if (g && g.phase === phase) {
+        for (const [gx, gy] of g.cells || []) blocked.add(`${gx},${gy}`);
+      }
+    }
+    const open = (x, y) => x >= 0 && x < m.width && y >= 0 && y < m.height && !m.solids[y * m.width + x] && !blocked.has(`${x},${y}`);
+    const dist = new Map();
+    if (!open(sx, sy)) return { open, dist };
+    const q = [[sx, sy]];
+    dist.set(`${sx},${sy}`, 0);
+    while (q.length) {
+      const [x, y] = q.shift();
+      for (const [dx, dy] of dirs) {
+        const nx = x + dx, ny = y + dy, k = `${nx},${ny}`;
+        if (open(nx, ny) && !dist.has(k)) {
+          dist.set(k, dist.get(`${x},${y}`) + 1);
+          q.push([nx, ny]);
+        }
+      }
+    }
+    return { open, dist };
+  };
+  const bfs = { present: runBfs('present'), echo: runBfs('echo') };
+  if (!bfs.present.dist.size || !bfs.echo.dist.size) {
     console.error('FAIL spawn blocked:', zid, m.spawn);
     failed++;
     continue;
   }
-  const dist = new Map();
-  const q = [[sx, sy]];
-  dist.set(`${sx},${sy}`, 0);
-  while (q.length) {
-    const [x, y] = q.shift();
-    for (const [dx, dy] of dirs) {
-      const nx = x + dx;
-      const ny = y + dy;
-      const k = `${nx},${ny}`;
-      if (open(nx, ny) && !dist.has(k)) {
-        dist.set(k, dist.get(`${x},${y}`) + 1);
-        q.push([nx, ny]);
+  const canReach = (obj, phase) => {
+    const { open, dist } = bfs[phase];
+    for (const [cx, cy] of obj.cells || []) {
+      if (open(cx, cy) && dist.has(`${cx},${cy}`)) return true;
+      for (const [dx, dy] of dirs) {
+        if (dist.has(`${cx + dx},${cy + dy}`)) return true;
       }
     }
-  }
-  for (const phase of ['present', 'echo']) {
-    for (const obj of zone.objects || []) {
-      if (obj.phase && obj.phase !== phase) continue;
-      checked++;
-      let ok = false;
-      for (const [cx, cy] of obj.cells || []) {
-        if (open(cx, cy) && dist.has(`${cx},${cy}`)) ok = true;
-        for (const [dx, dy] of dirs) {
-          if (dist.has(`${cx + dx},${cy + dy}`)) ok = true;
-        }
-      }
-      if (!ok) {
-        console.error('FAIL unreachable:', zid, phase, obj.id, obj.cells);
-        failed++;
-      }
+    return false;
+  };
+  for (const obj of zone.objects || []) {
+    checked++;
+    const ok = obj.phase ? canReach(obj, obj.phase) : (canReach(obj, 'present') || canReach(obj, 'echo'));
+    if (!ok) {
+      console.error('FAIL unreachable:', zid, obj.phase || 'any', obj.id, obj.cells);
+      failed++;
     }
   }
 }
