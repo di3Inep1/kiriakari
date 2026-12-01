@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kpe7400e8cc756"
-path="res://.godot/imported/station-v4-fg-timetable.png-e7400e8cc75689affb8e996ea38cdd7e.ctex"
+uid="uid://kp978f9ea7a727"
+path="res://.godot/imported/station-v5-fg-timetable.png-978f9ea7a727c824edef671da183ed70.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/station-v4-fg-timetable.png"
-dest_files=["res://.godot/imported/station-v4-fg-timetable.png-e7400e8cc75689affb8e996ea38cdd7e.ctex"]
+source_file="res://content/station-v5-fg-timetable.png"
+dest_files=["res://.godot/imported/station-v5-fg-timetable.png-978f9ea7a727c824edef671da183ed70.ctex"]
 
 [params]
 

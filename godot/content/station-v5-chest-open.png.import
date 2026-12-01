@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kpb573ca47f4f2"
-path="res://.godot/imported/station-v4-fg-west-lamp.png-b573ca47f4f2dfd6ee2d2ac38a854eb4.ctex"
+uid="uid://kp097dcea1e122"
+path="res://.godot/imported/station-v5-chest-open.png-097dcea1e1224938e107ee8aa3ef8241.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/station-v4-fg-west-lamp.png"
-dest_files=["res://.godot/imported/station-v4-fg-west-lamp.png-b573ca47f4f2dfd6ee2d2ac38a854eb4.ctex"]
+source_file="res://content/station-v5-chest-open.png"
+dest_files=["res://.godot/imported/station-v5-chest-open.png-097dcea1e1224938e107ee8aa3ef8241.ctex"]
 
 [params]
 

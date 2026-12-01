@@ -32,7 +32,26 @@
   - `mark: "scenery"` -> no world sparkle (focusable when facing, keeps ambient rooms uncluttered).
   - Always place `focusAt` slightly above bright light sources (e.g., lantern handles) so the sparkle contrasts against darker surroundings.
 
-## 3. Hard-Won Pitfalls (DO NOT REPEAT)
+## 3. Reusable `32×32` Modular Tileset Atlas (`art-src/tilesets/kiriakari-exterior-32.png`)
+
+`384×256` (`12×8` exact `32×32` tiles, border-trimmed & Offset-Quilt seamlessized, ready for `station`, `town`, `shrine`, `tower-trail`, `river`):
+- `[0..3, 0..3]` (`0, 0, 128×128`): Seamless `4×4` wet indigo-slate flagstones (`wrapX + wrapY`)
+- `[4..7, 0..3]` (`128, 0, 128×128`): Seamless `4×4` rain-night indigo-teal grass & wildflowers (`wrapX + wrapY`)
+- `[8..11, 0..1]` (`256, 0, 128×64`): Seamless `4×2` strictly `0°` horizontal railway ballast, timber sleepers & steel rails (`wrapX`)
+- `[8..11, 2]` (`256, 64, 128×32`): Seamless `4×1` horizontal stone platform coping + yellow tactile strip (`wrapX`)
+- `[8..11, 3]` (`256, 96, 128×32`): Seamless `4×1` horizontal dark-iron picket railing on stone-to-grass border (`wrapX`)
+- `[0..2, 4..7]` (`0, 128, 96×128`): Strictly `90°` vertical `3×4` weathered indigo-slate stone staircase (`wrapY`, zero slant!)
+- `[3..6, 4..5]` (`96, 128, 128×64`): Seamless `4×2` misty rain-night conifer hillside backdrop (`wrapX`)
+- `[3, 6..7]` (`96, 192, 32×64`) & `[4, 6..7]` (`128, 192, 32×64`): Strictly `90°` vertical left & right stone-to-grass platform curbs (`wrapY`)
+- `[5..6, 6..7]` (`160, 192, 64×64`): `2×2` rain-rippled stone puddle (feather-stamp onto flagstones)
+- `[7..8, 4..5]` (`224, 128, 64×64`): `2×2` rain-beaded blue-violet hydrangea shrub on grass
+- `[9..10, 4..5]` (`288, 128, 64×64`): `2×2` mossy rocks & ferns on grass
+- `[7..8, 6..7]` (`224, 192, 64×64`): `2×2` rain-rippled grass puddle
+- `[9..10, 6..7]` (`288, 192, 64×64`) & `[11, 4..7]` (`352, 128, 32×128`): Seamless cedar/pine forest canopy & vertical forest edge borders
+
+## 4. Hard-Won Pitfalls (DO NOT REPEAT)
+
+0. **Never rely on whole-image AI painting for large exterior roads/stairs/railings** — diffusion/image models naturally inject subtle 1-point perspective tilt (trapezoid roads that drift 1 tile sideways from top to bottom, misaligned gate pillars). Always assemble large exteriors from **modular `32×32` seamless tilesets** (Mode A) with **2–3px outer divider-border trimming + Offset-Quilt seamless blending** so zero `128px` dark box seams appear when tiled!
 
 1. **Never generate 20 furniture sprites separately** on transparent sheets and stamp onto a shell — causes inconsistent eye-level vs top-down perspective and mixed pixel density ("mixels").
 2. **Cross-Domain Style Anchor Rule (NEVER pass same-scene-type art as Image 2)** — passing an exterior station concept mockup alongside an exterior station blueprint caused landmarks (ticket gate, lamps, railing, doorway) to drift 1–2 tiles off-grid. Always pair **Interior Blueprint + Exterior Style Anchor** OR **Exterior Blueprint + Interior Style Anchor** (e.g., `office_v5_strict_clean.png`, which already contains wet blue flagstones, rain, hydrangeas, cedar wood, lamps, clock, and Kanji with zero competing exterior layout!). Reject any generation with `> 0.25 tile` landmark drift instead of shifting `world.json` to chase drifted art.

@@ -447,7 +447,7 @@
         1,
         1,
         1,
-        0,
+        1,
         0,
         1,
         1,
@@ -719,10 +719,6 @@
           "puzzle": "station",
           "cells": [
             [
-              22,
-              13
-            ],
-            [
               23,
               13
             ]
@@ -738,30 +734,30 @@
         },
         {
           "x": 12.6,
-          "y": 7.4,
+          "y": 7.2,
           "radius": 2.4,
-          "power": 0.17
+          "power": 0.18
         },
         {
-          "x": 26.5,
-          "y": 7.4,
+          "x": 26.4,
+          "y": 7.2,
           "radius": 2.4,
-          "power": 0.17
+          "power": 0.18
         },
         {
           "x": 23,
           "y": 13.4,
           "radius": 1.5,
-          "power": 0.1
+          "power": 0.11
         },
         {
-          "x": 21.1,
+          "x": 21,
           "y": 16.5,
           "radius": 1.8,
           "power": 0.18
         },
         {
-          "x": 25.3,
+          "x": 25,
           "y": 16.5,
           "radius": 1.8,
           "power": 0.18
@@ -788,11 +784,11 @@
         },
         {
           "id": "fg-timetable",
-          "art": "station-v4-fg-timetable",
-          "variant": "station-v4-fg-timetable",
+          "art": "station-v5-fg-timetable",
+          "variant": "station-v5-fg-timetable",
           "at": [
-            342,
-            220
+            346,
+            214
           ],
           "extent": [
             44,
@@ -802,11 +798,11 @@
         },
         {
           "id": "fg-west-lamp",
-          "art": "station-v4-fg-west-lamp",
-          "variant": "station-v4-fg-west-lamp",
+          "art": "station-v5-fg-west-lamp",
+          "variant": "station-v5-fg-west-lamp",
           "at": [
-            386,
-            190
+            388,
+            184
           ],
           "extent": [
             50,
@@ -816,11 +812,11 @@
         },
         {
           "id": "fg-east-lamp",
-          "art": "station-v4-fg-east-lamp",
-          "variant": "station-v4-fg-east-lamp",
+          "art": "station-v5-fg-east-lamp",
+          "variant": "station-v5-fg-east-lamp",
           "at": [
-            844,
-            190
+            840,
+            184
           ],
           "extent": [
             52,
@@ -830,8 +826,8 @@
         },
         {
           "id": "maintenance-chest",
-          "art": "station-v4-chest-closed",
-          "variant": "station-v4-chest-open",
+          "art": "station-v5-chest-closed",
+          "variant": "station-v5-chest-open",
           "clearFlag": "matchesFound",
           "at": [
             894,
@@ -845,15 +841,15 @@
         },
         {
           "id": "station-ticket-gate",
-          "art": "station-v4-gate-locked",
-          "variant": "station-v4-gate-open",
+          "art": "station-v5-gate-locked",
+          "variant": "station-v5-gate-open",
           "solved": "station",
           "at": [
-            680,
-            412
+            704,
+            402
           ],
           "extent": [
-            114,
+            96,
             48
           ],
           "depth": 445
@@ -9615,7 +9611,7 @@
               ]
             ],
             "focusAt": [
-              140,
+              144,
               260
             ]
           },
@@ -9633,8 +9629,8 @@
               ]
             ],
             "focusAt": [
-              364,
-              232
+              368,
+              228
             ]
           },
           {
@@ -9688,8 +9684,8 @@
               ]
             ],
             "focusAt": [
-              736,
-              424
+              752,
+              422
             ]
           },
           {
@@ -9714,7 +9710,7 @@
               ]
             ],
             "focusAt": [
-              744,
+              752,
               624
             ]
           },
@@ -9755,7 +9751,7 @@
               ]
             ],
             "focusAt": [
-              364,
+              368,
               152
             ],
             "sceneText": "铁轨在雾里没走多远就断在轨端前。黄线外空无一车，站台寂静得只剩风声。"
@@ -9775,7 +9771,7 @@
             ],
             "focusAt": [
               414,
-              218
+              214
             ],
             "sceneText": "旧铁架路灯守在时刻表旁，暖黄的灯光在雨后的石板水影里轻轻亮着。"
           },
@@ -9793,8 +9789,8 @@
               ]
             ],
             "focusAt": [
-              866,
-              218
+              864,
+              214
             ],
             "sceneText": "旧铁架路灯里留着一点暖光，照着东端的维修箱。离站房远了，从铁道吹来的风更急。"
           },
@@ -9812,8 +9808,8 @@
               ]
             ],
             "focusAt": [
-              554,
-              178
+              560,
+              174
             ],
             "sceneText": "站台旧钟的指针停在 23:59。钟面落着薄雾，秒针一动不动。"
           },
@@ -9835,8 +9831,8 @@
               ]
             ],
             "focusAt": [
-              676,
-              178
+              672,
+              176
             ],
             "sceneText": "旧铁牌上写着「雾灯」两个字，指向两侧的小字早已褪色，只剩通往灯见街的方向还能认出。"
           }
