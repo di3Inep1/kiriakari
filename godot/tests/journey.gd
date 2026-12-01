@@ -412,15 +412,17 @@ func verify_all_zones_reachability() -> void:
 		probe.state.player = rules.maps[zone_id].spawn.duplicate()
 		require(probe.is_open(zone_id, StoryRules.cell(probe.state.player)),
 			"Spawn tile is walkable in " + zone_id)
-		for phase_name: String in ["present", "echo"]:
-			probe.state.phase = phase_name
-			for obj: Dictionary in game.story.zones[zone_id].objects:
-				if not probe.visible_object(obj):
-					continue
-				var route := path_for(probe, obj)
-				require(not route.is_empty(), "Reachable path to %s (%s) in %s" % [obj.id, phase_name, zone_id])
-				checked += 1
-	require(checked > 50, "Verified reachability across all 9 zones (%d object checks)" % checked)
+		for obj: Dictionary in game.story.zones[zone_id].objects:
+			var phases: Array = [str(obj.phase)] if obj.has("phase") else ["present", "echo"]
+			var reachable := false
+			for phase_name: String in phases:
+				probe.state.phase = phase_name
+				if probe.visible_object(obj) and not path_for(probe, obj).is_empty():
+					reachable = true
+					break
+			require(reachable, "Reachable path to %s in %s" % [obj.id, zone_id])
+			checked += 1
+	require(checked > 70, "Verified reachability across all %d zones (%d object checks)" % [game.story.zones.size(), checked])
 
 func verify_preferences_and_calm_mode() -> void:
 	game.score.apply_preferences({"sound": false})
