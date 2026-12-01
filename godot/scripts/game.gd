@@ -219,11 +219,12 @@ func begin_play(prologue: bool) -> void:
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
 	elif prologue:
+		var move_tip := "按 WASD 或方向键移动。面向人或物件，按 E 调查，按 Q 切换引灯。可以先向莲问路，也可以直接去站台西边的站房。" if hud.desktop_mode else "拖动摇杆移动。面向人或物件，按「调查」。可以先向莲问路，也可以直接去站台西边的站房。"
 		talk([
 			["澪", "七年前，姐姐在灯见祭的暴雨里失踪了。所有人都说，雾灯町已经和那场洪水一起消失。"],
 			["澪", "昨天，我却收到她寄来的信。纸上只有一句话：\n「澪，钟响十三次以前，别忘了回家的路。」"],
 			["", "末班车把你放在一座寂静的站台。时钟指着 23:59，秒针却一动不动。远处，一个站务员正望着你。"],
-			["", "拖动摇杆移动。面向人或物件，按「调查」。可以先向莲问路，也可以直接去站台西边的站房。"]
+			["", move_tip]
 		], func(): hud.show_notice(rules.objective(), 6.5))
 
 func reposition() -> void:
@@ -351,6 +352,12 @@ func _input(event: InputEvent) -> void:
 	if app_paused or not event is InputEventKey:
 		return
 	var code: int = event.physical_keycode
+	if event.pressed and not event.echo and (code == KEY_F11 or (event.alt_pressed and code in [KEY_ENTER, KEY_KP_ENTER])):
+		if hud.desktop_mode and DisplayServer.get_name() != "headless":
+			var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if is_full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+			get_viewport().set_input_as_handled()
+		return
 	if code == KEY_ESCAPE and event.pressed and not event.echo:
 		handle_back()
 		return
@@ -368,8 +375,17 @@ func _input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
 	match event.physical_keycode:
-		KEY_E: on_action("inspect")
-		KEY_Q: on_action("phase")
+		KEY_E:
+			on_action("inspect")
+			if hud.dialog:
+				get_viewport().set_input_as_handled()
+		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
+			if hud.dialog:
+				on_action("inspect")
+				get_viewport().set_input_as_handled()
+			elif not hud.panel_open:
+				on_action("inspect")
+		KEY_Q, KEY_F: on_action("phase")
 		KEY_B: on_action("bag")
 		KEY_J: on_action("journal")
 

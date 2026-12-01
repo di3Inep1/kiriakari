@@ -63,12 +63,23 @@ var toast_timer := Timer.new()
 var body: VBoxContainer
 var footer: HBoxContainer
 var close_button: Button
+var dialog_card: Control
+var dialog_scroll: ScrollContainer
+var desktop_mode := false
+var key_badges: Array[Control] = []
+var phase_badge: PanelContainer
+var inspect_badge: PanelContainer
+var bag_badge: PanelContainer
+var journal_badge: PanelContainer
 var touch_actions := {}
 var pressed := {}
 var dialog := false
 var panel_open := false
 var on_back := Callable()
 var opening: OpeningVeil
+
+static func is_desktop_platform() -> bool:
+	return not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("mobile")
 
 func _ready() -> void:
 	layer = 2
@@ -126,23 +137,28 @@ func _ready() -> void:
 		top_btn.add_theme_stylebox_override("normal", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1, 1, 1, 0.94)))
 		top_btn.add_theme_stylebox_override("hover", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1.20, 1.15, 1.05, 1.0)))
 		top_btn.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 8, 5, Color(1.08, 1.04, 0.96, 1.0)))
+	bag_badge = add_key_badge(bag_btn, "B", Vector2(0, 6))
+	journal_badge = add_key_badge(journal_btn, "J", Vector2(0, 6))
 
-	# Bottom-left responsive virtual stick
+	# Bottom-left responsive virtual stick (hidden automatically on PC desktop builds)
 	play.add_child(stick)
 	stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	stick.position += Vector2(20, -138)
 	stick.size = Vector2(118, 118)
 
 	# Bottom-right round tactile PixelLab medallion buttons
-	phase = button_on(play, "引灯", "phase", Vector2(66, 66), Vector2(-170, -96), Control.PRESET_BOTTOM_RIGHT)
-	inspect = button_on(play, "调查", "inspect", Vector2(80, 80), Vector2(-92, -112), Control.PRESET_BOTTOM_RIGHT)
+	phase = button_on(play, "引灯", "phase", Vector2(66, 66), Vector2(-170, -100), Control.PRESET_BOTTOM_RIGHT)
+	inspect = button_on(play, "调查", "inspect", Vector2(80, 80), Vector2(-92, -116), Control.PRESET_BOTTOM_RIGHT)
 	for orb_btn: Button in [phase, inspect]:
 		orb_btn.add_theme_color_override("font_outline_color", Color("#050c12f0"))
 		orb_btn.add_theme_constant_override("outline_size", 4)
 	phase.add_theme_font_size_override("font_size", 15)
 	inspect.add_theme_font_size_override("font_size", 17)
+	phase_badge = add_key_badge(phase, "Q", Vector2(0, 8))
+	inspect_badge = add_key_badge(inspect, "E", Vector2(0, 8))
 	set_phase_visual(false, false)
 	set_inspect_visual(false, "调查")
+	set_desktop_mode(is_desktop_platform())
 
 	# Bottom-center focused target badge (PixelLab 9-slice)
 	hint_plate = PanelContainer.new()
@@ -185,6 +201,36 @@ func _ready() -> void:
 		toast_plate.hide())
 	fill(root, overlay)
 	overlay.hide()
+
+func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> PanelContainer:
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_theme_stylebox_override("panel", pill_skin(Color("#08131cf2"), Color("#dfc083dd"), 4, 6, 1))
+	host.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	badge.offset_left = -12 + shift.x
+	badge.offset_right = 12 + shift.x
+	badge.offset_top = -14 + shift.y
+	badge.offset_bottom = 4 + shift.y
+	var lbl := Label.new()
+	lbl.text = key_text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", GOLD_BRIGHT)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.add_child(lbl)
+	key_badges.append(badge)
+	return badge
+
+func set_desktop_mode(enabled: bool) -> void:
+	desktop_mode = enabled
+	stick.visible = not enabled
+	if enabled:
+		stick.clear()
+	for badge: Control in key_badges:
+		if is_instance_valid(badge):
+			badge.visible = enabled
 
 func set_hint(text: String) -> void:
 	hint.text = text
@@ -358,6 +404,8 @@ func close() -> void:
 	dialog = false
 	on_back = Callable()
 	footer = null
+	dialog_card = null
+	dialog_scroll = null
 	play.show()
 
 func title_screen() -> void:
@@ -437,25 +485,30 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 				action.emit("inspect"))
 
 	var card := Control.new()
+	dialog_card = card
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.anchor_top = (.54 if has_choices else .63) if dialogue else .34 if bottom_sheet else 0.0
+	card.anchor_top = (.38 if has_choices else .48) if dialogue else .28 if bottom_sheet else 0.0
 	card.anchor_bottom = 1.0
-	card.anchor_left = .05 if dialogue else .10 if bottom_sheet else .04
-	card.anchor_right = .95 if dialogue else .90 if bottom_sheet else .96
+	card.anchor_left = .04 if dialogue else .08 if bottom_sheet else .04
+	card.anchor_right = .96 if dialogue else .92 if bottom_sheet else .96
 	card.offset_left = 0.0
 	card.offset_right = 0.0
-	card.offset_top = 12 if not dialogue and not bottom_sheet else 0
-	card.offset_bottom = -8 if dialogue else -12
+	card.offset_top = 10 if not dialogue and not bottom_sheet else 0
+	card.offset_bottom = -8 if dialogue else -10
 
 	var bg := PanelContainer.new()
 	bg.add_theme_stylebox_override("panel", tex_skin(
-		UI_PANEL, 22, 18 if dialogue else 20, 15 if dialogue else 18))
+		UI_PANEL, 22, 16 if dialogue else 20, 11 if dialogue else 16))
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	if dialogue and not has_choices:
+		bg.gui_input.connect(func(event: InputEvent):
+			if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+				action.emit("inspect"))
 
 	var structure := VBoxContainer.new()
-	structure.add_theme_constant_override("separation", 5 if dialogue else 8)
+	structure.add_theme_constant_override("separation", 4 if dialogue else 8)
 	structure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if dialogue and portrait:
@@ -472,7 +525,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(76, 76)
+		avatar.custom_minimum_size = Vector2(72, 72)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		portrait_box.add_child(avatar)
 		split.add_child(structure)
@@ -496,14 +549,14 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		avatar.custom_minimum_size = Vector2(44, 44)
 		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		header.add_child(avatar)
-	var heading := text_label(title, 17 if dialogue else 21, GOLD_BRIGHT)
+	var heading := text_label(title, 16 if dialogue else 20, GOLD_BRIGHT)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(heading)
 	if dismissible:
 		close_button = Button.new()
 		close_button.text = "关闭"
-		close_button.custom_minimum_size = Vector2(64, 34)
+		close_button.custom_minimum_size = Vector2(64, 32)
 		close_button.add_theme_font_size_override("font_size", 15)
 		close_button.pressed.connect(func(): action.emit("close"))
 		header.add_child(close_button)
@@ -514,20 +567,22 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	structure.add_child(divider)
 
 	var scroll := ScrollContainer.new()
+	dialog_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	structure.add_child(scroll)
 	var sheet := MarginContainer.new()
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sheet.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sheet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_theme_constant_override("margin_top", 2)
-	sheet.add_theme_constant_override("margin_right", 14)
+	sheet.add_theme_constant_override("margin_right", 10)
 	sheet.add_theme_constant_override("margin_bottom", 4)
 	scroll.add_child(sheet)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 7 if dialogue else 9)
+	body.add_theme_constant_override("separation", 6 if dialogue else 8)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_child(body)
 	footer = HBoxContainer.new()
 	footer.alignment = BoxContainer.ALIGNMENT_END
@@ -537,7 +592,9 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	return body
 
 func paragraph(content: String, color := IVORY, host: Container = null) -> void:
-	var lbl := text_label(content, 16, color)
+	var lbl := text_label(content, 15 if dialog else 16, color)
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.custom_minimum_size.x = 1
 	lbl.add_theme_constant_override("line_spacing", 3)
 	(body if host == null else host).add_child(lbl)
 
@@ -546,16 +603,22 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	var result := Button.new()
 	result.text = caption
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.custom_minimum_size.y = (32 if dialog else 38) if destination == footer else (38 if dialog else 42)
+	result.custom_minimum_size.y = (28 if dialog else 36) if destination == footer else (34 if dialog else 40)
 	result.disabled = disabled
 	result.pressed.connect(on_press)
 	if destination == footer:
-		result.custom_minimum_size.x = 110
+		result.custom_minimum_size.x = 96 if dialog else 110
 		footer.show()
+		if dialog and desktop_mode and caption == "继续":
+			var key_tip := text_label("按 E / 空格", 12, Color("#dfc083b8"))
+			key_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+			key_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			footer.add_child(key_tip)
 		if caption in ["继续", "确认", "使用"]:
-			result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 7))
-			result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 7, Color(1.16, 1.12, 1.04, 1.0)))
-			result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, 7, Color(0.92, 0.90, 0.86, 1.0)))
+			var py := 4 if dialog else 7
+			result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, py))
+			result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, py, Color(1.16, 1.12, 1.04, 1.0)))
+			result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, py, Color(0.92, 0.90, 0.86, 1.0)))
 	if destination.get_meta("title_actions", false) and destination.get_child_count() == 0:
 		result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 9))
 		result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(1.16, 1.12, 1.04, 1.0)))

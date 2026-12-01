@@ -25,8 +25,24 @@ func run() -> void:
 	game.gallery.clear()
 	game.start_fresh()
 	rules = game.rules
+	await process_frame
+	require(game.hud.desktop_mode and not game.hud.stick.visible
+		and game.hud.inspect_badge.visible and game.hud.phase_badge.visible,
+		"Desktop PC mode hides the virtual joystick and displays E/Q shortcut keycaps")
+	require(game.hud.dialog_scroll != null and game.hud.dialog_scroll.size.y >= 95.0,
+		"Dialogue box provides spacious vertical scroll viewport so long text is never clipped")
+	var space_evt := InputEventKey.new()
+	space_evt.physical_keycode = KEY_SPACE
+	space_evt.pressed = true
+	var before_idx: int = game.dialogue_at
+	game._input(space_evt)
+	require(game.dialogue_at == before_idx + 1, "Pressing Space advances PC dialogue cleanly")
 	drain()
 	await process_frame
+	game.hud.set_desktop_mode(false)
+	await process_frame
+	require(game.hud.stick.visible and not game.hud.inspect_badge.visible,
+		"Mobile touch mode enables the virtual joystick and hides desktop keycaps")
 	var stick_at: Vector2 = game.hud.stick.get_global_rect().get_center()
 	touch(stick_at, 0, true)
 	require(game.hud.stick.direction == Vector2i.ZERO, "Touch joystick has a center dead zone")

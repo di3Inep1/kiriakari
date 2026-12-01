@@ -125,6 +125,86 @@ public static class PixelLabChapter2Builder {
         }
     }
 
+    static Bitmap BuildDoorwayTile(Bitmap hCap, Bitmap stoneTile, bool leftJamb, bool rightJamb) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        Color voidCol = Color.FromArgb(255, 11, 17, 30);
+        int leftEnd = leftJamb ? 4 : 0;
+        int rightStart = rightJamb ? 28 : 32;
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                if (y < 14) {
+                    if (x < leftEnd || x >= rightStart) {
+                        var c = hCap.GetPixel(Math.Min(x, hCap.Width - 1), Math.Min(y, hCap.Height - 1));
+                        if ((leftJamb && x == 3) || (rightJamb && x == 28))
+                            dst.SetPixel(x, y, Color.FromArgb(255, ClampByte(c.R * 0.42), ClampByte(c.G * 0.40), ClampByte(c.B * 0.38)));
+                        else if ((leftJamb && x == 2) || (rightJamb && x == 29))
+                            dst.SetPixel(x, y, Color.FromArgb(255, ClampByte(c.R * 1.10), ClampByte(c.G * 1.06), ClampByte(c.B * 0.98)));
+                        else
+                            dst.SetPixel(x, y, c);
+                    } else {
+                        int grain = ((x * 7 + y * 3) % 5) - 2;
+                        Color sill;
+                        if (y == 0)       sill = Color.FromArgb(255, 42, 27, 18);
+                        else if (y <= 2)  sill = Color.FromArgb(255, ClampByte(144 + grain * 2), ClampByte(102 + grain * 2), ClampByte(66 + grain));
+                        else if (y == 3)  sill = Color.FromArgb(255, 52, 34, 22);
+                        else if (y == 4)  sill = Color.FromArgb(255, 84, 57, 38);
+                        else if (y <= 7)  sill = Color.FromArgb(255, ClampByte(126 + grain * 2), ClampByte(88 + grain * 2), ClampByte(56 + grain));
+                        else if (y == 8)  sill = Color.FromArgb(255, 48, 31, 20);
+                        else if (y == 9)  sill = Color.FromArgb(255, 78, 52, 34);
+                        else if (y <= 11) sill = Color.FromArgb(255, ClampByte(106 + grain * 2), ClampByte(73 + grain), ClampByte(47 + grain));
+                        else if (y == 12) sill = Color.FromArgb(255, 40, 26, 18);
+                        else              sill = Color.FromArgb(255, 24, 20, 24);
+                        dst.SetPixel(x, y, sill);
+                    }
+                } else {
+                    var sc = stoneTile.GetPixel(x, y);
+                    double dy = (y - 14.0) / 17.0;
+                    double cx = leftJamb && rightJamb ? 15.5 : (leftJamb ? 28.0 : 4.0);
+                    double dx = Math.Abs(x - cx) / 18.0;
+                    double spill = Math.Max(0.0, 1.0 - dy * 1.15) * Math.Max(0.0, 1.0 - dx * 0.65);
+                    double r = sc.R * (0.94 - dy * 0.14) + spill * 46.0;
+                    double gg = sc.G * (0.94 - dy * 0.14) + spill * 30.0;
+                    double b = sc.B * (0.95 - dy * 0.10) + spill * 6.0;
+                    if (y == 14) { r *= 0.68; gg *= 0.68; b *= 0.72; }
+                    double edgeMix = 1.0;
+                    if (leftJamb && x == 0) edgeMix = 0.25;
+                    else if (leftJamb && x == 1) edgeMix = 0.62;
+                    else if (rightJamb && x == 31) edgeMix = 0.25;
+                    else if (rightJamb && x == 30) edgeMix = 0.62;
+                    dst.SetPixel(x, y, Color.FromArgb(255,
+                        ClampByte(voidCol.R + (r - voidCol.R) * edgeMix),
+                        ClampByte(voidCol.G + (gg - voidCol.G) * edgeMix),
+                        ClampByte(voidCol.B + (b - voidCol.B) * edgeMix)));
+                }
+            }
+        }
+        return dst;
+    }
+
+    static Bitmap BuildStoopFadeTile(Bitmap stoneTile, bool fadeLeft, bool fadeRight) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        Color voidCol = Color.FromArgb(255, 11, 17, 30);
+        int[,] bayer4 = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                double vy = Math.Max(0.0, 1.0 - (y + 1.0) / 23.0);
+                double hx = 1.0;
+                if (fadeLeft && x < 6) hx = Math.Min(hx, (x + 0.5) / 6.0);
+                if (fadeRight && x > 25) hx = Math.Min(hx, (31.5 - x) / 6.0);
+                double raw = vy * hx * 0.84;
+                double dither = (bayer4[y & 3, x & 3] + 0.5) / 16.0;
+                double q = raw <= 0.04 ? 0.0 : Math.Floor(raw * 4.0 + dither) / 4.0;
+                q = Math.Max(0.0, Math.Min(0.82, q));
+                var sc = stoneTile.GetPixel(x, y);
+                dst.SetPixel(x, y, Color.FromArgb(255,
+                    ClampByte(voidCol.R + (sc.R * 0.82 - voidCol.R) * q),
+                    ClampByte(voidCol.G + (sc.G * 0.82 - voidCol.G) * q),
+                    ClampByte(voidCol.B + (sc.B * 0.88 - voidCol.B) * q)));
+            }
+        }
+        return dst;
+    }
+
     public static void BuildChapter2(string contentDir, int[][] wangCobbleMap, int[][] wangForestMap) {
         string ch2     = @"e:\jrpg\art-src\pixellab\ch2";
         string ch2T    = Path.Combine(ch2, "tiles");
@@ -212,7 +292,7 @@ public static class PixelLabChapter2Builder {
         using (var bkFloor0 = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_0.png")))
         using (var bkWallN  = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_1.png")))
         using (var bkWallW  = new Bitmap(Path.Combine(bkDir, "warm_dark_walnut_vertical_wooden_wall_paneling_wit_4.png")))
-        using (var win1     = new Bitmap(Path.Combine(offSrc, "window1.png")))
+        using (var wsWin    = new Bitmap(Path.Combine(ch2, "ws-window.png")))
         using (var cbSheet  = new Bitmap(Path.Combine(ch2, "town_cobble-sheet.png")))
         using (var wsAtlas  = new Bitmap(256, 128, PixelFormat.Format32bppArgb))
         using (var g = Graphics.FromImage(wsAtlas)) {
@@ -233,7 +313,7 @@ public static class PixelLabChapter2Builder {
                 }
                 g.DrawImage(wn, new Rectangle(0, 32, 32, Math.Min(64, wn.Height)), new Rectangle(0, 0, Math.Min(32, wn.Width), Math.Min(64, wn.Height)), GraphicsUnit.Pixel);
                 if (wn.Height < 64) g.DrawImage(wn, new Rectangle(0, 32 + wn.Height, 32, 64 - wn.Height), new Rectangle(0, wn.Height - (64 - wn.Height), Math.Min(32, wn.Width), 64 - wn.Height), GraphicsUnit.Pixel);
-                g.DrawImage(win1, 64, 0, 64, 64);
+                g.DrawImage(wsWin, 64, 0, 64, 64);
 
                 // [4..7, 0]: 4 crisp woven Japanese tatami tiles!
                 for (int t = 0; t < 4; t++) {
@@ -270,7 +350,15 @@ public static class PixelLabChapter2Builder {
                 }
 
                 using (var hCap = Crop(wn, 0, 0, Math.Min(32, wn.Width), 14))
-                using (var vCap = Crop(ww, 0, 12, Math.Min(14, ww.Width), 32)) {
+                using (var vCap = Crop(ww, 0, 12, Math.Min(14, ww.Width), 32))
+                using (var stoneTile = Crop(wsAtlas, 96, 64, 32, 32))
+                using (var doorTile = BuildDoorwayTile(hCap, stoneTile, true, true))
+                using (var stoopFade = BuildStoopFadeTile(stoneTile, true, true)) {
+                    // [4,2]: Seamless grooved wooden threshold sill + warm-lit outdoor cobblestone stoop!
+                    // [5,2]: Bayer-dithered outdoor stoop smoothly fading into midnight void!
+                    g.DrawImage(doorTile,  128, 64, 32, 32);
+                    g.DrawImage(stoopFade, 160, 64, 32, 32);
+
                     g.DrawImage(hCap, 0, 96 + 18, 32, 14);
                     g.DrawImage(hCap, 32, 96, 32, 14);
                     g.DrawImage(vCap, 64 + 18, 96, 14, 32);
@@ -348,5 +436,6 @@ public static class PixelLabChapter2Builder {
         SaveTight(Path.Combine(ch2, "ws-paper-basket.png"),  Path.Combine(contentDir, "pl-ws-paper-basket.png")).Dispose();
         SaveTight(Path.Combine(ch2, "ws-side-shelf.png"),    Path.Combine(contentDir, "pl-ws-side-shelf.png")).Dispose();
         SaveTight(Path.Combine(ch2, "ws-pattern-board.png"), Path.Combine(contentDir, "pl-ws-pattern-board.png")).Dispose();
+        SaveTight(Path.Combine(ch2, "ws-doormat.png"),       Path.Combine(contentDir, "pl-ws-doormat.png")).Dispose();
     }
 }

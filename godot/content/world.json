@@ -29602,7 +29602,7 @@
           "variant": "pl-office-doormat",
           "at": [
             163,
-            260
+            246
           ],
           "extent": [
             58,
@@ -31500,28 +31500,28 @@
                 5,
                 9,
                 0,
-                3,
+                4,
                 2
               ],
               [
                 6,
                 9,
                 0,
-                3,
+                5,
                 2
               ],
               [
                 5,
                 10,
                 0,
-                3,
+                6,
                 2
               ],
               [
                 6,
                 10,
                 0,
-                3,
+                7,
                 2
               ]
             ]
@@ -32168,6 +32168,20 @@
       "water": [],
       "buildings": [],
       "scenery": [
+        {
+          "id": "workshop-doormat",
+          "art": "pl-ws-doormat",
+          "variant": "pl-ws-doormat",
+          "at": [
+            195,
+            270
+          ],
+          "extent": [
+            26,
+            16
+          ],
+          "depth": 6
+        },
         {
           "id": "workshop-wall-lamp-west",
           "art": "pl-office-wall-lamp",
@@ -33721,14 +33735,14 @@
                 6,
                 9,
                 0,
-                3,
+                4,
                 2
               ],
               [
                 6,
                 10,
                 0,
-                3,
+                5,
                 2
               ]
             ]

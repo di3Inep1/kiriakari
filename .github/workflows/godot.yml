@@ -136,3 +136,75 @@ jobs:
           name: Kiriakari-android-arm64-apk
           path: godot/build/Kiriakari-android-arm64.apk
           retention-days: 30
+
+  build-windows:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: 缓存 Godot
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: ~/godot-bin
+          key: godot-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}-linux
+
+      - name: 下载 Godot ${{ env.GODOT_VERSION }}
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-bin
+          name="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_linux.x86_64"
+          curl -fsSL -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/${name}.zip"
+          unzip -q /tmp/godot.zip -d ~/godot-bin
+          mv ~/godot-bin/${name} ~/godot-bin/godot
+          chmod +x ~/godot-bin/godot
+
+      - name: 缓存 Windows 导出模板
+        id: cache-win-templates
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.${{ env.GODOT_CHANNEL }}
+          key: godot-win-tpl-${{ env.GODOT_VERSION }}-${{ env.GODOT_CHANNEL }}
+
+      - name: 下载并提取 Windows 导出模板
+        if: steps.cache-win-templates.outputs.cache-hit != 'true'
+        run: |
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$tpl_dir"
+          curl -fsSL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}/Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz \
+            'templates/windows_release_x86_64.exe' \
+            'templates/windows_debug_x86_64.exe' \
+            'templates/version.txt' -d "$tpl_dir"
+          rm -f /tmp/templates.tpz
+
+      - name: 导入资源并导出 Windows x86_64 PC 单文件版
+        run: |
+          mkdir -p godot/build/windows
+          ~/godot-bin/godot --headless --path godot --import
+          ~/godot-bin/godot --headless --path godot --export-release "Windows Desktop" build/windows/Kiriakari.exe
+          cat > godot/build/windows/操作说明.txt <<'EOF'
+          《雾灯町：第十三次钟声》PC 端操作说明
+          ========================================
+          移动：WASD 或 方向键
+          调查 / 对话 / 进入 / 继续：E、空格 或 回车（也可鼠标点击）
+          切换引灯（现世 / 回忆）：Q 或 F
+          打开背包：B
+          打开手记：J
+          暂停 / 返回：Esc
+          全屏切换：F11 或 Alt+Enter
+          EOF
+          ls -lh godot/build/windows/Kiriakari.exe
+          sha256sum godot/build/windows/Kiriakari.exe
+
+      - name: 上传 Windows PC 产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kiriakari-windows-x86_64
+          path: |
+            godot/build/windows/Kiriakari.exe
+            godot/build/windows/操作说明.txt
+          retention-days: 30

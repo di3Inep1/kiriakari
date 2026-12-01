@@ -50,9 +50,11 @@ for (let y = 3; y <= 8; y++) {
     offFloor.push([x, y, 0, alt, 0]);
   }
 }
-for (let y = 9; y <= 10; y++) {
-  for (let x = 5; x <= 6; x++) offFloor.push([x, y, 0, 3, 2]);
-}
+// Seamless grooved 2-tile doorway threshold [5..6, 9] + Bayer-dithered rain stoop fade [5..6, 10]!
+offFloor.push([5, 9, 0, 4, 2]);
+offFloor.push([6, 9, 0, 5, 2]);
+offFloor.push([5, 10, 0, 6, 2]);
+offFloor.push([6, 10, 0, 7, 2]);
 for (let x = 1; x <= 12; x++) {
   if (x === 2 || x === 3) {
     offWalls.push([x, 1, 0, 2 + (x - 2), 0]);
@@ -92,7 +94,7 @@ offMap.tilemap = {
 offMap.buildings = [];
 offMap.scenery = [
   makeProp('rug',        'pl-office-rug',        null, 336, 178, 4),
-  makeProp('doormat',    'pl-office-doormat',    null, 192, 302, 6),
+  makeProp('doormat',    'pl-office-doormat',    null, 192, 288, 6),
   makeProp('mail-shelf', 'pl-office-mail-shelf', null,  48,  98, 92),
   makeProp('coat-rack',  'pl-office-coat-rack',  null, 144,  88, 92),
   makeProp('lamp-w',     'pl-office-wall-lamp',  null, 176,  80, 92),

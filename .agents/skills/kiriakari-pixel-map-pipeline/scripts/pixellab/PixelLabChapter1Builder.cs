@@ -157,6 +157,86 @@ public static class PixelLabChapter1Builder {
         }
     }
 
+    static Bitmap BuildDoorwayTile(Bitmap hCap, Bitmap stoneTile, bool leftJamb, bool rightJamb) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        Color voidCol = Color.FromArgb(255, 11, 17, 30);
+        int leftEnd = leftJamb ? 4 : 0;
+        int rightStart = rightJamb ? 28 : 32;
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                if (y < 14) {
+                    if (x < leftEnd || x >= rightStart) {
+                        var c = hCap.GetPixel(Math.Min(x, hCap.Width - 1), Math.Min(y, hCap.Height - 1));
+                        if ((leftJamb && x == 3) || (rightJamb && x == 28))
+                            dst.SetPixel(x, y, Color.FromArgb(255, ClampByte(c.R * 0.42), ClampByte(c.G * 0.40), ClampByte(c.B * 0.38)));
+                        else if ((leftJamb && x == 2) || (rightJamb && x == 29))
+                            dst.SetPixel(x, y, Color.FromArgb(255, ClampByte(c.R * 1.10), ClampByte(c.G * 1.06), ClampByte(c.B * 0.98)));
+                        else
+                            dst.SetPixel(x, y, c);
+                    } else {
+                        int grain = ((x * 7 + y * 3) % 5) - 2;
+                        Color sill;
+                        if (y == 0)       sill = Color.FromArgb(255, 42, 27, 18);
+                        else if (y <= 2)  sill = Color.FromArgb(255, ClampByte(144 + grain * 2), ClampByte(102 + grain * 2), ClampByte(66 + grain));
+                        else if (y == 3)  sill = Color.FromArgb(255, 52, 34, 22);
+                        else if (y == 4)  sill = Color.FromArgb(255, 84, 57, 38);
+                        else if (y <= 7)  sill = Color.FromArgb(255, ClampByte(126 + grain * 2), ClampByte(88 + grain * 2), ClampByte(56 + grain));
+                        else if (y == 8)  sill = Color.FromArgb(255, 48, 31, 20);
+                        else if (y == 9)  sill = Color.FromArgb(255, 78, 52, 34);
+                        else if (y <= 11) sill = Color.FromArgb(255, ClampByte(106 + grain * 2), ClampByte(73 + grain), ClampByte(47 + grain));
+                        else if (y == 12) sill = Color.FromArgb(255, 40, 26, 18);
+                        else              sill = Color.FromArgb(255, 24, 20, 24);
+                        dst.SetPixel(x, y, sill);
+                    }
+                } else {
+                    var sc = stoneTile.GetPixel(x, y);
+                    double dy = (y - 14.0) / 17.0;
+                    double cx = leftJamb && rightJamb ? 15.5 : (leftJamb ? 28.0 : 4.0);
+                    double dx = Math.Abs(x - cx) / 28.0;
+                    double spill = Math.Max(0.0, 1.0 - dy * 1.15) * Math.Max(0.0, 1.0 - dx * 0.55);
+                    double r = sc.R * (0.94 - dy * 0.14) + spill * 46.0;
+                    double gg = sc.G * (0.94 - dy * 0.14) + spill * 30.0;
+                    double b = sc.B * (0.95 - dy * 0.10) + spill * 6.0;
+                    if (y == 14) { r *= 0.68; gg *= 0.68; b *= 0.72; }
+                    double edgeMix = 1.0;
+                    if (leftJamb && x == 0) edgeMix = 0.25;
+                    else if (leftJamb && x == 1) edgeMix = 0.62;
+                    else if (rightJamb && x == 31) edgeMix = 0.25;
+                    else if (rightJamb && x == 30) edgeMix = 0.62;
+                    dst.SetPixel(x, y, Color.FromArgb(255,
+                        ClampByte(voidCol.R + (r - voidCol.R) * edgeMix),
+                        ClampByte(voidCol.G + (gg - voidCol.G) * edgeMix),
+                        ClampByte(voidCol.B + (b - voidCol.B) * edgeMix)));
+                }
+            }
+        }
+        return dst;
+    }
+
+    static Bitmap BuildStoopFadeTile(Bitmap stoneTile, bool fadeLeft, bool fadeRight) {
+        var dst = new Bitmap(32, 32, PixelFormat.Format32bppArgb);
+        Color voidCol = Color.FromArgb(255, 11, 17, 30);
+        int[,] bayer4 = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
+        for (int y = 0; y < 32; y++) {
+            for (int x = 0; x < 32; x++) {
+                double vy = Math.Max(0.0, 1.0 - (y + 1.0) / 23.0);
+                double hx = 1.0;
+                if (fadeLeft && x < 6) hx = Math.Min(hx, (x + 0.5) / 6.0);
+                if (fadeRight && x > 25) hx = Math.Min(hx, (31.5 - x) / 6.0);
+                double raw = vy * hx * 0.84;
+                double dither = (bayer4[y & 3, x & 3] + 0.5) / 16.0;
+                double q = raw <= 0.04 ? 0.0 : Math.Floor(raw * 4.0 + dither) / 4.0;
+                q = Math.Max(0.0, Math.Min(0.82, q));
+                var sc = stoneTile.GetPixel(x, y);
+                dst.SetPixel(x, y, Color.FromArgb(255,
+                    ClampByte(voidCol.R + (sc.R * 0.82 - voidCol.R) * q),
+                    ClampByte(voidCol.G + (sc.G * 0.82 - voidCol.G) * q),
+                    ClampByte(voidCol.B + (sc.B * 0.88 - voidCol.B) * q)));
+            }
+        }
+        return dst;
+    }
+
     public static void BuildChapter1(string contentDir, string scratchDir,
         int[][] wangStoneMap, int[][] wangBallastMap, int[][] wangForestMap)
     {
@@ -216,9 +296,19 @@ public static class PixelLabChapter1Builder {
                     }
                 }
 
-                // Exact flush 14px room border beams & 14x14 corner posts (zero lintel overhang!)
+                // Exact flush 14px room border beams, 14x14 corner posts & seamless 2-tile doorway sill + stoop fade!
                 using (var hCap = Crop(wn, 0, 0, Math.Min(32, wn.Width), 14))
-                using (var vCap = Crop(ww, 0, 12, Math.Min(14, ww.Width), 32)) {
+                using (var vCap = Crop(ww, 0, 12, Math.Min(14, ww.Width), 32))
+                using (var stoneTile = Crop(offAtlas, 96, 64, 32, 32))
+                using (var doorL = BuildDoorwayTile(hCap, stoneTile, true, false))
+                using (var doorR = BuildDoorwayTile(hCap, stoneTile, false, true))
+                using (var fadeL = BuildStoopFadeTile(stoneTile, true, false))
+                using (var fadeR = BuildStoopFadeTile(stoneTile, false, true)) {
+                    g.DrawImage(doorL, 128, 64, 32, 32);        // [4,2] Doorway left sill + warm stoop
+                    g.DrawImage(doorR, 160, 64, 32, 32);        // [5,2] Doorway right sill + warm stoop
+                    g.DrawImage(fadeL, 192, 64, 32, 32);        // [6,2] Stoop fade left
+                    g.DrawImage(fadeR, 224, 64, 32, 32);        // [7,2] Stoop fade right
+
                     g.DrawImage(hCap, 0, 96 + 18, 32, 14);      // [0,3] Top beam (y=18..31)
                     g.DrawImage(hCap, 32, 96, 32, 14);          // [1,3] South beam (y=0..13)
                     g.DrawImage(vCap, 64 + 18, 96, 14, 32);     // [2,3] Left beam (x=18..31)

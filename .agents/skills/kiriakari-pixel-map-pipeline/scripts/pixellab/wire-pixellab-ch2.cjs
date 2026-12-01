@@ -264,9 +264,9 @@ for (let y = 3; y <= 8; y++) {
     }
   }
 }
-// Outdoor town cobblestone threshold outside single-tile doorway [6, 9..10]!
-wsFloor.push([6, 9, 0, 3, 2]);
-wsFloor.push([6, 10, 0, 3, 2]);
+// Seamless grooved wooden doorway threshold [6, 9] + Bayer-dithered rain stoop fade [6, 10]!
+wsFloor.push([6, 9, 0, 4, 2]);
+wsFloor.push([6, 10, 0, 5, 2]);
 
 // North walnut wall paneling (cols 1..10, rows 1..2) + rain-streaked shop window at [4..5, 1..2]!
 for (let x = 1; x <= 10; x++) {
@@ -305,6 +305,7 @@ wsMap.tilemap = {
 };
 wsMap.buildings = [];
 wsMap.scenery = [
+  makeProp('workshop-doormat',        'pl-ws-doormat',       null, 208, 286,  6),
   makeProp('workshop-wall-lamp-west', 'pl-office-wall-lamp', null,  48, 84, 92),
   makeProp('workshop-wall-lamp-east', 'pl-office-wall-lamp', null, 240, 84, 92),
   makeProp('workshop-pattern-board',  'pl-ws-pattern-board', null, 288, 86, 92)
