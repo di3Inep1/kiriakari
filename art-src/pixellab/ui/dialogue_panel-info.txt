@@ -1,0 +1,14 @@
+status: completed
+id: 9c700dc9-9fc2-4852-82cf-97a535dac438
+kind: template
+name: kiriakari-dialogue-panel
+size: 316x212px
+image: https://backblaze.pixellab.ai/file/pixellab-characters/ui/469beea8-dc1f-404e-af34-ee21d3d1fc47/9c700dc9-9fc2-4852-82cf-97a535dac438/full.png?t=1796111020617
+download: https://api.pixellab.ai/mcp/ui-assets/9c700dc9-9fc2-4852-82cf-97a535dac438/download
+zip: https://api.pixellab.ai/mcp/ui-assets/9c700dc9-9fc2-4852-82cf-97a535dac438/zip (the layout, every element and state PNG, metadata.json with names, kinds and 9-slices)
+9-slice: none
+not split yet: update_ui_asset(ui_asset_id="9c700dc9-9fc2-4852-82cf-97a535dac438", split=True) cuts these elements (template px, x,y width x height):
+  element: 0,0 316x212
+  pass split_boxes=[{"label", "x", "y", "width", "height"}, ...] to cut your own
+
+next: update_ui_asset(ui_asset_id="9c700dc9-9fc2-4852-82cf-97a535dac438", split=True) · update_ui_asset(ui_asset_id="9c700dc9-9fc2-4852-82cf-97a535dac438", nine_slice={"left": 4, "right": 4, "top": 4, "bottom": 4})

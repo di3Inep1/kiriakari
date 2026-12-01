@@ -1,0 +1,36 @@
+{
+  "group_id": "a8fb32a5-b6cd-4a30-8d3c-37a820e383d9",
+  "states": [
+    {
+      "character": {
+        "id": "a32d15e3-83e7-41b8-9357-d061671e743e",
+        "name": "Idle",
+        "prompt": "cute chibi 32-bit Japanese JRPG kind elderly grandmother, silver-grey hair tied in a neat bun, warm mustard-amber knitted scarf around neck, dark indigo patterned traditional kimono with cream obi sash, warm smiling closed-eyes expression, crisp dark pixel outlines",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-01T07:25:01.228510+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-01T07:30:14.211025"
+}

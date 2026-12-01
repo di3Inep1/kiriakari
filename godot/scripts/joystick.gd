@@ -5,6 +5,8 @@ extends Control
 # - Tighter hysteresis (0.92) prevents sticky overshooting when turning into 1-tile doorways.
 # - Pressing inside the control ring steers immediately from the fixed ring center;
 #   pressing outside in the lower-left grab band anchors cleanly under the thumb.
+const STICK_BASE := preload("res://content/pl-ui-stick-base.png")
+const STICK_KNOB := preload("res://content/pl-ui-stick-knob.png")
 const DEAD_ZONE := .18      # of radius; crisp dead zone so neutral taps don't drift
 const TRAVEL := .36         # knob travel as a share of the radius
 const HYSTERESIS := .92     # crisp 4-way turn response without diagonal flicker
@@ -21,6 +23,7 @@ var floating := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	origin = home()
 
 func home() -> Vector2:
@@ -37,42 +40,22 @@ func _draw() -> void:
 	var active := finger >= 0 or mouse_held
 	var radius := size.x * .47
 	var center := origin if active else home()
-	# Soft outer shadow halo
-	draw_circle(center + Vector2(0, 2), radius + 5.0, Color("#040b1070"), true, -1.0, true)
-	# Nocturnal indigo glass dial base
-	draw_circle(center, radius, Color("#0c1a24dd" if active else "#0c1a24b8"), true, -1.0, true)
-	# Subtle inner recessed ring
-	draw_arc(center, radius - 5.5, 0, TAU, 48, Color("#c8a46426"), 1.0, true)
-	# Highlight active cardinal sector wedge when steering
+	draw_circle(center + Vector2(0, 2), radius + 3.0, Color("#040b1070"), true, -1.0, true)
+	var base_rect := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+	draw_texture_rect(STICK_BASE, base_rect, false, Color(1, 1, 1, 0.96 if active else 0.84))
 	if direction != Vector2i.ZERO:
 		var base_angle := Vector2(direction).angle()
 		var wedge := PackedVector2Array([center])
 		for step: int in range(13):
 			var a := base_angle - PI * .22 + (PI * .44) * float(step) / 12.0
-			wedge.append(center + Vector2.from_angle(a) * (radius - 2.0))
-		draw_colored_polygon(wedge, Color("#dfba7638"))
-		draw_arc(center, radius - 1.2, base_angle - PI * .22, base_angle + PI * .22, 16, Color("#f0cf88d8"), 2.2, true)
-	# Subtle crosshairs dividing 4 cardinal zones
-	for diag: float in [PI * .25, PI * .75, -PI * .25, -PI * .75]:
-		var dir_v := Vector2.from_angle(diag)
-		draw_line(center + dir_v * (radius * .46), center + dir_v * (radius - 4.0), Color("#b99a6222"), 1.0, true)
-	# Outer antique-brass rim
-	draw_arc(center, radius - 1.0, 0, TAU, 64, Color("#d4b170b0" if active else "#b4935b78"), 1.4, true)
-	# Cardinal chevrons — active direction lights up warm lantern gold
-	for axis: Vector2i in StoryRules.DIRECTIONS:
-		var is_dir := direction == axis
-		var tip := center + Vector2(axis) * (radius * .79)
-		var side := Vector2(axis.y, -axis.x) * (4.0 if is_dir else 3.2)
-		var col := Color("#ffe5a6") if is_dir else Color("#c9b08090")
-		draw_polyline(PackedVector2Array([tip - Vector2(axis) * 3.5 - side, tip, tip - Vector2(axis) * 3.5 + side]),
-			col, 1.8 if is_dir else 1.2, true)
-	# Tactile thumb puck (dark obsidian glass core + warm brass bevel)
+			wedge.append(center + Vector2.from_angle(a) * (radius - 4.0))
+		draw_colored_polygon(wedge, Color("#dfba763c"))
+		draw_arc(center, radius - 2.0, base_angle - PI * .22, base_angle + PI * .22, 16, Color("#ffe5a6e0"), 2.0, true)
 	var knob_pos := center + offset
 	var knob_r := radius * .36
-	draw_circle(knob_pos + Vector2(0, 2), knob_r, Color("#03090d75"), true, -1.0, true)
-	draw_circle(knob_pos, knob_r, Color("#243942" if active else "#192b33"), true, -1.0, true)
-	draw_circle(knob_pos, knob_r * .52, Color("#d4b27248" if active else "#b4935b24"), true, -1.0, true)
-	draw_arc(knob_pos, knob_r - .5, 0, TAU, 36, Color("#f0cf88e8" if active else "#cfa968aa"), 1.5, true)
+	draw_circle(knob_pos + Vector2(0, 2), knob_r * .92, Color("#03090d80"), true, -1.0, true)
+	var knob_rect := Rect2(knob_pos - Vector2.ONE * knob_r, Vector2.ONE * knob_r * 2.0)
+	draw_texture_rect(STICK_KNOB, knob_rect, false, Color(1.12, 1.08, 0.98, 1.0) if active else Color(0.94, 0.94, 0.96, 0.94))
 
 func clear() -> void:
 	pending = Vector2i.ZERO

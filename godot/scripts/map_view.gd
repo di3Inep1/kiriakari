@@ -306,6 +306,37 @@ func draw_water(map: Dictionary) -> void:
 	water_material = shimmer
 	ripples.material = shimmer
 
+func build_tilemap_layers(map: Dictionary) -> void:
+	var tm: Dictionary = map.tilemap
+	var tsize := int(tm.get("tile_size", 32))
+	var tile_set := TileSet.new()
+	tile_set.tile_size = Vector2i(tsize, tsize)
+	for src_entry: Dictionary in tm.sources:
+		var src_id := int(src_entry.id)
+		var tex: Texture2D = load("res://content/" + str(src_entry.atlas) + ".png")
+		var atlas_src := TileSetAtlasSource.new()
+		atlas_src.texture = tex
+		atlas_src.texture_region_size = Vector2i(tsize, tsize)
+		var cols := floori(tex.get_width() / float(tsize))
+		var rows := floori(tex.get_height() / float(tsize))
+		for ay: int in range(rows):
+			for ax: int in range(cols):
+				atlas_src.create_tile(Vector2i(ax, ay))
+		tile_set.add_source(atlas_src, src_id)
+	for layer_entry: Dictionary in tm.layers:
+		var layer_node := TileMapLayer.new()
+		layer_node.name = "TileLayer_" + str(layer_entry.get("name", "Base"))
+		layer_node.tile_set = tile_set
+		layer_node.z_index = int(layer_entry.get("z", -4))
+		layer_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		for cell_data: Array in layer_entry.cells:
+			layer_node.set_cell(
+				Vector2i(int(cell_data[0]), int(cell_data[1])),
+				int(cell_data[2]),
+				Vector2i(int(cell_data[3]), int(cell_data[4]))
+			)
+		world.add_child(layer_node)
+
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable) -> void:
 	var state: Dictionary = rules.state
 	if state.zone != current_zone_id:
@@ -319,8 +350,11 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	markers.clear()
 	map_size = Vector2(map.width, map.height) * TILE
 	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
-	var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
-	sprite(ground, Vector2.ZERO, -2.0)
+	if map.has("tilemap"):
+		build_tilemap_layers(map)
+	else:
+		var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
+		sprite(ground, Vector2.ZERO, -2.0)
 	draw_water(map)
 	for entries: Array in [map.scenery, map.buildings]:
 		for asset: Dictionary in entries:

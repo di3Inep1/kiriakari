@@ -10,6 +10,15 @@ const GOLD_BRIGHT := Color("#f2d699")
 const SLATE_BG := Color("#0c1a23f0")
 const SLATE_PANEL := Color("#0b1822f4")
 const TITLE := preload("res://content/title.png")
+const UI_PANEL := preload("res://content/pl-ui-panel.png")
+const UI_BTN_SLATE := preload("res://content/pl-ui-btn-slate.png")
+const UI_BTN_AMBER := preload("res://content/pl-ui-btn-amber.png")
+const UI_PLAQUE := preload("res://content/pl-ui-plaque.png")
+const UI_SLOT := preload("res://content/pl-ui-slot.png")
+const UI_ORB_INSPECT := preload("res://content/pl-ui-orb-inspect.png")
+const UI_ORB_IDLE := preload("res://content/pl-ui-orb-idle.png")
+const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
+const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
 
 class OrnateFrame extends Control:
 	var accent := Color("#d4b17088")
@@ -79,18 +88,19 @@ func _ready() -> void:
 	theme.set_color("font_hover_color", "Button", GOLD_BRIGHT)
 	theme.set_color("font_pressed_color", "Button", GOLD_BRIGHT)
 	theme.set_color("font_disabled_color", "Button", Color("#8c9699b8"))
-	theme.set_stylebox("normal", "Button", skin(Color("#10222de8"), Color("#b8955a78"), 8, 9, 1, 3))
-	theme.set_stylebox("hover", "Button", skin(Color("#1c3442f2"), Color("#dfc083b8"), 8, 9, 1, 4))
-	theme.set_stylebox("pressed", "Button", skin(Color("#2a4245f8"), Color("#f2d699e0"), 8, 9, 2, 2))
-	theme.set_stylebox("disabled", "Button", skin(Color("#0d1820b8"), Color("#6b797e42"), 8, 9, 1, 0))
-	theme.set_stylebox("focus", "Button", skin(Color("#223a44f0"), Color("#e6c484c8"), 8, 9, 1, 3))
+	theme.set_stylebox("normal", "Button", tex_skin(UI_BTN_SLATE, 8, 12, 7, Color(1, 1, 1, 0.96)))
+	theme.set_stylebox("hover", "Button", tex_skin(UI_BTN_SLATE, 8, 12, 7, Color(1.18, 1.14, 1.04, 1.0)))
+	theme.set_stylebox("pressed", "Button", tex_skin(UI_BTN_AMBER, 8, 12, 7, Color(1.06, 1.02, 0.96, 1.0)))
+	theme.set_stylebox("disabled", "Button", tex_skin(UI_BTN_SLATE, 8, 12, 7, Color(0.62, 0.66, 0.70, 0.72)))
+	theme.set_stylebox("focus", "Button", tex_skin(UI_BTN_SLATE, 8, 12, 7, Color(1.14, 1.10, 1.02, 1.0)))
 	root.theme = theme
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	fill(root, play)
 
-	# Top-left nocturnal brass area plaque
+	# Top-left nocturnal brass area plaque (PixelLab 9-slice)
 	var area_plate := PanelContainer.new()
 	area_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0a1620d4"), Color("#c8a46484"), 10, 14, 6))
+	area_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 6))
 	play.add_child(area_plate)
 	area_plate.position = Vector2(18, 14)
 	var area_row := HBoxContainer.new()
@@ -108,14 +118,14 @@ func _ready() -> void:
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(area)
 
-	# Top-right compact utility pills
-	var bag_btn := button_on(play, "背包", "bag", Vector2(62, 40), Vector2(-146, 14), Control.PRESET_TOP_RIGHT)
-	var journal_btn := button_on(play, "手记", "journal", Vector2(62, 40), Vector2(-76, 14), Control.PRESET_TOP_RIGHT)
+	# Top-right compact utility pills (PixelLab 9-slice)
+	var bag_btn := button_on(play, "背包", "bag", Vector2(66, 40), Vector2(-152, 14), Control.PRESET_TOP_RIGHT)
+	var journal_btn := button_on(play, "手记", "journal", Vector2(66, 40), Vector2(-78, 14), Control.PRESET_TOP_RIGHT)
 	for top_btn: Button in [bag_btn, journal_btn]:
 		top_btn.add_theme_font_size_override("font_size", 15)
-		top_btn.add_theme_stylebox_override("normal", skin(Color("#0c1b25d8"), Color("#c8a46482"), 10, 6, 1, 4))
-		top_btn.add_theme_stylebox_override("hover", skin(Color("#19303de8"), Color("#e8c888c0"), 10, 6, 1, 4))
-		top_btn.add_theme_stylebox_override("pressed", skin(Color("#2a4245f2"), Color("#f2d699e0"), 10, 6, 1, 2))
+		top_btn.add_theme_stylebox_override("normal", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1, 1, 1, 0.94)))
+		top_btn.add_theme_stylebox_override("hover", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1.20, 1.15, 1.05, 1.0)))
+		top_btn.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 8, 5, Color(1.08, 1.04, 0.96, 1.0)))
 
 	# Bottom-left responsive virtual stick
 	play.add_child(stick)
@@ -123,23 +133,26 @@ func _ready() -> void:
 	stick.position += Vector2(20, -138)
 	stick.size = Vector2(118, 118)
 
-	# Bottom-right round tactile action buttons
-	phase = button_on(play, "引灯", "phase", Vector2(64, 64), Vector2(-168, -94), Control.PRESET_BOTTOM_RIGHT)
-	inspect = button_on(play, "调查", "inspect", Vector2(78, 78), Vector2(-90, -110), Control.PRESET_BOTTOM_RIGHT)
-	phase.add_theme_font_size_override("font_size", 16)
-	inspect.add_theme_font_size_override("font_size", 18)
+	# Bottom-right round tactile PixelLab medallion buttons
+	phase = button_on(play, "引灯", "phase", Vector2(66, 66), Vector2(-170, -96), Control.PRESET_BOTTOM_RIGHT)
+	inspect = button_on(play, "调查", "inspect", Vector2(80, 80), Vector2(-92, -112), Control.PRESET_BOTTOM_RIGHT)
+	for orb_btn: Button in [phase, inspect]:
+		orb_btn.add_theme_color_override("font_outline_color", Color("#050c12f0"))
+		orb_btn.add_theme_constant_override("outline_size", 4)
+	phase.add_theme_font_size_override("font_size", 15)
+	inspect.add_theme_font_size_override("font_size", 17)
 	set_phase_visual(false, false)
 	set_inspect_visual(false, "调查")
 
-	# Bottom-center focused target badge (auto-hides when empty)
+	# Bottom-center focused target badge (PixelLab 9-slice)
 	hint_plate = PanelContainer.new()
 	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0a1620d8"), Color("#c8a4648a"), 13, 14, 4))
+	hint_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 5))
 	play.add_child(hint_plate)
 	hint_plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hint_plate.offset_left = -110
-	hint_plate.offset_right = 110
-	hint_plate.offset_top = -46
+	hint_plate.offset_left = -114
+	hint_plate.offset_right = 114
+	hint_plate.offset_top = -48
 	hint_plate.offset_bottom = -16
 	hint_plate.hide()
 	hint = text_label("", 14, GOLD_BRIGHT)
@@ -148,10 +161,10 @@ func _ready() -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_plate.add_child(hint)
 
-	# Top-center atmospheric notification ribbon (auto-hides when empty)
+	# Top-center atmospheric notification ribbon (PixelLab 9-slice)
 	toast_plate = PanelContainer.new()
 	toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_plate.add_theme_stylebox_override("panel", pill_skin(Color("#0b1822e0"), Color("#d4b17096"), 10, 14, 5))
+	toast_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 6))
 	play.add_child(toast_plate)
 	toast_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
 	toast_plate.offset_left = 186
@@ -183,14 +196,11 @@ func set_phase_visual(lit: bool, is_echo: bool) -> void:
 	var base := Color.WHITE if lit else Color(0.76, 0.80, 0.84, 0.82)
 	phase.set_meta("base_modulate", base)
 	phase.modulate = base
-	var normal_bg := Color("#4c371be8") if is_echo else (Color("#162c38e6") if lit else Color("#0c1820c8"))
-	var normal_edge := Color("#f2ce85e8") if is_echo else (Color("#cfa968b0") if lit else Color("#8a7c6066"))
-	var hover_bg := Color("#614722f2") if is_echo else Color("#203a47f0")
-	var press_bg := Color("#745529f8") if is_echo else Color("#2d4a52f5")
-	phase.add_theme_stylebox_override("normal", round_skin(normal_bg, normal_edge, 34, 2 if is_echo else 1, 5))
-	phase.add_theme_stylebox_override("hover", round_skin(hover_bg, Color("#f2d699e0"), 34, 2, 5))
-	phase.add_theme_stylebox_override("pressed", round_skin(press_bg, GOLD_BRIGHT, 34, 2, 2))
-	phase.add_theme_stylebox_override("disabled", round_skin(Color("#0d1820a8"), Color("#6b797e40"), 34, 1, 0))
+	var orb_tex: Texture2D = UI_ORB_ECHO if is_echo else UI_ORB_PRESENT
+	phase.add_theme_stylebox_override("normal", orb_skin(orb_tex, Color.WHITE))
+	phase.add_theme_stylebox_override("hover", orb_skin(orb_tex, Color(1.16, 1.12, 1.04, 1.0)))
+	phase.add_theme_stylebox_override("pressed", orb_skin(orb_tex, Color(0.90, 0.88, 0.84, 1.0)))
+	phase.add_theme_stylebox_override("disabled", orb_skin(UI_ORB_IDLE, Color(0.75, 0.78, 0.82, 0.72)))
 
 func set_inspect_visual(active: bool, label_text: String) -> void:
 	inspect.text = label_text
@@ -198,14 +208,14 @@ func set_inspect_visual(active: bool, label_text: String) -> void:
 	inspect.set_meta("base_modulate", Color.WHITE)
 	inspect.modulate = Color.WHITE
 	if active:
-		inspect.add_theme_color_override("font_color", Color("#fff4d6"))
-		inspect.add_theme_stylebox_override("normal", round_skin(Color("#4c381de8"), Color("#e6c37ee8"), 40, 2, 6))
-		inspect.add_theme_stylebox_override("hover", round_skin(Color("#634925f4"), GOLD_BRIGHT, 40, 2, 7))
-		inspect.add_theme_stylebox_override("pressed", round_skin(Color("#78592cf8"), Color("#fff0c2"), 40, 2, 3))
+		inspect.add_theme_color_override("font_color", Color("#fff6de"))
+		inspect.add_theme_stylebox_override("normal", orb_skin(UI_ORB_INSPECT, Color.WHITE))
+		inspect.add_theme_stylebox_override("hover", orb_skin(UI_ORB_INSPECT, Color(1.16, 1.12, 1.04, 1.0)))
+		inspect.add_theme_stylebox_override("pressed", orb_skin(UI_ORB_INSPECT, Color(0.90, 0.88, 0.84, 1.0)))
 	else:
 		inspect.add_theme_color_override("font_color", Color("#9aa6aa99"))
-		inspect.add_theme_stylebox_override("normal", round_skin(Color("#0c1820b8"), Color("#7c878c48"), 40, 1, 2))
-	inspect.add_theme_stylebox_override("disabled", round_skin(Color("#0c1820a8"), Color("#6f7b803e"), 40, 1, 0))
+		inspect.add_theme_stylebox_override("normal", orb_skin(UI_ORB_IDLE, Color(0.88, 0.90, 0.94, 0.84)))
+	inspect.add_theme_stylebox_override("disabled", orb_skin(UI_ORB_IDLE, Color(0.82, 0.85, 0.88, 0.76)))
 
 func update_safe_area() -> void:
 	if not OS.has_feature("android"):
@@ -219,6 +229,27 @@ func update_safe_area() -> void:
 	root.offset_top = safe.position.y * ratio.y
 	root.offset_right = (safe.end.x - display.x) * ratio.x
 	root.offset_bottom = (safe.end.y - display.y) * ratio.y
+
+static func tex_skin(tex: Texture2D, margin: int, pad_x: int, pad_y: int,
+	tint_col := Color.WHITE) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = tex
+	box.modulate_color = tint_col
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_texture_margin(side, margin)
+	box.set_content_margin(SIDE_LEFT, pad_x)
+	box.set_content_margin(SIDE_RIGHT, pad_x)
+	box.set_content_margin(SIDE_TOP, pad_y)
+	box.set_content_margin(SIDE_BOTTOM, pad_y)
+	return box
+
+static func orb_skin(tex: Texture2D, tint_col := Color.WHITE) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	box.texture = tex
+	box.modulate_color = tint_col
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		box.set_content_margin(side, 4)
+	return box
 
 static func skin(background: Color, edge: Color, radius: int, padding: int,
 	border := 1, shadow := 0) -> StyleBoxFlat:
@@ -418,10 +449,8 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	card.offset_bottom = -8 if dialogue else -12
 
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", skin(
-		Color("#0a1721f0") if dialogue else SLATE_PANEL,
-		Color("#d2ae6cc8") if dialogue else Color("#b8955aa8"),
-		10, 13 if dialogue else 15, 2 if dialogue else 1, 8))
+	bg.add_theme_stylebox_override("panel", tex_skin(
+		UI_PANEL, 22, 18 if dialogue else 20, 15 if dialogue else 18))
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 
@@ -437,25 +466,18 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		bg.add_child(split)
 		var portrait_box := PanelContainer.new()
 		portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		portrait_box.add_theme_stylebox_override("panel", skin(Color("#07121a"), Color("#dfc083cc"), 7, 3, 2, 4))
+		portrait_box.add_theme_stylebox_override("panel", tex_skin(UI_SLOT, 10, 4, 4))
 		split.add_child(portrait_box)
 		var avatar := TextureRect.new()
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(72, 72)
-		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		avatar.custom_minimum_size = Vector2(76, 76)
+		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		portrait_box.add_child(avatar)
 		split.add_child(structure)
 	else:
 		bg.add_child(structure)
-
-	# Decorative inner brass frame & corner brackets cleanly positioned 5px inside card border
-	var frame := OrnateFrame.new()
-	frame.accent = Color("#dfc083a8" if dialogue else "#c8a46482")
-	frame.inset = 5.0
-	frame.corner = 9.0
-	fill(card, frame)
 
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 10)
@@ -471,8 +493,8 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		avatar.texture = portrait
 		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(40, 40)
-		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		avatar.custom_minimum_size = Vector2(44, 44)
+		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		header.add_child(avatar)
 	var heading := text_label(title, 17 if dialogue else 21, GOLD_BRIGHT)
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -531,13 +553,13 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 		result.custom_minimum_size.x = 110
 		footer.show()
 		if caption in ["继续", "确认", "使用"]:
-			result.add_theme_stylebox_override("normal", skin(Color("#4c381de8"), Color("#e2be79d8"), 8, 7, 1, 3))
-			result.add_theme_stylebox_override("hover", skin(Color("#634925f4"), GOLD_BRIGHT, 8, 7, 1, 4))
-			result.add_theme_stylebox_override("pressed", skin(Color("#78592cf8"), Color("#fff0c2"), 8, 7, 2, 2))
+			result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 7))
+			result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 7, Color(1.16, 1.12, 1.04, 1.0)))
+			result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, 7, Color(0.92, 0.90, 0.86, 1.0)))
 	if destination.get_meta("title_actions", false) and destination.get_child_count() == 0:
-		result.add_theme_stylebox_override("normal", skin(Color("#543f21f0"), Color("#dfb872e8"), 8, 9, 2, 5))
-		result.add_theme_stylebox_override("hover", skin(Color("#6d522bf5"), GOLD_BRIGHT, 8, 9, 2, 5))
-		result.add_theme_stylebox_override("pressed", skin(Color("#806133f8"), Color("#fff0c2"), 8, 9, 2, 2))
+		result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 9))
+		result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(1.16, 1.12, 1.04, 1.0)))
+		result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(0.92, 0.90, 0.86, 1.0)))
 	destination.add_child(result)
 	return result
 
@@ -553,11 +575,11 @@ func illustration(art: Texture2D, height: float) -> void:
 func item_slot(grid: GridContainer, caption: String, art: Texture2D, open_item: Callable) -> void:
 	var slot := Button.new()
 	slot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slot.custom_minimum_size.y = 76
+	slot.custom_minimum_size.y = 78
 	slot.tooltip_text = caption
-	slot.add_theme_stylebox_override("normal", skin(Color("#0d1e28e6"), Color("#b8955a6e"), 8, 6, 1, 2))
-	slot.add_theme_stylebox_override("hover", skin(Color("#19313ef2"), Color("#e2be79c8"), 8, 6, 1, 3))
-	slot.add_theme_stylebox_override("pressed", skin(Color("#2a4245f8"), GOLD_BRIGHT, 8, 6, 2, 1))
+	slot.add_theme_stylebox_override("normal", tex_skin(UI_SLOT, 10, 6, 6, Color(1, 1, 1, 0.96)))
+	slot.add_theme_stylebox_override("hover", tex_skin(UI_SLOT, 10, 6, 6, Color(1.18, 1.14, 1.04, 1.0)))
+	slot.add_theme_stylebox_override("pressed", tex_skin(UI_SLOT, 10, 6, 6, Color(1.26, 1.20, 1.06, 1.0)))
 	slot.pressed.connect(open_item)
 	grid.add_child(slot)
 	var stack := VBoxContainer.new()

@@ -1,0 +1,36 @@
+{
+  "group_id": "4303065e-a5f5-4350-9042-741fc6949c9b",
+  "states": [
+    {
+      "character": {
+        "id": "65c1bae9-e21e-48be-905a-519d25fdca0d",
+        "name": "Idle",
+        "prompt": "cute chibi 32-bit Japanese JRPG young train stationmaster man, short dark hair, dark navy peaked railway conductor cap with gold badge, dark navy double-breasted station uniform jacket with brass buttons and gold shoulder cord, dark navy trousers, dark shoes, calm expression, crisp dark pixel outlines",
+        "size": {
+          "width": 48,
+          "height": 48
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-01T07:20:29.157328+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {}
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-01T07:30:12.215767"
+}

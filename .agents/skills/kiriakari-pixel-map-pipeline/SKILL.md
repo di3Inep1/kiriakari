@@ -13,6 +13,11 @@ description: >-
 This skill encodes Kiriakari's battle-tested **Dual-Mode Strict 32px-Grid Pixel Map Pipeline** that guarantees `0.000°` horizontal / `90.000°` vertical architecture, zero mixels, zero perspective slant, and pixel-locked stateful overlays.
 
 ### Choose the Right Architecture Mode First
+- **Mode P — PixelLab MCP + Godot 4.7 Native `TileMapLayer` *(PREFERRED for all new / refurbished zones, characters and UI — Chapter 1 `station` + `station-office` reference implementation)***:
+  - All art is drawn natively on the pixel grid by the PixelLab MCP server (`pixellab`, Tier 2 subscription; token lives only in `~/.gemini/config/mcp_config.json`, never in the repo). Zero diffusion downsampling → zero blur.
+  - Ground = real `TileSet` + `TileSetAtlasSource` + `TileMapLayer` nodes built from `map.tilemap` in `world.json` (`MapView.build_tilemap_layers()`); no baked `<zone>-ground.png` needed.
+  - Full recipe, sizing rules and scripts: [references/pixellab-workflow.md](./references/pixellab-workflow.md) + `scripts/pixellab/`.
+  - Modes A/B below remain the fallback for zones not yet migrated (Zones 2–9 still use `<zone>-ground.png`).
 - **Mode A — Hybrid Modular-Core + Holistic-Wilderness Architecture *(REQUIRED for ALL Exteriors & Large Maps `≥ 18×16`, e.g. `station`, `town`, `shrine`, `archive`, `tower-trail`, `river`)***:
   - **Playable & Structural Core = Strict `0°/90°` Modular `32×32` Tileset**: AI whole-image generation on large maps introduces subtle 1-point perspective slant on roads/stairs/railings. Always assemble walkable platforms, roads, staircases, rails, curbs, and modular fence bays **strictly from seamless `32×32` (`12×8` atlas) modular tiles** + exact integer-tile snapped architecture and mirror-symmetrical gate/lantern pairs (`0.000°` horizontal, `90.000°` vertical, zero trapezoid tilt).
   - **Non-Walkable Scenic/Wilderness Backdrop = Holistic Continuous Generation**: Never force large non-walkable natural scenery (distant misty mountains, towering forest borders, sprawling grassy hillsides, boulders, sky-reflecting puddles, flowering embankments) into repeating `32×32` tiles! Generate those non-playable wild zones holistically as continuous rain-night pixel art (`fallback-image-gen` + blueprint + cross-domain style anchor) so the world breathes organically with zero grass/tree repetition.

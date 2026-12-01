@@ -1,0 +1,30 @@
+status: completed
+id: d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41
+name: 1). horizontal steel railway rail and wooden sleep
+description: 1). horizontal steel railway rail and wooden sleepers on dark wet gravel ballast 2). horizontal stone platform edge with bright yellow tactile warning strip 3). straight vertical 90-degree dark slate stone staircase center step treads wet with rain 4). straight vertical 90-degree stone staircase left stone curb border 5). straight vertical 90-degree stone staircase right stone curb border 6). rain-rippled puddle on dark indigo-slate flagstone 7). rain-rippled sky-reflecting puddle on dark midnight grass 8). dark wet crushed gravel ballast stones, crisp 32-bit SNES/PS1 Japanese retro JRPG pixel art, rainy midnight deep indigo-slate atmosphere with warm amber lantern glow, sharp colored dark pixel outlines, strictly orthographic 0-degree horizontal and 90-degree vertical geometry, zero blur
+type: square_topdown
+size: 32x32px
+kind: tiles
+variations: 16
+view: top-down
+download: https://api.pixellab.ai/mcp/tiles-pro/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/download
+seed: 0
+charged: 10 generations
+
+storage_urls:
+  tile_0: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_0.png
+  tile_1: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_1.png
+  tile_2: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_2.png
+  tile_3: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_3.png
+  tile_4: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_4.png
+  tile_5: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_5.png
+  tile_6: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_6.png
+  tile_7: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_7.png
+  tile_8: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_8.png
+  tile_9: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_9.png
+  tile_10: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_10.png
+  tile_11: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_11.png
+  tile_12: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_12.png
+  tile_13: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_13.png
+  tile_14: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_14.png
+  tile_15: https://backblaze.pixellab.ai/file/pixellab-tiles/469beea8-dc1f-404e-af34-ee21d3d1fc47/d1aa9919-cfd7-4d35-bcc0-7c7be23ccb41/tile_15.png

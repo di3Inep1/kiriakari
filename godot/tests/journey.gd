@@ -83,6 +83,8 @@ func run() -> void:
 		"Pressing unlit lantern shows guidance instead of failing silently")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 1.0),
 		"Outdoor station enables rain-night drizzle shader")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Outdoor station renders via native Godot 4.7 TileMapLayer nodes")
 	await screenshot("station")
 
 	game._process(.1)
@@ -112,6 +114,8 @@ func run() -> void:
 		"Office furniture solids and open staff/lounge aisles match the room layout")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor station office disables outdoor rain shader")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Indoor station office renders via native Godot 4.7 TileMapLayer nodes")
 	game._process(.35)
 	await screenshot("station-office")
 	# Walking into the doorway must leave the room without pressing 调查.

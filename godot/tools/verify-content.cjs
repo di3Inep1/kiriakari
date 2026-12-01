@@ -68,10 +68,25 @@ function checkMaps(world) {
       const bad = map.water.filter((cell) => !(Number(cell) >= 0 && Number(cell) < width * height));
       if (bad.length) fail(where + ' 的 water 有 ' + bad.length + ' 个格子越界');
     }
-    const ground = 'content/' + zone + '-ground.png';
-    if (!has(ground)) fail(where + ' 缺少地面图 ' + ground);
-
     const arts = new Set();
+    if (map.tilemap && typeof map.tilemap === 'object') {
+      const sources = Array.isArray(map.tilemap.sources) ? map.tilemap.sources : [];
+      if (!sources.length) fail(where + '.tilemap.sources 不能为空');
+      for (const src of sources) {
+        if (!src || typeof src.atlas !== 'string' || !src.atlas) {
+          fail(where + '.tilemap.sources 缺少 atlas');
+        } else {
+          arts.add(src.atlas);
+        }
+      }
+      if (!Array.isArray(map.tilemap.layers) || !map.tilemap.layers.length) {
+        fail(where + '.tilemap.layers 不能为空');
+      }
+    } else {
+      const ground = 'content/' + zone + '-ground.png';
+      if (!has(ground)) fail(where + ' 缺少地面图 ' + ground);
+    }
+
     for (const group of ['scenery', 'buildings', 'props']) {
       const entries = map[group];
       if (!entries) continue;
@@ -284,7 +299,13 @@ function checkUnusedAssets(world) {
   const proj = fs.readFileSync(path.join(root, 'project.godot'), 'utf8');
   for (const m of proj.matchAll(/res:\/\/content\/([A-Za-z0-9_.-]+)/g)) used.add(m[1]);
   for (const [zone, map] of Object.entries(world.maps || {})) {
-    used.add(zone + '-ground.png');
+    if (map.tilemap && Array.isArray(map.tilemap.sources)) {
+      for (const src of map.tilemap.sources) {
+        if (src && src.atlas) used.add(src.atlas + '.png');
+      }
+    } else {
+      used.add(zone + '-ground.png');
+    }
     for (const group of ['scenery', 'buildings', 'props']) {
       for (const asset of (map[group] || [])) {
         if (asset && asset.art) used.add(asset.art + '.png');
