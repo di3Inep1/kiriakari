@@ -35,7 +35,7 @@
 ## 3. Hard-Won Pitfalls (DO NOT REPEAT)
 
 1. **Never generate 20 furniture sprites separately** on transparent sheets and stamp onto a shell — causes inconsistent eye-level vs top-down perspective and mixed pixel density ("mixels").
-2. **Never pass an old layout of the same interior as Image 2** during `/images/edits` — the model overrides your blueprint grid with the old freehand furniture coordinates. Pair ONLY `Image 1 = blueprint` + `Image 2 = exterior style anchor`.
+2. **Cross-Domain Style Anchor Rule (NEVER pass same-scene-type art as Image 2)** — passing an exterior station concept mockup alongside an exterior station blueprint caused landmarks (ticket gate, lamps, railing, doorway) to drift 1–2 tiles off-grid. Always pair **Interior Blueprint + Exterior Style Anchor** OR **Exterior Blueprint + Interior Style Anchor** (e.g., `office_v5_strict_clean.png`, which already contains wet blue flagstones, rain, hydrangeas, cedar wood, lamps, clock, and Kanji with zero competing exterior layout!). Reject any generation with `> 0.25 tile` landmark drift instead of shifting `world.json` to chase drifted art.
 3. **Never skip blueprint insets** — without `6px` inset margins at `96px/tile`, rendered bevels/outlines bleed 8–12px into adjacent 1-tile aisles.
 4. **Protect script-preloaded PNGs during asset pruning** — `godot/scripts/puzzle_panel.gd` preloads `res://content/interior-native-32-192-576.png` directly in script (not in `world.json`). Always scan both `world.json` and `godot/scripts/*.gd`.
 5. **GDScript 4.7 strict type inference** — never use `:=` when assigning from an untyped variable (e.g., `var cam: Vector2 = game.map.camera.position`) or calling Variant-returning `abs()` (use `absi()` / `absf()`).

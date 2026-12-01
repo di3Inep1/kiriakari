@@ -39,8 +39,9 @@ Generate the entire map/room as **ONE unified 32-bit orthographic 3/4 artwork** 
 
 1. Write a strict spatial-lock prompt file referencing:
    - **IMAGE 1** = `<blueprint.png>` (strict pixel-for-pixel spatial lock: obey every colored box, remove ALL cyan grid lines, box borders, and English labels, draw ZERO characters/people, keep every open floor tile clean, use **Japanese Kanji** for in-world signage such as `霧灯線` / `霧灯`).
-   - **IMAGE 2** = Style/palette anchor ONLY (e.g., exterior style mockup matching `docs/ART-BIBLE.md`).
-   - **NEVER pass an old layout of the same room as IMAGE 2**, or the model will copy the old freehand furniture coordinates and break the grid.
+   - **IMAGE 2** = Cross-domain style/palette anchor ONLY (e.g., when generating an **interior** blueprint, pass an approved **exterior** master; when generating an **exterior** blueprint, pass an approved **interior** master such as `office_v5_strict_clean.png`!).
+   - **NEVER pass an image of the same scene type with a different layout as IMAGE 2** (not even an approved concept mockup of the same exterior/interior!), or the model will pull landmarks 1–2 tiles off your blueprint grid!
+   - **HARD QUANTITATIVE GATE**: Every major landmark (walls, doorways, railings, gates, benches, lamps, signs, toolboxes) MUST stay within `≤ 0.25 tile` of its blueprint rectangle. Never "adapt world.json to chase drifted art" — fix the reference/blueprint and regenerate until the art obeys the blueprint!
 2. Generate the clean master (`--size auto --quality high`). Use the built-in `image-generator` subagent, or fall back seamlessly to the `fallback-image-gen` skill (`APIKEY.FUN` / `gpt-image-2.6-flare` via `/v1/images/edits`) if the built-in image quota returns HTTP `429 RESOURCE_EXHAUSTED`.
 3. Immediately overlay the exact `W×H` cyan verification grid and build a 2x pixel ruler using [scripts/overlay-grid-and-ruler.ps1](./scripts/overlay-grid-and-ruler.ps1):
    ```powershell

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://kpae72be538948"
-path="res://.godot/imported/station-v3-chest-open.png-ae72be53894829aeb7cfaecb3facf1f3.ctex"
+uid="uid://kpad744bfa2e63"
+path="res://.godot/imported/station-v4-gate-locked.png-ad744bfa2e636e258da7c90b611669cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/station-v3-chest-open.png"
-dest_files=["res://.godot/imported/station-v3-chest-open.png-ae72be53894829aeb7cfaecb3facf1f3.ctex"]
+source_file="res://content/station-v4-gate-locked.png"
+dest_files=["res://.godot/imported/station-v4-gate-locked.png-ad744bfa2e636e258da7c90b611669cc.ctex"]
 
 [params]
 

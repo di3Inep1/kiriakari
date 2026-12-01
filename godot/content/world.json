@@ -211,8 +211,7 @@
         1,
         1,
         1,
-        0,
-        0,
+        1,
         0,
         0,
         0,
@@ -221,7 +220,7 @@
         0,
         1,
         0,
-        1,
+        0,
         1,
         1,
         0,
@@ -231,6 +230,7 @@
         0,
         0,
         0,
+        0,
         1,
         1,
         1,
@@ -238,11 +238,11 @@
         1,
         1,
         1,
-        0,
+        1,
         0,
         1,
         1,
-        0,
+        1,
         0,
         0,
         0,
@@ -268,15 +268,16 @@
         1,
         1,
         0,
+        1,
         1,
         1,
         0,
         0,
         0,
         0,
+        0,
         1,
         1,
-        0,
         0,
         0,
         0,
@@ -294,7 +295,6 @@
         1,
         0,
         0,
-        0,
         1,
         1,
         1,
@@ -356,7 +356,7 @@
         0,
         0,
         0,
-        1,
+        0,
         1,
         1,
         1,
@@ -446,7 +446,9 @@
         1,
         1,
         1,
+        1,
         0,
+        0,
         1,
         1,
         1,
@@ -669,9 +671,7 @@
         1,
         1,
         1,
-        0,
-        0,
-        0,
+        1,
         1,
         1,
         1,
@@ -719,7 +719,11 @@
           "puzzle": "station",
           "cells": [
             [
-              21,
+              22,
+              13
+            ],
+            [
+              23,
               13
             ]
           ]
@@ -733,32 +737,32 @@
           "power": 0.16
         },
         {
-          "x": 11.1,
-          "y": 6.8,
+          "x": 12.6,
+          "y": 7.4,
           "radius": 2.4,
           "power": 0.17
         },
         {
-          "x": 25.4,
-          "y": 6.8,
+          "x": 26.5,
+          "y": 7.4,
           "radius": 2.4,
           "power": 0.17
         },
         {
-          "x": 21,
+          "x": 23,
           "y": 13.4,
           "radius": 1.5,
           "power": 0.1
         },
         {
-          "x": 18.8,
-          "y": 17.5,
+          "x": 21.1,
+          "y": 16.5,
           "radius": 1.8,
           "power": 0.18
         },
         {
-          "x": 23.8,
-          "y": 17.5,
+          "x": 25.3,
+          "y": 16.5,
           "radius": 1.8,
           "power": 0.18
         }
@@ -772,8 +776,8 @@
           "art": "item-icons-12-0-24",
           "variant": "item-icons-12-0-24",
           "at": [
-            142,
-            258
+            164,
+            260
           ],
           "extent": [
             12,
@@ -784,73 +788,73 @@
         },
         {
           "id": "fg-timetable",
-          "art": "station-v3-fg-timetable",
-          "variant": "station-v3-fg-timetable",
+          "art": "station-v4-fg-timetable",
+          "variant": "station-v4-fg-timetable",
           "at": [
-            286,
+            342,
             220
           ],
           "extent": [
-            48,
-            72
+            44,
+            74
           ],
           "depth": 288
         },
         {
           "id": "fg-west-lamp",
-          "art": "station-v3-fg-west-lamp",
-          "variant": "station-v3-fg-west-lamp",
+          "art": "station-v4-fg-west-lamp",
+          "variant": "station-v4-fg-west-lamp",
           "at": [
-            336,
-            152
+            386,
+            190
           ],
           "extent": [
             50,
-            140
+            104
           ],
           "depth": 288
         },
         {
           "id": "fg-east-lamp",
-          "art": "station-v3-fg-east-lamp",
-          "variant": "station-v3-fg-east-lamp",
+          "art": "station-v4-fg-east-lamp",
+          "variant": "station-v4-fg-east-lamp",
           "at": [
-            804,
-            152
+            844,
+            190
           ],
           "extent": [
-            54,
-            140
+            52,
+            104
           ],
           "depth": 288
         },
         {
           "id": "maintenance-chest",
-          "art": "station-v3-chest-closed",
-          "variant": "station-v3-chest-open",
+          "art": "station-v4-chest-closed",
+          "variant": "station-v4-chest-open",
           "clearFlag": "matchesFound",
           "at": [
-            856,
-            288
+            894,
+            292
           ],
           "extent": [
-            88,
-            80
+            68,
+            66
           ],
           "depth": 350
         },
         {
           "id": "station-ticket-gate",
-          "art": "station-v3-gate-locked",
-          "variant": "station-v3-gate-open",
+          "art": "station-v4-gate-locked",
+          "variant": "station-v4-gate-open",
           "solved": "station",
           "at": [
-            626,
-            414
+            680,
+            412
           ],
           "extent": [
-            104,
-            66
+            114,
+            48
           ],
           "depth": 445
         }
@@ -9548,17 +9552,13 @@
             "y": 7,
             "cells": [
               [
-                5,
-                7
-              ],
-              [
                 6,
                 7
               ]
             ],
             "focusAt": [
-              192,
-              232
+              208,
+              226
             ]
           },
           {
@@ -9575,10 +9575,6 @@
             "y": 10,
             "cells": [
               [
-                27,
-                10
-              ],
-              [
                 28,
                 10
               ],
@@ -9588,8 +9584,8 @@
               ]
             ],
             "focusAt": [
-              900,
-              314
+              928,
+              316
             ]
           },
           {
@@ -9602,7 +9598,7 @@
               "x": 0.78,
               "y": -0.45
             },
-            "x": 3,
+            "x": 4,
             "y": 8,
             "cells": [
               [
@@ -9612,28 +9608,32 @@
               [
                 4,
                 8
+              ],
+              [
+                5,
+                8
               ]
             ],
             "focusAt": [
-              124,
-              258
+              140,
+              260
             ]
           },
           {
             "id": "timetable",
             "name": "褪色的时刻表",
-            "x": 9,
+            "x": 11,
             "y": 8,
             "action": "date",
             "mark": "inspect",
             "cells": [
               [
-                9,
+                11,
                 8
               ]
             ],
             "focusAt": [
-              310,
+              364,
               232
             ]
           },
@@ -9648,23 +9648,23 @@
               "x": 0,
               "y": -0.18
             },
-            "x": 4,
+            "x": 5,
             "y": 8,
             "cells": [
               [
-                4,
+                5,
                 8
               ]
             ],
             "focusAt": [
-              148,
-              254
+              170,
+              258
             ]
           },
           {
             "id": "station-lock",
             "name": "检票闸门",
-            "x": 21,
+            "x": 23,
             "y": 13,
             "action": "puzzle-station",
             "mark": "puzzle",
@@ -9675,47 +9675,47 @@
             },
             "cells": [
               [
-                20,
-                13
-              ],
-              [
-                21,
-                13
-              ],
-              [
                 22,
+                13
+              ],
+              [
+                23,
+                13
+              ],
+              [
+                24,
                 13
               ]
             ],
             "focusAt": [
-              678,
-              428
+              736,
+              424
             ]
           },
           {
             "id": "to-town",
             "name": "前往灯见街",
-            "x": 21,
-            "y": 20,
+            "x": 23,
+            "y": 19,
             "action": "go-town",
             "mark": "exit",
             "cells": [
               [
-                20,
-                20
-              ],
-              [
-                21,
-                20
-              ],
-              [
                 22,
-                20
+                19
+              ],
+              [
+                23,
+                19
+              ],
+              [
+                24,
+                19
               ]
             ],
             "focusAt": [
-              684,
-              652
+              744,
+              624
             ]
           },
           {
@@ -9724,17 +9724,21 @@
             "action": "waiting-bench-echo",
             "phase": "echo",
             "mark": "scenery",
-            "x": 3,
+            "x": 4,
             "y": 8,
             "cells": [
               [
                 3,
                 8
+              ],
+              [
+                4,
+                8
               ]
             ],
             "focusAt": [
-              112,
-              258
+              128,
+              260
             ]
           },
           {
@@ -9742,21 +9746,17 @@
             "name": "铁道与轨端",
             "action": "station-track",
             "mark": "scenery",
-            "x": 10,
+            "x": 11,
             "y": 5,
             "cells": [
-              [
-                10,
-                5
-              ],
               [
                 11,
                 5
               ]
             ],
             "focusAt": [
-              336,
-              128
+              364,
+              152
             ],
             "sceneText": "铁轨在雾里没走多远就断在轨端前。黄线外空无一车，站台寂静得只剩风声。"
           },
@@ -9765,17 +9765,17 @@
             "name": "西侧路灯",
             "action": "station-west-lamp",
             "mark": "scenery",
-            "x": 10,
+            "x": 12,
             "y": 8,
             "cells": [
               [
-                10,
+                12,
                 8
               ]
             ],
             "focusAt": [
-              358,
-              200
+              414,
+              218
             ],
             "sceneText": "旧铁架路灯守在时刻表旁，暖黄的灯光在雨后的石板水影里轻轻亮着。"
           },
@@ -9784,17 +9784,17 @@
             "name": "东侧路灯",
             "action": "station-east-lamp",
             "mark": "scenery",
-            "x": 26,
+            "x": 27,
             "y": 8,
             "cells": [
               [
-                26,
+                27,
                 8
               ]
             ],
             "focusAt": [
-              834,
-              200
+              866,
+              218
             ],
             "sceneText": "旧铁架路灯里留着一点暖光，照着东端的维修箱。离站房远了，从铁道吹来的风更急。"
           },
@@ -9803,17 +9803,17 @@
             "name": "站台旧钟",
             "action": "station-clock",
             "mark": "scenery",
-            "x": 18,
+            "x": 17,
             "y": 6,
             "cells": [
               [
-                18,
+                17,
                 6
               ]
             ],
             "focusAt": [
-              596,
-              168
+              554,
+              178
             ],
             "sceneText": "站台旧钟的指针停在 23:59。钟面落着薄雾，秒针一动不动。"
           },
@@ -9822,7 +9822,7 @@
             "name": "雾灯站名牌",
             "action": "station-sign",
             "mark": "scenery",
-            "x": 21,
+            "x": 20,
             "y": 6,
             "cells": [
               [
@@ -9832,15 +9832,11 @@
               [
                 21,
                 6
-              ],
-              [
-                22,
-                6
               ]
             ],
             "focusAt": [
-              686,
-              176
+              676,
+              178
             ],
             "sceneText": "旧铁牌上写着「雾灯」两个字，指向两侧的小字早已褪色，只剩通往灯见街的方向还能认出。"
           }
