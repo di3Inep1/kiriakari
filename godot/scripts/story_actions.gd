@@ -4,7 +4,8 @@ extends RefCounted
 const COLLECTED := {"old-lantern": "lampFound", "parcel": "parcelTaken", "toolbox": "matchesFound",
 	"basket": "threadTaken", "lighting-table": "lantern", "workbench": "helpedNagi",
 	"ticket-0716": "ticketFound"}
-const CLUE_ACTIONS := {"duty-log": "dutyLog", "workshop-record": "repairRecipe", "notice": "festivalNotice"}
+const CLUE_ACTIONS := {"duty-log": "dutyLog", "workshop-record": "repairRecipe", "notice": "festivalNotice",
+	"read-counterweight": "towerWeight", "read-clock-tools": "towerTools"}
 const OPPOSITE_FACING := [3, 2, 1, 0]
 var game
 var rules: StoryRules
@@ -50,7 +51,12 @@ func completed(object: Dictionary) -> bool:
 		return rules.flag("parcelDelivered")
 	if action == "station-gate":
 		return "station" in rules.state.solved
-	return (action in rules.state.memories or action in rules.state.clues or action in rules.state.seen
+	if action == "shrine-hokora":
+		return "0712" in rules.available_eras() and "shrineTaboo" in rules.state.clues
+	if action == "archive-index":
+		return "archiveTaboo" in rules.state.clues if rules.active_era() == "0712" else (action in rules.state.seen)
+	return (action in rules.state.memories or action in rules.state.clues
+		or CLUE_ACTIONS.get(action, action) in rules.state.clues or action in rules.state.seen
 		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
 		or rules.flag(COLLECTED.get(action, ""))
 		or (action == "well" and (rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi")))
@@ -64,6 +70,18 @@ func interact(object: Dictionary) -> void:
 		game.change_zone(action.trim_prefix("go-"))
 	elif action.begins_with("puzzle-"):
 		game.puzzles.open(action.trim_prefix("puzzle-"))
+	elif action == "shrine-hokora":
+		shrine_hokora()
+	elif action == "archive-index":
+		archive_board()
+	elif action == "recorder-check":
+		recorder_present()
+	elif action == "trail-footprints":
+		trail_footprints()
+	elif action == "trail-carving":
+		trail_carving()
+	elif action == "river-mio-lantern":
+		river_mio_lantern()
 	elif object.has("sceneText"):
 		var cur_era := rules.active_era()
 		var text: String = object.sceneText
@@ -92,7 +110,7 @@ func interact(object: Dictionary) -> void:
 			"bench": bench()
 			"waiting-bench": bench()
 			"waiting-bench-echo": bench()
-			"office-window": game.note("从旧窗望出去，站台最东端立着一间低矮的保线小屋。莲站在站台中央。")
+			"office-window": office_window()
 			"basket": basket()
 			"well": well()
 			"paste-table": paste()
@@ -142,7 +160,13 @@ func clue(id: String) -> void:
 	var cur_era := rules.active_era()
 	if data.has("eras"):
 		if cur_era not in data.eras:
-			if cur_era == "present":
+			if data.get("dreadOnEra", "") == cur_era:
+				game.dread_pulse(0.65, 1.35, 1.8, true)
+				game.map.play_vfx("ring", Vector2(game.from), 1.45, Color(0.54, 0.88, 1.0, 0.88))
+			var wrong_map: Dictionary = data.get("eraWrongText", {})
+			if wrong_map.has(cur_era):
+				game.note(str(wrong_map[cur_era]))
+			elif cur_era == "present":
 				game.note(data.get("presentText", "纸上的旧字已经褪去。用引灯照一照，也许能看见过去的笔迹。"))
 			else:
 				game.note(data.get("wrongEraText", data.get("presentText", "这一天的字迹与你想找的时刻不同，试试切换引灯的日期。")))
@@ -151,16 +175,22 @@ func clue(id: String) -> void:
 		game.note(data.get("presentText", "纸上的旧字已经褪去。用引灯照一照，也许能看见过去的笔迹。"))
 		return
 	var lines: Array = [["", data.text]]
+	var era_extra: Dictionary = data.get("eraBonus", {})
+	if era_extra.has(cur_era):
+		lines.append(["", str(era_extra[cur_era])])
 	var unlocking_0715 := id == "eastHouseNote" and rules.flag("lantern") and "0715" not in rules.available_eras()
 	if id == "dutyLog":
 		lines.append(["", "末页另记着：「东侧保线小屋的旧木箱上，曾留着一包送往东南旧灯铺的防潮灯芯。如今早已空空如也，或许只有引灯还记得。」"])
 	elif unlocking_0715:
 		lines.append(["", "便笺夹层里压着半张撕得整齐的旧历页——「七月十五日 · 祭典前夜」。指尖触碰的瞬间，怀里的引灯轻轻一震，灯芯浮现出一道温润的金色新刻度。"])
 		lines.append(["澪", "十五日……那晚姐姐收灯的时候，雨还没下。"])
+	elif id == "chronology":
+		game.dread_pulse(0.45, 1.0, 1.0, true)
 	game.talk(lines, func():
 		rules.add_unique(rules.state.clues, id)
 		if unlocking_0715:
 			rules.unlock_era("0715")
+			game.score.play_sfx("era")
 			game.changed("引灯铭刻新刻度 · 07·15 祭典前夜")
 			game.map.play_vfx("ring", Vector2(game.from), 1.65, Color(1.0, 0.88, 0.48, 1.0))
 			game.map.play_vfx("sparkle", Vector2(game.from), 1.3, Color(1.0, 0.94, 0.68, 1.0))
@@ -182,32 +212,77 @@ func lighting_table() -> void:
 		]]])
 
 func bench() -> void:
-	game.sit_at(Vector2(126.0, 286.0))
 	var cur_era := rules.active_era()
 	if cur_era == "0716" and "photo" not in rules.state.memories:
-		bench_echo_encounter()
-	elif cur_era == "0715":
-		game.note("七月十五日夜里的木椅干爽温暖，身旁空着。明天才是灯见祭，姐姐此刻大概还在灯见街忙着折纸鹤与补纸灯。")
-	elif "photo" in rules.state.memories:
-		game.note("暖黄灯影里的木椅已经空了。身旁那道微凉的巫女残影不再出现，合照与姐姐的约定都好好收在手记里。")
-	else:
-		game.note("木椅被雨浸得微凉。姐姐说过，祭典散场后，若找不到她，就在这条长椅上等。")
+		game.sit_at(Vector2(126.0, 286.0), 1.38, Vector2(142.0, 268.0))
+		bench_echo_encounter(false)
+		return
+	game.in_cutscene = true
+	game.sit_at(Vector2(126.0, 286.0), 1.26, Vector2(138.0, 274.0))
+	game.wait_beat(0.42, func():
+		game.in_cutscene = false
+		if cur_era == "0712":
+			game.note("七月十二日的夜风带着淡樱味，木椅被晒了一整天的晚阳，摸上去还留着微温。铁轨那边传来远远的晚班车鸣笛——那时，谁也不知道四天后这趟车会停在 23:59。")
+		elif cur_era == "0715":
+			game.note("七月十五日夜里的木椅干爽温暖，身旁空着。站房里透出柔和的灯火，姐姐此刻大概还在灯见街忙着替镇上人家补纸灯。")
+		elif "photo" in rules.state.memories:
+			game.note("暖黄灯影里的木椅已经空了。身旁那道微凉的巫女残影不再出现，合照与姐姐的约定都好好收在手记里。")
+		else:
+			game.note("木椅被雨浸得微凉，右半边木板上却有一块极浅的干印，像是方才才有人在这里坐过。姐姐曾说过，若在雾里散了，就在这条长椅上等。"))
 
-func bench_echo_encounter() -> void:
-	game.map.play_vfx("ring", Vector2(4.5, 8.0), 1.35, Color(0.76, 0.90, 1.0, 0.85))
-	var data: Dictionary = game.story.memories["photo"]
-	game.talk([
-		["", "你在微凉的木椅左侧坐下。身旁那道淡淡的巫女人影没有转头，红白衣袖在雨雾里极轻地晃动，透出一丝令人屏息的寒意。"],
-		["", "寂静中，耳边忽然掠过一声轻得几乎听不见的低语——仿佛来自七年前的雾夜：\n「如果迷了路，就在原地等我。姐姐永远会回来接你。」"],
-		["", data.text + "\n话音落下的瞬间，身旁的巫女人影悄然散作微光，木椅右侧只留下一张还带着微温的旧合照。"]
-	], func():
-		rules.add_unique(rules.state.memories, "photo")
-		game.changed("找回回忆 · " + data.title)
-		game.map.play_vfx("ring", Vector2(4.5, 8.0), 1.4, Color(1.0, 0.88, 0.56, 1.0))
-		game.map.play_vfx("sparkle", Vector2(4.5, 8.0), 1.2)
-		game.show_cg("photo", func():
-			game.hud.close()
-			game.stand_up()))
+func bench_echo_encounter(already_seated := false) -> void:
+	game.in_cutscene = true
+	if already_seated:
+		game.map.set_cinematic_focus(true, Vector2(142.0, 268.0), 1.38, game.instant_cinematics())
+	var settle_delay := 0.55 if already_seated else 0.42
+	game.wait_beat(settle_delay, func():
+		game.map.set_dread(0.72, game.instant_cinematics())
+		game.score.set_duck(0.85)
+		game.score.play_sfx("whisper")
+		game.map.agitate_ghosts(0.72)
+		game.map.play_vfx("ring", Vector2(4.75, 8.0), 1.28, Color(0.70, 0.88, 1.0, 0.82))
+		game.wait_beat(0.78, func():
+			game.in_cutscene = false
+			var data: Dictionary = game.story.memories["photo"]
+			var lines := [
+				["", "你在湿冷的长椅左侧缓缓坐下。肩头几乎要触到身旁那道红白衣袖——可落下的雨点径直穿过她的肩背，敲在木板上，没有发出半点衣料浸湿的声响。"],
+				["", "她始终垂着头。乌黑的长发遮住整张脸，嘴唇一动未动，耳畔却忽地贴近一声冷得像隔着七年雾水的低语：\n「……还记得回来的路吗？如果迷了路，就在原地等我。姐姐永远会回来接你。」"],
+				["澪", "……姐姐？\n你屏住呼吸转过头。那道看不清面容的影子在引灯微光里微微一顿，像一张慢慢显影的旧相纸，朝你轻轻弯起了眼角。"],
+				["", data.text + "\n话音落进雨幕的瞬间，寒意倏地散开。身旁的红白残影化作一缕暖金微光向上浮散，右座空出的木板上，静静留着一张还带着微温的旧合照。"]
+			]
+			var on_line := func(idx: int) -> void:
+				match idx:
+					1:
+						game.score.play_sfx("whisper")
+						game.map.agitate_ghosts(1.0)
+						game.map.set_dread(0.92, game.instant_cinematics())
+						game.map.pulse_shake(1.6)
+						game.map.play_vfx("ring", Vector2(4.75, 8.0), 1.45, Color(0.64, 0.86, 1.0, 0.90))
+					2:
+						game.map.agitate_ghosts(0.25)
+						game.map.set_dread(0.32, game.instant_cinematics())
+						game.score.set_duck(0.35)
+					3:
+						game.map.dissolve_ghosts()
+						game.map.set_dread(0.0, game.instant_cinematics())
+						game.score.cue(false)
+						game.map.play_vfx("ring", Vector2(4.75, 8.0), 1.45, Color(1.0, 0.88, 0.56, 1.0))
+						game.map.play_vfx("sparkle", Vector2(4.75, 8.0), 1.25, Color(1.0, 0.94, 0.68, 1.0))
+			game.talk(lines, func():
+				game.in_cutscene = true
+				rules.add_unique(rules.state.memories, "photo")
+				game.wait_beat(0.45, func():
+					game.in_cutscene = false
+					game.show_cg("photo", func():
+						game.hud.close()
+						game.changed("找回回忆 · " + data.title)
+						game.score.set_duck(0.0)
+						game.map.set_dread(0.0, game.instant_cinematics())
+						game.map.set_cinematic_focus(true, Vector2(132.0, 276.0), 1.22, game.instant_cinematics())
+						game.in_cutscene = true
+						game.wait_beat(0.55, func():
+							game.in_cutscene = false
+							game.stand_up()))), on_line)))
 
 func memory(id: String) -> void:
 	if id == "tape" and "archive" not in rules.state.solved:
@@ -298,17 +373,17 @@ func ren_present_block() -> void:
 	if "station" in rules.state.solved:
 		game.talk([
 			["莲", "听我的，澪，现世的检票闸门我绝不会替你打开。"],
-			["莲", "灯见街早就荒废七年了，山路塌方严重，碎石随时会往下滚，实在太危险。趁雾还没封轨，赶紧回站台等车离开吧。"]
+			["莲", "灯见街早就荒废七年了，山路塌方严重，雾里还总传来停不下来的钟响。趁铁轨还没被雾彻底吞没，回站台等车离开吧。"]
 		])
 	elif rules.has("ticket0716"):
 		game.talk([
 			["莲", "……你手里拿着的，是七年前七月十六日灯见祭的旧车票吗？"],
-			["莲", "听我的，澪，别再往村子里走了。七年前那场暴雨把山路冲塌得一塌糊涂，灯见街早就彻底荒废，到处都是塌方落石，实在太危险了。"],
-			["莲", "我不能替你打开检票闸门。趁雾还没彻底封住铁轨，坐下班车回去吧。"]
+			["莲", "听我的，澪，别再往村子里走了。七年前那场暴雨冲塌了整片山坡，灯见街早就空无一人——可每逢起雾的夜里，街上还是会莫名其妙亮起灯。"],
+			["莲", "镇上老人说过，活人走错进了雾里的街，会被留在 23:59。我不能替你开闸，坐下班车回去吧。"]
 		])
 	else:
 		game.talk([
-			["莲", "引灯虽然亮了，可我不能放你去灯见街。那边的村庄早就在七年前的大雨里荒废了，山石塌方严重，下去太危险。"],
+			["莲", "引灯虽然亮了，可我不能放你去灯见街。那边的村庄早就在七年前的大雨里荒废了，山石塌方严重，雾里也不是活人该待的地方。"],
 			["莲", "检票闸门我不会开的。别往村子里走了，早点回去吧。"]
 		])
 
@@ -422,9 +497,10 @@ func asumi() -> void:
 func deliver_asumi() -> void:
 	game.talk([
 		["阿澄", "……真是栞寄来的防潮灯芯。连麻绳打结的手法都和她一模一样。那天谁都顾着送人上车，竟没能把它送到。"],
-		["阿澄", "说起来，祭典前夜她来取防潮和纸时，还悄悄多向我要走了一盏没写名字的白纸灯。"],
-		["阿澄", "我问她留给谁，她笑着说——「要是有人在七年后的雾里迷了路，就靠这盏白灯认出回家的路。」"],
-		["", "阿澄轻轻抚平包裹的纸角，从柜台下取出一张标过位置的旧镇送灯路线图交给你。"]
+		["阿澄", "说起来，祭典前夜她来取防潮和纸时，还悄悄多向我要走了一盏没写名字的素白纸灯。"],
+		["阿澄", "雾灯町的老规矩说，活人夜里忌提无名白灯，提了容易被雾认成迷路的魂……我劝她写上名字，她却只是笑。"],
+		["阿澄", "她说——「要是七年后有人在雾里找不到路，就靠这盏白灯认出渡灯桥。」"],
+		["", "阿澄轻轻抚平包裹的纸角，从柜台下取出一张标过灯位的旧镇送灯路线图交给你。图背画着全镇人家，唯独钟楼那处被朱笔涂成了一团暗红。"]
 	], func():
 		rules.state.flags.asumiMet = true
 		rules.state.items.erase("oldParcel")
@@ -468,10 +544,12 @@ func well() -> void:
 			rules.add_item("waterJar")
 			game.changed("背包获得 · 一罐清水")
 			game.map.play_vfx("sparkle", Vector2(game.from), 1.15))
+	elif cur_era == "0712":
+		game.note("七月十二日的石井还留着浅浅的清泉，水面倒映出一弯冷月。木桶安静扣在井沿旁，四天后那场大雨尚未落下一滴。")
 	elif cur_era == "0716":
 		game.note("暴雨把石井灌满了。井沿空着，只搭着半截麻绳，断口还很新。水面离手还有好一段。")
 	else:
-		game.note("井里映着阴沉的天。井沿有一圈木桶磨出的旧印，搭在石上的半截绳子已经发黑。")
+		game.note("井里映着阴沉的天，水面仿佛闪过一只提灯的手影，眨眼又散作涟漪。井沿有一圈木桶磨出的旧印，搭在石上的半截绳子已经发黑。")
 
 func paste() -> void:
 	if rules.has("ricePaste") or rules.flag("helpedNagi"):
@@ -486,7 +564,7 @@ func paste() -> void:
 
 func repair() -> void:
 	if rules.flag("helpedNagi"):
-		game.note("修好的纸灯静静亮着。归舟歌已写进你的手记。")
+		game.note("修好的纸灯静静亮着。婆婆哼出的半阙旧歌已写进你的手记。")
 	elif not rules.flag("nagiMet"):
 		game.note("破纸灯底下压着字条：「婆婆还在主街等我。等她回来，再一起补这盏灯。」")
 	elif not rules.has("redThread") or not rules.has("ricePaste"):
@@ -496,15 +574,16 @@ func repair() -> void:
 	else:
 		game.talk([["凪婆婆", "材料都齐了。先绑灯骨，再补破纸，别把那一点光遮住。", [
 			["穿红线、补灯纸", func(): game.talk([
-				["", "你一点点收紧红线，抚平粘好的纸边。暖光终于不再从裂口漏出去。"],
-				["凪婆婆", "谢谢你肯在这里多停一会儿。月、山、川、舟——这是神社灯阵认路的歌。"],
-				["凪婆婆", "那天，栞也是这样替大家补灯。找到她时，也问问她自己想去哪里。"]
+				["", "你一点点收紧红线，抚平粘好的纸边。暖光终于不再从裂口漏出去，把铺子里的湿冷驱散了几分。"],
+				["凪婆婆", "谢谢你肯在这里多停一会儿。从前栞最爱哼月见神社的归舟歌，可惜老太婆记性差，只记得后半阙是「山后听暗流，一叶渡雾归」。"],
+				["凪婆婆", "暴雨夜里的绘马架邪性得很，千万别信雨里改过的词。七月十二日夜里，栞亲手擦过神社的旧绘马——去林边小祠找找那晚留下的东西吧。"],
+				["凪婆婆", "找到她时，也替婆婆问问……她自己，究竟想去哪里。"]
 			], func():
 				rules.state.items.erase("redThread")
 				rules.state.items.erase("ricePaste")
 				rules.state.flags.helpedNagi = true
-				rules.add_unique(rules.state.clues, "lanternOrder")
-				game.changed("修好了纸灯，学会归舟歌。")
+				rules.add_unique(rules.state.clues, "nagiSong")
+				game.changed("修好了纸灯，记下了归舟残歌。")
 				game.map.play_vfx("flame", Vector2(game.from), 1.15)
 				game.map.play_vfx("sparkle", Vector2(game.from), 1.25))],
 			["稍后再修", func(): game.hud.show_notice("材料会留在背包里。")]
@@ -512,26 +591,178 @@ func repair() -> void:
 
 func shrine_echo() -> void:
 	if "shrine" in rules.state.solved:
-		game.talk([["栞", "我在旧校书库留过几页记录，还有一句一直没能亲口告诉你的话。别只记得别人说我勇敢的样子。"]])
-	else:
 		game.talk([
-			["栞", "月是抬头时看见的，山是远处等你的。走过川，才有舟。澪，你小时候总把最后一句唱反。"],
-			["澪", "姐姐？等一下——你为什么和那年一模一样？"]
+			["栞", "我在旧校书库留过几页记录，还有一句一直没能亲口告诉你的话。"],
+			["栞", "别只记得别人说我勇敢的样子……也去看看七月十二日那张被藏起来的借阅卡吧。"]
+		])
+	elif rules.active_era() == "0712":
+		game.talk([
+			["栞", "十二日夜里，风里还有晚樱的味道。我们曾对着手水舍数过倒影——先仰首看天上最亮的那一轮，再望远山，再听石阶下的暗流。"],
+			["澪", "……姐姐。四天前你就已经知道暴雨会来了，对不对？"]
+		])
+	else:
+		game.dread_pulse(0.45, 1.0, 0.9, true)
+		game.talk([
+			["栞", "别照暴雨夜里被划乱的绘马点灯……雨太急了，把不愿离开的人的执念也冲进了木头里。"],
+			["栞", "去东侧的林边小祠看看吧。风还没起的那一晚，我把没被改写过的旧字压在樱花下面了。"],
+			["澪", "姐姐？等一下——为什么灯火照着你，石板上却没有你的影子？"]
 		])
 
 func tower_echo() -> void:
 	var lines := [
 		["栞", "澪。你真的长大了。这里不是一个需要你代替我守住的地方。它只是……我还没说完的一句话。"],
-		["澪", "那天你打开了旧闸，是为了让撤离列车通过。可洪水来的时候，你没有来得及离开。"],
-		["栞", "我用灯见祭的钟，把大家最后的记忆留在了这里。可我太想再见你一次，把这一晚留得太久了。"]
+		["澪", "那天你打开了旧闸，是为了让撤离列车通过。可洪水来的时候，你没有来得及离开。"]
 	]
+	if "archiveTaboo" in rules.state.clues or "shrineTaboo" in rules.state.clues:
+		lines.append(["澪", "我在书库和小祠里看见了七月十二日的记录……你不是临时被困在暴雨里的。四天前你就查过《十三刻忌》，早就决定自己留在 23:59 了，对不对？"])
+		lines.append(["栞", "……被你发现了啊。那天听见山谷里传出沉闷的异响，我就知道旧闸和钟楼只能保住一边。我太怕你被留在黑暗里，才瞒着所有人把名字从名单上划掉。"])
+	else:
+		lines.append(["栞", "我用灯见祭的钟，把大家最后的记忆留在了这里。可我太想再见你一次，把这一晚留得太久了。"])
 	if "tape" in rules.state.memories:
 		lines.append(["澪", "我听见你在书库留下的磁带了。你那时想去哪里？"])
-		lines.append(["栞", "等开了春，我们再去坐一次慢车。到哪一站都好，只要那天谁也不用赶回家。"])
+		lines.append(["栞", "等开了春，我们再去坐一次慢车。到哪一站都好，只要那天谁也不用赶回家，也不用再数钟声。"])
 	else:
-		lines.append(["澪", "那天留下来的时候，你也会害怕吗？"])
+		lines.append(["澪", "那天一个人守在钟楼里，听着十三声钟响，你也会害怕吗？"])
 	lines.append(["栞", "因为我总觉得，姐姐应该什么都不怕。可我从来没想让你替我守一辈子灯。我也曾经很想活下去。"])
-	lines.append(["栞", "我会在渡灯桥等你。"])
+	lines.append(["栞", "等钟摆重新跨过那一刻，我会在渡灯桥等你。"])
 	game.talk(lines, func():
 		rules.state.flags.heardShiori = true
 		game.changed("听完了栞的心愿。"))
+
+func office_window() -> void:
+	var cur_era := rules.active_era()
+	if cur_era == "present":
+		game.dread_pulse(0.32, 0.75, 0.6, true)
+		game.note("雾气在旧玻璃窗上凝出一层冷霜。窗外最东端立着低矮的保线小屋，莲站在站台中央——可玻璃反光里，你身后似乎还多出一只提着素白纸灯的手，回头看时却空无一物。")
+	elif cur_era == "0716":
+		game.note("暴雨噼啪打在旧窗上。站台东端的保线小屋亮着微弱的灯，莲在雨幕里紧攥着检票钳，一遍遍望向迟迟未发的铁轨。")
+	elif cur_era == "0712":
+		game.note("七月十二日的夜色清透如洗。窗外没有雨，站台铁灯下飘过几片早落的晚樱花瓣，远山轮廓安静得像一幅旧画。")
+	else:
+		game.note("从旧窗望出去，站台最东端立着保线小屋。莲正在暖灯下清点祭典专列的备用信号灯。")
+
+func shrine_hokora() -> void:
+	var cur_era := rules.active_era()
+	var unlocking_0712 := rules.flag("lantern") and "0712" not in rules.available_eras()
+	if unlocking_0712:
+		game.talk([
+			["", "小祠的注连绳换过许多次，木门上的雨痕一年比一年深。供台上摆着一只像刚被谁放下的空碟，碟底却压着一角发脆的旧纸。"],
+			["", "你轻轻抽出来——那是夹着一枚干樱花瓣的旧历残页：「七月十二日 · 初夏月夜」。背面用细小的红字写着：\n「若暴雨夜的木牌被怨气改写，便把引灯拨回风还没起的那晚。」"],
+			["", "指尖触到干枯樱瓣的瞬间，怀里的引灯发出清脆的玻璃泛音，灯芯浮现出一道清冷如月光的第四道刻度。"],
+			["澪", "七月十二日……暴雨前第四天。姐姐从那天起，就已经在做准备了吗？"]
+		], func():
+			rules.unlock_era("0712")
+			rules.add_unique(rules.state.seen, "shrine-hokora")
+			rules.add_unique(rules.state.seen, "shrine-hokora-0712")
+			game.score.play_sfx("era")
+			game.changed("引灯铭刻新刻度 · 07·12 初夏月夜")
+			game.map.play_vfx("ring", Vector2(game.from), 1.65, Color(0.88, 0.86, 1.0, 1.0))
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.35, Color(0.98, 0.84, 0.94, 1.0)))
+		return
+	if cur_era == "0712":
+		var data: Dictionary = game.story.clues["shrineTaboo"]
+		var fresh := "shrineTaboo" not in rules.state.clues
+		if fresh:
+			game.dread_pulse(0.45, 1.0, 0.9, true)
+		game.talk([
+			["", "月白夜樱下，小祠供台的空碟里多出一块掰成两半的米饼——较大的那半朝外放着，像是姐姐留给你的老习惯。"],
+			["", data.text]
+		], func():
+			rules.add_unique(rules.state.clues, "shrineTaboo")
+			rules.add_unique(rules.state.seen, "shrine-hokora")
+			game.changed("线索已记入手记 · " + data.title if fresh else "")
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.15, Color(0.96, 0.86, 0.94, 1.0)))
+	elif cur_era == "0716":
+		game.note("暴雨冲倒了供台上的空碟，注连绳湿沉沉地垂着。木缝里那张七月十二日的旧历页已被你收好，雨声里隐约混着极轻的摇铃声。")
+	elif cur_era == "0715":
+		game.note("祭典前夜的供台擦得一尘不染。碟沿放着一枚刚落下的淡樱花瓣，似乎有人每隔几晚就会来这里替小祠点灯。")
+	else:
+		game.note("小祠的注连绳换过许多次，木门上的雨痕一年比一年深。空碟里积着一层冷雨水，映着头顶黑压压的杉木枝影。")
+
+func archive_board() -> void:
+	var cur_era := rules.active_era()
+	if cur_era == "0712":
+		var data: Dictionary = game.story.clues["archiveTaboo"]
+		var fresh := "archiveTaboo" not in rules.state.clues
+		if fresh:
+			game.score.play_sfx("tick")
+			game.dread_pulse(0.42, 0.95, 0.8, false)
+		game.talk([
+			["", "七月十二日的月光斜照在书库北墙的索引柜上。原本空着的一格插袋里，静静竖着一张油墨未干的暗红借阅卡。"],
+			["", data.text],
+			["澪", "七月十二日……原来早在暴雨落下的四天前，姐姐就已经翻过这本书了。"]
+		], func():
+			rules.add_unique(rules.state.clues, "archiveTaboo")
+			rules.add_unique(rules.state.seen, "archive-index")
+			game.changed("线索已记入手记 · " + data.title if fresh else "")
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.2, Color(0.96, 0.86, 0.94, 1.0)))
+		return
+	var text := "记录柜的标签依次写着四件事：寄信、借灯、开闸、敲钟。\n入口左手边的长柜台，左端保存邮局转交簿，右端是借灯簿，柜台后方的抽屉收着旧闸报告。东侧第一排阅览桌放着值日手记，最后一排留着旧录音机。"
+	if cur_era == "present":
+		text += "\n最上排的借阅插袋空了一格，木槽边缘卡着半片早已干枯的樱花瓣。"
+	elif cur_era == "0716":
+		text += "\n暴雨拍打着高窗，索引牌上的「十三刻忌」一栏被人用铅笔重重划去，像是刻意不想让后来人查到。"
+	game.note(text, func():
+		rules.add_unique(rules.state.seen, "archive-index")
+		game.changed())
+
+func recorder_present() -> void:
+	game.dread_pulse(0.48, 1.1, 1.2, true)
+	game.talk([
+		["", "你按下旧录音机的播放键。磁带空转两圈，扬声器里爆出一阵刺耳的雨夜底噪——其间竟夹杂着三声极近的敲玻璃声，仿佛有人正贴在书库窗外往里看。"],
+		["", "底噪最深处漏出半句失真发颤的低语：「……别按倒带……天亮前别听……」随即咔嗒一声弹起按键，屋里重归死寂。"],
+		["", "磁带壳上贴着姐姐的名字，机缝里夹着一角记录柜的封条。先理清那一夜的时间线，再借引灯听听她真正留下的声音吧。"]
+	], func():
+		rules.add_unique(rules.state.seen, "recorder-check")
+		game.changed())
+
+func trail_footprints() -> void:
+	var cur_era := rules.active_era()
+	if cur_era == "0716":
+		game.dread_pulse(0.44, 1.0, 0.9, true)
+		game.note("铁灯柱投下一圈发青的湿光。石阶上印着一串赤脚踩出的深泥脚印，从校舍后门一路朝钟楼大门延伸——你顺着光往下看，整条小径上只有上楼的印子，没有半个回头的脚印。", func():
+			rules.add_unique(rules.state.seen, "trail-footprints")
+			game.changed())
+	elif cur_era == "0712":
+		game.note("月白樱瓣铺满青苔石阶。七月十二日晚，一大一小两串木屐印曾并肩走到灯柱下，又在林风吹过时笑着折回了书库方向。", func():
+			rules.add_unique(rules.state.seen, "trail-footprints")
+			game.changed())
+	elif cur_era == "0715":
+		game.note("铁灯柱下干爽静谧。林间飘来远处灯见街准备祭典的笛声，石阶缝里缠着一根刚掉下的红丝带头。", func():
+			rules.add_unique(rules.state.seen, "trail-footprints")
+			game.changed())
+	else:
+		game.note("铁灯柱脚下积着发黑的腐叶，底座缠着一小缕被七年风雨泡白的旧红布。抬头望去，西式钟楼的指针在雾里死死卡在 23:59。", func():
+			rules.add_unique(rules.state.seen, "trail-footprints")
+			game.changed())
+
+func trail_carving() -> void:
+	var cur_era := rules.active_era()
+	if cur_era == "0716":
+		game.dread_pulse(0.48, 1.05, 1.1, true)
+		game.note("湿滑的苔藓倒木侧面，两道幼年身高刻痕下方被人用钥匙狠狠划出一行深痕，木屑还挂着雨水：\n「不要上楼。别替我守钟。」", func():
+			rules.add_unique(rules.state.seen, "trail-carving")
+			game.changed())
+	elif cur_era == "0712":
+		game.note("倒木向阳的一侧还很干燥，树皮上用小石子歪歪扭扭刻着两道身高线——高一些的写着「栞」，矮一些的写着「澪」，旁边还画着一盏小灯。", func():
+			rules.add_unique(rules.state.seen, "trail-carving")
+			game.changed())
+	else:
+		game.note("厚厚的青苔几乎盖住了倒木上的旧刻痕，拨开苔衣，指尖只摸到几道像是仓促间用力划下的深口子。", func():
+			rules.add_unique(rules.state.seen, "trail-carving")
+			game.changed())
+
+func river_mio_lantern() -> void:
+	if "names" in rules.state.memories:
+		game.note("那盏写着「澪」字的纸灯依旧静静漂在石堤边，烛芯稳稳地没有晃动。你终于明白，它从不是催人留下的招魂灯——那是姐姐借全镇灯火，把你一路护送出七年前那场暴雨的归舟。", func():
+			rules.add_unique(rules.state.seen, "river-mio-lantern")
+			game.changed())
+	else:
+		game.dread_pulse(0.45, 1.0, 0.9, true)
+		game.talk([
+			["", "你俯身望向黑沉沉的河面。最靠近石堤的一盏纸流灯在暗流里缓缓打着转，烛光透出朱砂写就的一个字——「澪」。"],
+			["澪", "……为什么送魂的河里，会漂着写着我名字的灯？难道七年前没有上车的人，其实是我……？"],
+			["", "雾气从北岸石碑的方向缓缓散开。去看看桥北那座刻满字迹的石碑吧。"]
+		], func():
+			rules.add_unique(rules.state.seen, "river-mio-lantern")
+			game.changed())

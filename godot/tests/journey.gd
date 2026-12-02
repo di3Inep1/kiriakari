@@ -404,8 +404,28 @@ func run() -> void:
 	require(StoryRules.cell(rules.state.player) == Vector2i(14, 21), "Entering shrine arrives at the south entry")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 3 shrine renders via native Godot 4.7 TileMapLayer nodes")
+	# In 07·16 storm night, ema mural is vandalized with dark-red reverse curse (does NOT grant lanternOrder)!
 	inspect("lanternOrder")
+	require("lanternOrder" not in rules.state.clues,
+		"07·16 vandalized shrine ema warns of curse and does not grant the true lanternOrder clue")
+	# Inspecting small shrine unlocks the 4th Guide Lantern era: 07·12 初夏月夜!
+	inspect("shrine-hokora")
+	require("0712" in rules.available_eras() and game.hud.era_row.get_child_count() == 4,
+		"Discovering the 07·12 sakura calendar page unlocks the 4th Guide Lantern era (07·12)")
+	game.select_era_index(3)
+	require(rules.active_era() == "0712", "Selecting era index 3 tunes Guide Lantern straight to 07·12 moonlit sakura night")
+	inspect("shrine-hokora")
+	require("shrineTaboo" in rules.state.clues, "Revisiting small shrine in 07·12 reveals the 13th-bell folklore taboo")
+	inspect("lanternOrder")
+	require("lanternOrder" in rules.state.clues, "Reading ema mural in 07·12 records the unaltered riddle poem")
 	inspect("puzzle-shrine", false)
+	# Verify micro-horror easter egg when submitting the vandalized 07·16 reverse sequence!
+	for bad_mark: String in ["舟", "川", "山", "月"]:
+		press(bad_mark)
+	press("确认")
+	require("shrine" not in rules.state.solved and game.puzzles.status.contains("青火"),
+		"Submitting the cursed 07·16 reverse order triggers the eerie blue-fire warning")
+	press("重置")
 	for mark: String in ["月","山","川","舟"]:
 		press(mark)
 	require(game.puzzles.lamp_order[1].text == "第 1 盏" and game.puzzles.lamp_order[0].text == "第 4 盏",
@@ -423,9 +443,17 @@ func run() -> void:
 		"Chapter 4 archive renders via native Godot 4.7 TileMapLayer nodes")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor Chapter 4 archive disables outdoor rain shader")
+	# In 07·12 archive, north index board reveals Shiori's 4-day-early taboo borrowing card!
+	inspect("archive-index")
+	require("archiveTaboo" in rules.state.clues, "Inspecting archive index in 07·12 reveals Shiori's July 12 borrowing card")
+	game.select_era("0716")
 	inspect("archiveMail")
 	inspect("archiveLamp")
 	inspect("archiveGate")
+	inspect("chronology")
+	require("archiveMail" in rules.state.clues and "archiveLamp" in rules.state.clues
+		and "archiveGate" in rules.state.clues and "chronology" in rules.state.clues,
+		"All four timestamped archive night records are collected across eras")
 	inspect("puzzle-archive", false)
 	for index: int in [0, 2, 1, 3]:
 		game.puzzles.records[index].pressed.emit()
@@ -439,12 +467,24 @@ func run() -> void:
 	inspect("go-tower-trail")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 5 tower-trail renders via native Godot 4.7 TileMapLayer nodes")
+	inspect("trail-footprints")
+	inspect("trail-carving")
+	require("trail-footprints" in rules.state.seen and "trail-carving" in rules.state.seen,
+		"Chapter 5 tower-trail micro-horror footprints and moss-log carving are inspectable")
 	inspect("go-tower")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 5 tower interior renders via native Godot 4.7 TileMapLayer nodes")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor Chapter 5 tower disables outdoor rain shader")
+	# Cross-era three-evidence clocktower investigation (07·16 counterweight, 07·15 tool cabinet, 07·16/07·12 podium)
+	inspect("read-counterweight")
+	require("towerWeight" in rules.state.clues, "Inspecting counterweight rack in 07·16 records upper-dial 9 o'clock knot")
+	game.select_era("0715")
+	inspect("read-clock-tools")
+	require("towerTools" in rules.state.clues, "Inspecting clockmaker tool cabinet in 07·15 records middle-dial 3 o'clock calibration")
+	game.select_era("0716")
 	inspect("clockMarks")
+	require("clockMarks" in rules.state.clues, "Inspecting keeper lectern records lower-dial 6 o'clock and gear linkage")
 	inspect("tower-shiori")
 	inspect("puzzle-tower", false)
 	var upper: ClockDial = game.puzzles.dials[0]
@@ -466,7 +506,10 @@ func run() -> void:
 	require(game.map.world.has_node("WaterShimmer"), "River loads the tile-masked water effect")
 	game._process(.35)
 	await screenshot("river")
+	inspect("river-white-lamp")
+	inspect("river-mio-lantern")
 	inspect("names")
+	inspect("river-mio-lantern")
 	inspect("finale")
 	require(rules.missing_for_dawn().is_empty(), "All four memories and three promises are reachable")
 	for choice: String in [
@@ -546,16 +589,17 @@ func verify_all_zones_reachability() -> void:
 	var probe := StoryRules.new(rules.maps)
 	probe.state.flags.lantern = true
 	probe.unlock_era("0715")
+	probe.unlock_era("0712")
 	probe.state.solved = StoryRules.PUZZLES.duplicate()
 	var checked := 0
-	var all_eras := ["present", "0716", "0715"]
+	var all_eras := ["present", "0716", "0715", "0712"]
 	for zone_id: String in game.story.zones:
 		probe.state.zone = zone_id
 		probe.state.player = rules.maps[zone_id].spawn.duplicate()
 		require(probe.is_open(zone_id, StoryRules.cell(probe.state.player)),
 			"Spawn tile is walkable in " + zone_id)
 		for obj: Dictionary in game.story.zones[zone_id].objects:
-			var eras_to_check: Array = obj.eras if obj.has("eras") else ([str(obj.phase)] if obj.get("phase", "") == "present" else (["0716", "0715"] if obj.get("phase", "") == "echo" else all_eras))
+			var eras_to_check: Array = obj.eras if obj.has("eras") else ([str(obj.phase)] if obj.get("phase", "") == "present" else (["0716", "0715", "0712"] if obj.get("phase", "") == "echo" else all_eras))
 			var any_visible := false
 			var reachable := false
 			for era_name: String in eras_to_check:

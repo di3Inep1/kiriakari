@@ -33,10 +33,12 @@ const BAG_DESCRIPTIONS := {
 }
 const BAG_CAPTIONS := ["引灯", "黄铜钥匙", "防潮火柴", "红线", "清水", "米糊", "旧包裹", "路线图", "0716车票", "旧木桶"]
 const ARRIVAL_STORIES := {
-	"archive": "书库里的灯还亮着，记录却被拆散在不同的桌上。姐姐的名字，出现在信件、借灯簿和旧闸报告里。\n先看看北墙的索引，再把她那一夜的脚步接起来。",
-	"town": "街上的灯铺还留着姐姐熟悉的气味。西边有人守着一盏破纸灯，北边的参道已经看不清了。",
-	"shrine": "鸟居后的四盏祭灯都暗着。石狐守在参道两旁，西侧绘马架上，雨痕盖住了旧字。\n姐姐说过，灯火会记得人走过的路。",
-	"river": "雾散开了。桥的另一端，姐姐像七年前那样，提着一盏灯。\n我知道，这次她等的不是一句「救救我」。"
+	"town": "雾气低低贴着青石板。明明是荒废了七年的街巷，屋檐下却像是刚才还有人提着灯走过——西侧灯铺里亮着一星微火，北边通往神社的参道淹在暗雾里。",
+	"shrine": "鸟居后的四盏祭灯全都黑着。石狐在雾里静静盯着参道，左侧绘马架被雨打得发暗，隐约透出一片刺眼的红墨。\n空气冷得不像七月。总觉得有什么声音，正隔着杉树林在叫我的名字。",
+	"archive": "书库里的旧灯明明没人开关，却自己亮着。桌上的簿册被人拆散在各处——邮局转交簿、借灯簿、旧闸报告，全停在七年前那个暴雨夜。\n翻开记录前，先留意一下北墙的索引柜吧。",
+	"tower-trail": "林间石阶湿滑得发青。雾气越往高处越浓，风里混着一阵极轻、却始终没有停下的金属摩擦声——像是高塔里有什么东西，一直卡在最后一秒。",
+	"tower": "哥特石壁把外头的雨声隔成沉闷的回响。正中央的巨大钟芯死死停在 23:59，链条和配重在暗处悬着，仿佛只要轻轻碰一下，七年前那一夜就会重新砸下来。",
+	"river": "浓雾终于散开。漆黑的河面上浮满幽幽微光的纸灯，桥的另一端，姐姐像七年前那样提着一盏灯，静静望着这边。\n我知道，这一次她等的，不再是一句「救救我」。"
 }
 
 var content: Dictionary
@@ -65,8 +67,11 @@ var gallery: Array = []
 var active_dialogue: Array = []
 var dialogue_at := 0
 var after_dialogue := Callable()
+var on_dialogue_line := Callable()
 var focused := {}
 var sitting := false
+var in_cutscene := false
+var cutscene_token := 0
 
 func _ready() -> void:
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://content/world.json"))
@@ -226,27 +231,60 @@ func begin_play(prologue: bool) -> void:
 	elif prologue:
 		var move_tip := "按 WASD 或方向键移动。面向人或物件，按 E 调查。引灯点亮后，可按 Q 切换日期。" if hud.desktop_mode else "拖动摇杆移动。面向人或物件，按「调查」。引灯点亮后，可用「引灯」切换日期。"
 		talk([
-			["澪", "七年前，姐姐在灯见祭的暴雨里失踪了。所有人都说，雾灯町已经和那场洪水一起消失。"],
-			["澪", "昨天，我却收到她寄来的信。纸上只有一句话：\n「澪，钟响十三次以前，别忘了回家的路。」"],
-			["", "末班车把你放在一座寂静的站台。时钟指着 23:59，秒针却一动不动。远处，一个站务员正望着你。"],
+			["澪", "七年前的七月十六日，姐姐在灯见祭的暴雨里失踪了。外头所有人都说，雾灯町早在那场山洪里变成了废墟。"],
+			["澪", "可昨天深夜，门缝底下却静静塞进一封沾着湿泥的旧信。邮戳模糊得只认得出「雾灯」二字，信纸里只有姐姐的一句话——\n「澪，钟响十三次以前，别忘了回家的路。」"],
+			["", "末班车将你放进一座没有声音的雨夜站台。列车没有鸣笛，无声滑进浓雾深处。铁架钟停在 23:59，秒针像被人死死按住般一动不动。远处，一个穿旧制服的站务员正一眨不眨地望着你。"],
 			["", move_tip]
 		], func(): hud.show_notice(rules.objective(), 6.5))
 
+func instant_cinematics() -> bool:
+	return reduced_motion or DisplayServer.get_name() == "headless" or not is_processing()
+
+func wait_beat(seconds: float, callback: Callable) -> void:
+	if instant_cinematics() or seconds <= 0.0:
+		callback.call()
+		return
+	var token := cutscene_token
+	get_tree().create_timer(seconds).timeout.connect(func():
+		if token == cutscene_token and playing:
+			callback.call())
+
+func dread_pulse(amount := 0.55, hold := 1.1, shake := 1.4, play_whisper := true) -> void:
+	if play_whisper:
+		score.play_sfx("whisper")
+	if instant_cinematics():
+		return
+	map.set_dread(amount)
+	score.set_duck(amount * 0.65)
+	if shake > 0.0:
+		map.pulse_shake(shake)
+	wait_beat(hold, func():
+		if not in_cutscene:
+			map.set_dread(0.0)
+			score.set_duck(0.0))
+
 func reposition() -> void:
+	cutscene_token += 1
+	in_cutscene = false
 	sitting = false
-	map.set_seated(false)
+	map.set_seated(false, Vector2.ZERO, Vector2.ZERO, true)
+	map.reset_cinematics()
+	score.set_duck(0.0)
 	from = StoryRules.cell(rules.state.player)
 	destination = from
 	progress = -1.0
 	facing = int(rules.state.facing)
 	clear_input()
 
-func sit_at(seat_anchor: Vector2) -> void:
+func sit_at(seat_anchor: Vector2, zoom := 1.26, cam_focus := Vector2.ZERO) -> void:
 	clear_input()
 	sitting = true
 	facing = 0
 	rules.state.facing = 0
-	map.set_seated(true, seat_anchor)
+	score.play_sfx("tick")
+	map.set_seated(true, seat_anchor, Vector2(from), instant_cinematics())
+	var focus_pt := cam_focus if cam_focus != Vector2.ZERO else seat_anchor
+	map.set_cinematic_focus(true, focus_pt, zoom, instant_cinematics())
 	map.set_focus("", Vector2i.ZERO)
 	hud.set_hint("候车长椅 · 落座中")
 	hud.set_inspect_visual(true, "起身")
@@ -255,7 +293,10 @@ func stand_up() -> void:
 	if not sitting:
 		return
 	sitting = false
-	map.set_seated(false)
+	map.set_seated(false, Vector2.ZERO, Vector2(from), instant_cinematics())
+	map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, instant_cinematics())
+	map.set_dread(0.0)
+	score.set_duck(0.0)
 	facing = 0
 	rules.state.facing = 0
 	update_focus()
@@ -327,7 +368,7 @@ func _process(delta: float) -> void:
 			land_step()
 		else:
 			progress += remaining / MOVE_TIME
-	if progress < 0.0 and not hud.panel_open:
+	if progress < 0.0 and not hud.panel_open and not in_cutscene:
 		var stick_axis := hud.stick.take_direction()
 		var from_stick := stick_axis != Vector2i.ZERO
 		var axis := stick_axis
@@ -444,7 +485,7 @@ func handle_back() -> void:
 		else:
 			show_quit_confirm()
 		return
-	if hud.dialog or not rules.state.ending.is_empty():
+	if hud.dialog or in_cutscene or not rules.state.ending.is_empty():
 		return
 	if hud.panel_open:
 		if hud.on_back.is_valid():
@@ -476,7 +517,7 @@ func on_action(name: String) -> void:
 		if active_dialogue[dialogue_at].size() < 3:
 			next_line()
 		return
-	if hud.panel_open or not playing or app_paused:
+	if hud.panel_open or not playing or app_paused or in_cutscene:
 		return
 	if name == "inspect" and progress >= 0.0:
 		if not focused.is_empty():
@@ -541,14 +582,14 @@ func changed(message := "") -> void:
 		hud.show_notice(message)
 
 func select_era_index(index: int) -> void:
-	if hud.panel_open or not playing or app_paused:
+	if hud.panel_open or not playing or app_paused or in_cutscene:
 		return
 	var eras := rules.available_eras()
 	if index >= 0 and index < eras.size():
 		select_era(eras[index])
 
 func select_era(target_era: String) -> void:
-	if hud.panel_open or not playing or app_paused:
+	if hud.panel_open or not playing or app_paused or in_cutscene:
 		return
 	if not rules.flag("lantern"):
 		if not rules.flag("lampFound"):
@@ -562,6 +603,7 @@ func select_era(target_era: String) -> void:
 		var cur_era := rules.active_era()
 		var info: Dictionary = StoryRules.ERA_INFO.get(cur_era, {})
 		var notice := "回到现世。" if cur_era == "present" else ("引灯调至 · " + str(info.get("label", cur_era)))
+		score.play_sfx("era")
 		changed(notice)
 		var ring_col := Color(0.62, 0.88, 1.0, 0.95)
 		var spark_col := Color(0.75, 0.92, 1.0, 0.9)
@@ -578,7 +620,7 @@ func select_era(target_era: String) -> void:
 		map.play_vfx("sparkle", Vector2(from), 1.15, spark_col)
 		if sitting and rules.state.zone == "station":
 			if cur_era == "0716" and "photo" not in rules.state.memories:
-				actions.bench_echo_encounter()
+				actions.bench_echo_encounter(true)
 			else:
 				hud.set_hint("候车长椅 · 落座中")
 				hud.set_inspect_visual(true, "起身")
@@ -595,10 +637,11 @@ func toggle_phase() -> void:
 func note(message: String, after := Callable()) -> void:
 	talk([["", message]], after)
 
-func talk(lines: Array, after := Callable()) -> void:
+func talk(lines: Array, after := Callable(), on_line := Callable()) -> void:
 	active_dialogue = lines
 	dialogue_at = 0
 	after_dialogue = after
+	on_dialogue_line = on_line
 	render_line()
 
 func render_line() -> void:
@@ -617,6 +660,8 @@ func render_line() -> void:
 				callback.call())
 	else:
 		hud.option("继续", next_line, false, hud.footer)
+	if on_dialogue_line.is_valid():
+		on_dialogue_line.call(dialogue_at)
 
 func next_line() -> void:
 	dialogue_at += 1
@@ -624,6 +669,7 @@ func next_line() -> void:
 		render_line()
 		return
 	active_dialogue = []
+	on_dialogue_line = Callable()
 	hud.close()
 	if after_dialogue.is_valid():
 		var callback := after_dialogue
@@ -635,12 +681,35 @@ func show_cg(id: String, after := Callable()) -> void:
 	rules.add_unique(rules.state.seen, "cg-" + id)
 	score.cue()
 	save()
-	var dismiss_cg: Callable = after if after.is_valid() else hud.close
-	hud.panel(cg[0], false, false)
-	hud.on_back = dismiss_cg
-	hud.illustration(load("res://content/" + cg[1] + ".png"), clampf(hud.root.size.y * .53, 140, 430))
-	hud.paragraph(cg[2], GameHUD.GOLD)
-	hud.option("继续", dismiss_cg, false, hud.footer)
+	var open_panel := func() -> void:
+		var dismiss_cg: Callable = func() -> void:
+			if instant_cinematics():
+				if after.is_valid():
+					after.call()
+				else:
+					hud.close()
+			else:
+				in_cutscene = true
+				map.set_curtain(0.0)
+				hud.fade_out_overlay(0.32, func():
+					in_cutscene = false
+					if after.is_valid():
+						after.call())
+		hud.panel(cg[0], false, false)
+		hud.on_back = dismiss_cg
+		hud.illustration(load("res://content/" + cg[1] + ".png"), clampf(hud.root.size.y * .53, 140, 430))
+		hud.paragraph(cg[2], GameHUD.GOLD)
+		hud.option("继续", dismiss_cg, false, hud.footer)
+		if not instant_cinematics():
+			hud.fade_in_overlay(0.42)
+	if instant_cinematics():
+		open_panel.call()
+	else:
+		in_cutscene = true
+		map.set_curtain(0.86)
+		wait_beat(0.28, func():
+			in_cutscene = false
+			open_panel.call())
 
 func show_bag() -> void:
 	hud.panel("背包", false, true, true)

@@ -7,6 +7,8 @@ uniform float arrival : hint_range(0.0, 1.0) = 0.0;
 uniform float calm : hint_range(0.0, 1.0) = 0.0;
 uniform float rain : hint_range(0.0, 1.0) = 0.0;
 uniform float storm : hint_range(0.0, 1.5) = 0.72;
+uniform float dread : hint_range(0.0, 1.0) = 0.0;
+uniform float curtain : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 era_tint = vec3(0.18, 0.123, 0.066);
 uniform vec3 wave_color = vec3(1.0, 0.80, 0.42);
 
@@ -31,11 +33,14 @@ float drizzle(vec2 uv, float t, float intensity) {
 void fragment() {
 	vec2 uv = UV;
 	float motion = 1.0 - calm;
-	float edge = smoothstep(.28, .73, length((uv - vec2(.5, .49)) * vec2(1.05, .8)));
+	float edge_in = mix(.28, .17, dread);
+	float edge_out = mix(.73, .58, dread);
+	float edge = smoothstep(edge_in, edge_out, length((uv - vec2(.5, .49)) * vec2(1.05, .8)));
 	float top = 1.0 - smoothstep(.0, .17, uv.y);
 	float bottom = smoothstep(.68, .99, uv.y);
 	float drift = (sin(uv.y * 23.0 + uv.x * 4.0 + TIME * .32) * .5 + .5) * motion;
 	float dust = grain(floor(uv * vec2(242.0, 463.0)) + floor(TIME * 8.0)) * motion;
+	float dread_pulse = (0.5 + 0.5 * sin(TIME * 2.1)) * dread * motion;
 	float rain_amount = rain * storm * motion;
 	float streaks = rain_amount > 0.02 ? drizzle(uv, TIME, storm) * clamp(rain_amount, 0.0, 1.35) : 0.0;
 	// Synchronized expanding lantern era-shift light ring (100% GLES-safe)
@@ -47,9 +52,15 @@ void fragment() {
 	vec3 color = mix(vec3(.025, .055, .072), era_tint, memory * .66);
 	color = mix(color, era_tint * 2.8 + vec3(.14, .10, .06), drift * memory * .22 + reveal * motion * .30);
 	color = mix(color, wave_color, wave_ring * .74);
+	color = mix(color, vec3(.018, .038, .064), dread * .72);
 	vec3 rain_col = mix(vec3(.66, .77, .88), vec3(.78, .72, .62), memory * .55);
 	color = mix(color, rain_col, clamp(streaks * .55, 0.0, 0.72));
 	float alpha = edge * mix(.22, .33, memory) + top * .44 + bottom * .49;
 	alpha += memory * (dust * .022 + drift * .044) + reveal * motion * .10 + wave_ring * .28 + streaks * .17;
-	COLOR = vec4(mix(color, vec3(.024, .046, .056), arrival), mix(clamp(alpha, 0.0, .78), .9, arrival));
+	alpha += dread * (edge * .42 + dust * .045 + dread_pulse * .055);
+	vec3 final_rgb = mix(color, vec3(.024, .046, .056), arrival);
+	float final_a = mix(clamp(alpha, 0.0, .86), .9, arrival);
+	final_rgb = mix(final_rgb, vec3(.015, .025, .042), curtain);
+	final_a = mix(final_a, .96, curtain);
+	COLOR = vec4(final_rgb, final_a);
 }

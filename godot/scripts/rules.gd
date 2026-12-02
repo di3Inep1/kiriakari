@@ -7,7 +7,7 @@ const ERA_INFO := {
 	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的雾夜。一切归于沉寂，南巷已被当年的山石封死。"},
 	"0716": {"short": "07·16", "label": "07·16 · 祭典暴雨夜", "desc": "七月十六日暴雨倾盆的祭典之夜。山石滚落截断南巷，残影与旧字在雨雾中浮现。"},
 	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日，灯见祭的前一晚。风还是暖的，雨还没有下。"},
-	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日无雨的清透月夜，一切异变之前的源头。"}
+	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日，暴雨前第四晚。月色清透、夜樱飘落，一切异变与约定最初的源头。"}
 }
 const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
@@ -218,10 +218,10 @@ func objective() -> String:
 	match state.solved.size():
 		0:
 			return "想办法通过南侧检票闸门。"
-		1: return "去灯见街北面的神社，调查绘马架和祭灯台。"
-		2: return "到灯见街东面的书库，调查旧记录，打开记录柜。"
-		3: return "沿书库东侧的小径前往钟楼，调查手记，启动钟芯。"
-	return "沿渡灯桥去见栞。作出选择前，还可以回去补齐旧事。"
+		1: return "灯见街北面是月见神社。去看看那里的祭灯台与旧物吧。"
+		2: return "灯见街东面是旧校书库。那一夜的记录，也许还留在里面。"
+		3: return "书库东侧有通往十三刻钟楼的小径。去看看停摆的钟芯吧。"
+	return "雾正在散去。沿渡灯桥去见栞——作出选择前，还可以回去补齐旧事。"
 
 func restore(raw: Variant) -> bool:
 	if not raw is Dictionary or raw.get("version") != 1:
@@ -299,6 +299,8 @@ func restore(raw: Variant) -> bool:
 		unlocked = ["0716"]
 	if "eastHouseNote" in state.clues and "0715" not in unlocked:
 		unlocked.append("0715")
+	if ("shrineTaboo" in state.clues or "shrine-hokora-0712" in state.seen or "lanternOrder" in state.clues) and "0712" not in unlocked:
+		unlocked.append("0712")
 	state.unlocked_eras = unlocked
 	var loaded_era := str(raw.get("era", ""))
 	if state.phase == "present":

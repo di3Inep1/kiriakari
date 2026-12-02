@@ -28,8 +28,25 @@ var light: Sprite2D
 var actors := {}
 var actor_facings := {}
 var ghost_nodes: Array[Sprite2D] = []
+var ghost_fade := 1.0
+var ghost_fading := false
+var ghost_agitated := 0.0
 var seated := false
 var seat_anchor := Vector2.ZERO
+var seat_from := Vector2.ZERO
+var seat_blend := 1.0
+var stand_from := Vector2.ZERO
+var stand_blend := 1.0
+var target_zoom := BASE_ZOOM.x
+var cam_override_active := false
+var cam_override := Vector2.ZERO
+var cam_pos_smooth := Vector2.ZERO
+var cam_smooth_timer := 0.0
+var cam_shake := 0.0
+var dread_target := 0.0
+var dread_mix := 0.0
+var curtain_target := 0.0
+var curtain_mix := 0.0
 var current_zone_id := ""
 var is_outdoor := true
 var markers := {}
@@ -533,6 +550,9 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	actors.clear()
 	markers.clear()
 	ghost_nodes.clear()
+	ghost_fade = 1.0
+	ghost_fading = false
+	ghost_agitated = 0.0
 	map_size = Vector2(map.width, map.height) * TILE
 	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
 	if map.has("tilemap"):
@@ -676,9 +696,79 @@ func play_vfx(kind: String, cell: Vector2, scale_mul := 1.0, tint_col := Color.W
 	var z_val := roundi((map_size.y + 5.0) * 2.0)
 	vfx.burst(kind, pos, scale_mul, tint_col, z_val, reduced_motion)
 
-func set_seated(active: bool, anchor := Vector2.ZERO) -> void:
+func set_seated(active: bool, anchor := Vector2.ZERO, from_cell := Vector2.ZERO, instant := false) -> void:
+	var was_seated := seated
+	var prev_anchor := seat_anchor
 	seated = active
-	seat_anchor = anchor
+	if active:
+		seat_anchor = anchor
+		seat_from = feet(from_cell) if from_cell != Vector2.ZERO else anchor
+		seat_blend = 1.0 if (instant or reduced_motion) else 0.0
+		stand_blend = 1.0
+		cam_smooth_timer = 0.0 if (instant or reduced_motion) else 0.65
+	else:
+		if was_seated and not instant and not reduced_motion:
+			stand_from = prev_anchor
+			stand_blend = 0.0
+			cam_smooth_timer = 0.55
+		else:
+			stand_blend = 1.0
+			cam_smooth_timer = 0.0
+		seat_anchor = Vector2.ZERO
+		seat_blend = 1.0
+
+func set_cinematic_focus(active: bool, world_pos := Vector2.ZERO, zoom_level := 1.18, instant := false) -> void:
+	cam_override_active = active
+	cam_override = world_pos
+	target_zoom = BASE_ZOOM.x if reduced_motion else zoom_level
+	if instant or reduced_motion:
+		camera.zoom = Vector2.ONE * target_zoom
+		cam_smooth_timer = 0.0
+	else:
+		cam_smooth_timer = maxf(cam_smooth_timer, 0.85)
+
+func set_dread(amount: float, instant := false) -> void:
+	dread_target = clampf(amount, 0.0, 1.0)
+	if instant or reduced_motion:
+		dread_mix = dread_target
+		atmosphere.set_shader_parameter("dread", dread_mix)
+
+func set_curtain(amount: float, instant := false) -> void:
+	curtain_target = clampf(amount, 0.0, 1.0)
+	if instant or reduced_motion:
+		curtain_mix = curtain_target
+		atmosphere.set_shader_parameter("curtain", curtain_mix)
+
+func pulse_shake(amount := 2.0) -> void:
+	if not reduced_motion:
+		cam_shake = maxf(cam_shake, amount)
+
+func agitate_ghosts(level: float) -> void:
+	ghost_agitated = clampf(level, 0.0, 1.0)
+
+func dissolve_ghosts() -> void:
+	ghost_fading = true
+	if reduced_motion:
+		ghost_fade = 0.0
+		for ghost: Sprite2D in ghost_nodes:
+			if is_instance_valid(ghost):
+				ghost.visible = false
+
+func reset_cinematics() -> void:
+	cam_override_active = false
+	target_zoom = BASE_ZOOM.x
+	camera.zoom = BASE_ZOOM
+	cam_smooth_timer = 0.0
+	cam_shake = 0.0
+	dread_target = 0.0
+	dread_mix = 0.0
+	curtain_target = 0.0
+	curtain_mix = 0.0
+	ghost_agitated = 0.0
+	ghost_fading = false
+	ghost_fade = 1.0
+	atmosphere.set_shader_parameter("dread", 0.0)
+	atmosphere.set_shader_parameter("curtain", 0.0)
 
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
@@ -758,6 +848,10 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		era_tint_vec = target_veil
 		reveal = 0.0
 		arrival = 0.0
+		dread_mix = dread_target
+		curtain_mix = curtain_target
+		cam_shake = 0.0
+		camera.zoom = Vector2.ONE * BASE_ZOOM.x
 		tint = target_tint
 	else:
 		memory_mix = move_toward(memory_mix, float(is_echo), dt * 1.7)
@@ -765,6 +859,11 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		era_tint_vec = era_tint_vec.lerp(target_veil, minf(1.0, dt * 4.5))
 		reveal = move_toward(reveal, 0.0, dt * 1.4)
 		arrival = move_toward(arrival, 0.0, dt * 3.5)
+		dread_mix = move_toward(dread_mix, dread_target, dt * 1.65)
+		curtain_mix = move_toward(curtain_mix, curtain_target, dt * 2.8)
+		cam_shake = move_toward(cam_shake, 0.0, dt * 7.5)
+		var next_zoom := lerpf(camera.zoom.x, target_zoom, minf(1.0, dt * 4.2))
+		camera.zoom = Vector2(next_zoom, next_zoom)
 		tint = tint.lerp(target_tint, minf(1.0, dt * 5.0))
 	atmosphere.set_shader_parameter("memory", memory_mix)
 	atmosphere.set_shader_parameter("storm", storm_mix)
@@ -772,6 +871,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	atmosphere.set_shader_parameter("wave_color", target_wave)
 	atmosphere.set_shader_parameter("reveal", reveal)
 	atmosphere.set_shader_parameter("arrival", arrival)
+	atmosphere.set_shader_parameter("dread", dread_mix)
+	atmosphere.set_shader_parameter("curtain", curtain_mix)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
 	var frame := 0
@@ -793,13 +894,27 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		frame = 0
 	prev_step = step
 	var stride_bounce := sin(walk_phase * PI * 0.5) if frame > 0 and not reduced_motion else 0.0
-	var anchor := seat_anchor if seated else feet(cell)
+	if seated and seat_blend < 1.0:
+		seat_blend = minf(1.0, seat_blend + dt / 0.34)
+	if not seated and stand_blend < 1.0:
+		stand_blend = minf(1.0, stand_blend + dt / 0.24)
+	var anchor := feet(cell)
 	if seated:
+		var t_sit := smoothstep(0.0, 1.0, seat_blend)
+		var arc_y := -sin(t_sit * PI) * 5.0
+		anchor = seat_from.lerp(seat_anchor, t_sit) + Vector2(0.0, arc_y)
+	elif stand_blend < 1.0:
+		var t_up := smoothstep(0.0, 1.0, stand_blend)
+		var arc_y := -sin(t_up * PI) * 4.0
+		anchor = stand_from.lerp(feet(cell), t_up) + Vector2(0.0, arc_y)
+	var show_sit_pose := seated and seat_blend >= 0.52
+	if show_sit_pose:
 		hero.texture = MIO_SIT
 		var sit_size := MIO_SIT.get_size()
 		hero.scale = Vector2.ONE
-		hero.position = (anchor - Vector2(sit_size.x * .5, sit_size.y)).round()
-		hero.z_index = roundi((anchor.y + 4.0) * 2.0)
+		var settle := sin(clampf((seat_blend - 0.52) / 0.48, 0.0, 1.0) * PI) * 1.2
+		hero.position = (anchor - Vector2(sit_size.x * .5, sit_size.y - settle)).round()
+		hero.z_index = roundi((seat_anchor.y + 4.0) * 2.0)
 		hero_shadow.visible = false
 		hero_reflect.visible = false
 	else:
@@ -811,18 +926,18 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		hero.scale = Vector2(hero_scale, hero_scale)
 		hero.position = (anchor - Vector2(hero_width * .5, hero_height)).round()
 		hero.z_index = roundi(anchor.y * 2)
-		hero_shadow.visible = true
+		hero_shadow.visible = not seated and stand_blend >= 0.6
 		hero_shadow.scale = Vector2(1.0 - absf(stride_bounce) * 0.08, 1.0)
 		hero_shadow.position = (anchor - Vector2(10.0 * hero_shadow.scale.x, 4.0)).round()
 		hero_shadow.z_index = hero.z_index - 2
-		hero_reflect.visible = is_outdoor
-		if is_outdoor:
+		hero_reflect.visible = is_outdoor and not seated and stand_blend >= 0.6
+		if hero_reflect.visible:
 			hero_reflect.texture = hero.texture
 			hero_reflect.scale = Vector2(hero_scale, hero_scale * 0.48)
 			hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
 			hero_reflect.z_index = hero.z_index - 3
 	lamp.visible = rules.flag("lampFound")
-	var hand: Vector2 = (anchor + Vector2(10, -14)) if seated else (anchor + HANDS[facing])
+	var hand: Vector2 = (anchor + Vector2(10, -14)) if show_sit_pose else (anchor + HANDS[facing])
 	if not seated and frame > 0 and not reduced_motion:
 		hand.y += stride_bounce * 1.4
 	var lamp_frame := 0
@@ -833,21 +948,36 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			lamp_frame = 2 + int(time * 7.0) % 3 if is_echo else 1
 	lamp.texture = lamp_frames[lamp_frame]
 	lamp.position = (hand - Vector2(5,9)).round()
-	lamp.z_index = hero.z_index + (-1 if (not seated and facing == 3) else 1)
+	lamp.z_index = hero.z_index + (-1 if (not show_sit_pose and facing == 3) else 1)
 	light.position = (hand - Vector2(52,52)).round()
 	var echo_glow := .42 if reduced_motion else .42 + sin(time * 5) * .035
 	light.self_modulate.a = (echo_glow if is_echo else .16) if rules.flag("lantern") else 0.0
+	if ghost_fading and not reduced_motion:
+		ghost_fade = maxf(0.0, ghost_fade - dt * 1.55)
 	for ghost: Sprite2D in ghost_nodes:
 		if not is_instance_valid(ghost):
 			continue
+		if not ghost.has_meta("base_x"):
+			ghost.set_meta("base_x", ghost.position.x)
+		var gx: float = float(ghost.get_meta("base_x", ghost.position.x))
 		var gy: float = float(ghost.get_meta("base_y", ghost.position.y))
+		if ghost_fade <= 0.005:
+			ghost.visible = false
+			continue
+		ghost.visible = true
 		if reduced_motion:
-			ghost.self_modulate = Color(0.84, 0.93, 1.0, 0.44)
-			ghost.position.y = gy
+			ghost.self_modulate = Color(0.84, 0.93, 1.0, 0.44 * ghost_fade)
+			ghost.position = Vector2(gx, gy)
 		else:
-			var pulse_g := 0.5 + 0.5 * sin(time * 2.15)
-			ghost.self_modulate = Color(0.84, 0.93, 1.0, 0.32 + pulse_g * 0.22)
-			ghost.position.y = roundf(gy + sin(time * 1.35) * 0.8)
+			var pulse_g := 0.5 + 0.5 * sin(time * (2.15 + ghost_agitated * 4.5))
+			var shimmer_x := sin(time * 27.0) * ghost_agitated * 0.85
+			var rise_y := (1.0 - ghost_fade) * 6.5 if ghost_fading else 0.0
+			var base_col := Color(0.84, 0.93, 1.0).lerp(Color(0.72, 0.86, 1.0), ghost_agitated)
+			if ghost_fading:
+				base_col = base_col.lerp(Color(1.0, 0.90, 0.62), 1.0 - ghost_fade)
+			var base_a := (0.34 + pulse_g * (0.22 + ghost_agitated * 0.14)) * ghost_fade
+			ghost.self_modulate = Color(base_col.r, base_col.g, base_col.b, base_a)
+			ghost.position = Vector2(roundf(gx + shimmer_x), roundf(gy + sin(time * 1.35) * 0.8 - rise_y))
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
 		var is_focused: bool = id == focus_id
@@ -894,9 +1024,22 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
 		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
 	var half := (get_viewport_rect().size * .5) / camera.zoom
-	var focus := anchor - Vector2(0, 14)
+	var focus := (cam_override if cam_override_active else anchor) - Vector2(0, 14)
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
-	camera.position = focus.round()
+	var smooth_cam := not reduced_motion and (cam_smooth_timer > 0.0 or cam_override_active or seated)
+	if smooth_cam:
+		if cam_smooth_timer > 0.0:
+			cam_smooth_timer = maxf(0.0, cam_smooth_timer - dt)
+		if cam_pos_smooth == Vector2.ZERO:
+			cam_pos_smooth = camera.position if camera.position != Vector2.ZERO else focus
+		cam_pos_smooth = cam_pos_smooth.lerp(focus, minf(1.0, dt * 6.5))
+		focus = cam_pos_smooth
+	else:
+		cam_pos_smooth = focus
+	var shake_ofs := Vector2.ZERO
+	if cam_shake > 0.02 and not reduced_motion:
+		shake_ofs = Vector2(sin(time * 53.0) * cam_shake, cos(time * 41.0) * cam_shake * 0.65)
+	camera.position = (focus + shake_ofs).round()
 	if is_instance_valid(vfx):
 		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)

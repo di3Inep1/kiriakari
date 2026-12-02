@@ -5,6 +5,9 @@ const AMBIENCE := preload("res://content/score.wav")
 const HARMONICS := preload("res://content/score-echo.wav")
 const CHIME := preload("res://content/chime.wav")
 const BELL := preload("res://content/bell.wav")
+const WHISPER := preload("res://content/whisper.wav")
+const TICK := preload("res://content/tick.wav")
+const ERA := preload("res://content/era.wav")
 
 const AMBIENCE_MODES := ["normal", "soft", "off"]
 const AMBIENCE_LABELS := {"normal": "正常", "soft": "轻声", "off": "关闭"}
@@ -16,6 +19,7 @@ var enabled := true
 var ambience_mode := "normal"
 var sfx_enabled := true
 var echo := false
+var duck := 0.0
 
 func _ready() -> void:
 	_loop(primary, AMBIENCE)
@@ -95,15 +99,27 @@ func set_sfx_enabled(value: bool) -> void:
 	if not sfx_enabled:
 		effects.stop()
 
+func set_duck(amount: float) -> void:
+	duck = clampf(amount, 0.0, 1.0)
+
 func cue(bell: bool = false) -> void:
-	if sfx_enabled:
-		effects.stream = BELL if bell else CHIME
-		effects.play()
+	play_sfx("bell" if bell else "chime")
+
+func play_sfx(kind: String) -> void:
+	if not sfx_enabled:
+		return
+	match kind:
+		"bell": effects.stream = BELL
+		"whisper": effects.stream = WHISPER
+		"tick": effects.stream = TICK
+		"era": effects.stream = ERA
+		_: effects.stream = CHIME
+	effects.play()
 
 func _process(delta: float) -> void:
 	if ambience_mode == "off" or not primary.playing or primary.stream_paused:
 		return
-	var base_db := 0.0 if ambience_mode == "normal" else -9.0
+	var base_db := (0.0 if ambience_mode == "normal" else -9.0) - duck * 16.0
 	var target := (base_db - 3.0) if echo else -60.0
 	memory.volume_db = move_toward(memory.volume_db, target, delta * 75.0)
 	primary.volume_db = move_toward(primary.volume_db, base_db, delta * 80.0)

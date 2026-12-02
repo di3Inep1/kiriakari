@@ -11,21 +11,23 @@ const DIAL_NAMES := ["上轮", "中轮", "下轮"]
 const RECORDS := {"letter": "寄出信件", "lantern": "借走引灯", "gate": "打开旧闸", "bell": "敲响古钟"}
 const REWARDS := {
 	"station": [
-		["", "四位数字停在 0716。闸门「咔哒」一声打开，街上的灯像在回答你。沿站台南侧的出口前往灯见街。"],
-		["澪", "七月十六日。姐姐，你真的一直在等我。"]
+		["", "四位数字停在 0716。闸门「咔哒」一声弹开，街巷深处的纸灯像听见呼唤般次第亮起。沿站台南侧石阶往下就是灯见街。"],
+		["澪", "七月十六日……姐姐，你真的一直留在那一夜等我。"]
 	],
 	"shrine": [
-		["", "月、山、川、舟。最后一盏灯亮起时，石座里升起一枚铜色印钥。旧校书库的门打开了。"],
-		["澪", "这不是许愿的地方。每一盏灯，都在记住一条回家的路。"]
+		["", "月、山、川、舟。第四盏暖灯亮起的瞬间，暴雨夜里缠绕在神社的寒意轰然散去，石座中央缓缓升起一枚刻着旧校纹的铜钥。"],
+		["澪", "原来灯阵从来不是困住人的阵法……每一盏灯，都在替迷路的人记住回家的方向。"]
 	],
 	"archive": [
-		["", "记录依次拼合。柜子的暗格里留下了最后一页。七月十六日，洪水逼近。栞寄信、借灯、开闸送列车离镇，随后留在钟楼。引灯保住了撤离之人的记忆，也把守钟人困在前夜。"],
-		["澪", "姐姐不是消失了。她把我们的归途，换成了自己的七年。可她也一定留下过，想要回来的一瞬间。"],
-		["", "通往钟楼小径的门打开了。书库的回忆里，似乎还有一段未听完的录音。"]
+		["", "四份记录按那一夜真正的时刻依次咬合。记录柜暗格轻响弹开，露出一张压在最底层的泛黄便笺。"],
+		["", "22:15 寄信，22:40 借灯，23:25 开闸放行末班列车，23:58 孤身敲响第十三声钟——栞用自己的名字押住 23:59，把整座镇子的生还者送出了洪水，却也把自己锁进了没有天亮的昨夜。"],
+		["澪", "姐姐不是被洪水冲走的……她提前四天就决定用自己的七年，换我们所有人的归途。可她一定也曾留下过，想要活下去的声音。"],
+		["", "通往钟楼小径的铁门已经打开。书库后排那台旧录音机里，似乎还有一段未被听完的磁带。"]
 	],
 	"tower": [
-		["", "九点、三点、六点。三个轮同时咬合。钟摆重新走动，机座下的灯一盏盏亮起来。通往渡灯桥的雾正在散去。"],
-		["澪", "姐姐在桥那头等我。走之前，我还可以回去看看遗漏的旧事。"]
+		["", "酉末九点、寅刻三点、午刻六点。三组黄铜巨轮在沉闷的金属震颤中同时咬合，卡死七年的巨大钟摆猛地晃动起来——"],
+		["", "机座下的引灯一盏接一盏燃成暖金，彩绘玫瑰窗外的浓雾如潮水般退开，露出通往渡灯桥的石径。"],
+		["澪", "时间终于肯往前走了……姐姐就在桥那头等我。走过去之前，我还可以再回头补齐遗漏的旧事。"]
 	]
 }
 
@@ -174,16 +176,32 @@ func build() -> void:
 	hud.option("确认", submit, false, hud.footer)
 	hint_label = GameHUD.text_label("", 16, GameHUD.GOLD)
 	notes.add_child(hint_label)
-	if CLUE[id] in rules.state.clues:
-		hud.paragraph(game.story.clues[CLUE[id]].text, GameHUD.IVORY, notes)
-	elif id == "archive":
+	if id == "archive":
 		var found := false
-		for clue: String in ["archiveMail", "archiveLamp", "archiveGate"]:
+		for clue: String in ["archiveMail", "archiveLamp", "archiveGate", "chronology", "archiveTaboo"]:
 			if clue in rules.state.clues:
-				hud.paragraph(game.story.clues[clue].text, GameHUD.IVORY, notes)
+				hud.paragraph("【" + game.story.clues[clue].title + "】\n" + game.story.clues[clue].text, GameHUD.IVORY, notes)
 				found = true
 		if not found:
-			hud.paragraph("这处机关的线索还没记下。", GameHUD.IVORY, notes)
+			hud.paragraph("这处机关的记录还没找齐。先翻翻前台、抽屉与阅览桌上的旧档。", GameHUD.IVORY, notes)
+	elif id == "tower":
+		var found_t := false
+		for clue: String in ["towerWeight", "towerTools", "clockMarks"]:
+			if clue in rules.state.clues:
+				hud.paragraph("【" + game.story.clues[clue].title + "】\n" + game.story.clues[clue].text, GameHUD.IVORY, notes)
+				found_t = true
+		if not found_t:
+			hud.paragraph("这处机关的刻度还没记下。试着用不同日期的引灯，调查钟楼里的配重架、工具柜与守钟讲台。", GameHUD.IVORY, notes)
+	elif id == "shrine":
+		var found_s := false
+		for clue: String in ["lanternOrder", "nagiSong", "shrineTaboo"]:
+			if clue in rules.state.clues:
+				hud.paragraph("【" + game.story.clues[clue].title + "】\n" + game.story.clues[clue].text, GameHUD.IVORY, notes)
+				found_s = true
+		if not found_s:
+			hud.paragraph("这处机关的线索还没记下。暴雨夜的绘马透着古怪，先在神社四周找找更早的旧迹。", GameHUD.IVORY, notes)
+	elif CLUE[id] in rules.state.clues:
+		hud.paragraph(game.story.clues[CLUE[id]].text, GameHUD.IVORY, notes)
 	else:
 		hud.paragraph("这处机关的线索还没记下。试试用引灯调查附近的文字。", GameHUD.IVORY, notes)
 
@@ -255,6 +273,7 @@ func refresh_help() -> void:
 func digit(index: int, delta: int) -> void:
 	values[index] = posmod(int(values[index]) + delta, 10)
 	digits[index].text = str(values[index])
+	game.score.play_sfx("tick")
 	status = ""
 	refresh_help()
 
@@ -290,6 +309,7 @@ func turn(index: int) -> void:
 	var next := (index + 1) % 3
 	values[index] = (int(values[index]) + 1) % 4
 	values[next] = (int(values[next]) + 1) % 4
+	game.score.play_sfx("tick")
 	status = "%s转了一刻，%s跟着转动。" % [DIAL_NAMES[index], DIAL_NAMES[next]]
 	for dial_index: int in range(dials.size()):
 		var dial := dials[dial_index]
@@ -301,7 +321,13 @@ func turn(index: int) -> void:
 
 func submit() -> void:
 	if not rules.solve(id, values):
-		status = "机关轻轻一响，却没有打开。再看看手记里的线索吧。"
+		if id == "shrine" and values == ["boat", "river", "mountain", "moon"]:
+			game.dread_pulse(0.75, 1.35, 2.0, true)
+			for index: int in range(lamp_art.size()):
+				lamp_art[index].modulate = Color("#74e2f2")
+			status = "四盏灯倏地燃起惨淡的青火，寒风从鸟居倒灌进来——「别照暴雨夜被涂改的字点，那是想把你留下的词。」"
+		else:
+			status = "机关轻轻一响，却没有打开。再看看手记里的线索吧。"
 		refresh_help()
 		return
 	hud.close()

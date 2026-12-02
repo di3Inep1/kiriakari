@@ -80,6 +80,7 @@ var dialog := false
 var panel_open := false
 var on_back := Callable()
 var opening: OpeningVeil
+var overlay_tween: Tween
 
 static func is_desktop_platform() -> bool:
 	return not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("mobile")
@@ -433,7 +434,35 @@ func show_notice(message: String, duration := 3.8) -> void:
 	if not message.is_empty():
 		toast_timer.start(duration)
 
+func fade_in_overlay(duration := 0.32) -> void:
+	if DisplayServer.get_name() == "headless" or duration <= 0.0:
+		overlay.modulate.a = 1.0
+		return
+	if overlay_tween and overlay_tween.is_valid():
+		overlay_tween.kill()
+	overlay.modulate.a = 0.0
+	overlay_tween = create_tween()
+	overlay_tween.tween_property(overlay, "modulate:a", 1.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+func fade_out_overlay(duration := 0.28, after := Callable()) -> void:
+	if DisplayServer.get_name() == "headless" or duration <= 0.0:
+		close()
+		if after.is_valid():
+			after.call()
+		return
+	if overlay_tween and overlay_tween.is_valid():
+		overlay_tween.kill()
+	overlay_tween = create_tween()
+	overlay_tween.tween_property(overlay, "modulate:a", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	overlay_tween.tween_callback(func():
+		close()
+		if after.is_valid():
+			after.call())
+
 func close() -> void:
+	if overlay_tween and overlay_tween.is_valid():
+		overlay_tween.kill()
+	overlay.modulate.a = 1.0
 	if is_instance_valid(opening):
 		opening.process_mode = Node.PROCESS_MODE_DISABLED
 		opening.hide()
