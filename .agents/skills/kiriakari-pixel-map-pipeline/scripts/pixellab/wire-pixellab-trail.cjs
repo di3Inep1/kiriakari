@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const CONTENT    = 'e:/jrpg/godot/content';
-const CH2_SRC    = 'e:/jrpg/art-src/pixellab/ch2';
+const TRAIL_SRC  = 'e:/jrpg/art-src/pixellab/ch5-trail';
 const WILD_SRC   = 'e:/jrpg/art-src/pixellab/station-exterior/wild-v2';
 const WORLD_PATH = path.join(CONTENT, 'world.json');
 
@@ -50,10 +50,11 @@ const world = JSON.parse(fs.readFileSync(WORLD_PATH, 'utf8'));
 
 // ============================================================================
 // WIRE maps["tower-trail"] (18x18 钟楼林间小径) — NATIVE GODOT 4.7 TileMapLayer!
-// Reuses pl-town-tileset.png directly for 100% seamless rain-night forest & wet stone continuity!
+// Uses bespoke mossy forest stone-slab Wang tileset (pl-trail-moss-tileset, source 1)
+// chained directly onto our byte-identical rain-night mountain forest grass (pl-town-tileset, source 0)!
 // ============================================================================
-const wangCobble = loadWangLookup(path.join(CH2_SRC,  'town_cobble-meta.json'), 0, 0);
-const wangForest = loadWangLookup(path.join(WILD_SRC, 'wild_forest-meta.json'), 0, 4);
+const wangMossPath = loadWangLookup(path.join(TRAIL_SRC, 'trail_moss_stone-meta.json'), 0, 0);
+const wangForest   = loadWangLookup(path.join(WILD_SRC,  'wild_forest-meta.json'),      0, 4);
 
 const W = 18, H = 18;
 const vForest = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
@@ -62,6 +63,7 @@ const vCobble = Array.from({ length: H + 1 }, () => Array(W + 1).fill(false));
 for (let vy = 0; vy <= H; vy++) {
   for (let vx = 0; vx <= W; vx++) {
     // 1. Raised mossy mountain cedar woodland framing north ridge, side woods & interior groves
+    //    Kept cleanly clear of the mossy stone path footprint so Wang meadow transitions are 100% seamless!
     const northRidge = vy <= 3 || (vy <= 4 && vx <= 8);
     const westWood   = vx <= 2 || (vx <= 5 && vy >= 4 && vy <= 9);
     const eastWood   = vx >= 16 || (vx >= 14 && vy >= 11 && vy <= 15);
@@ -70,21 +72,21 @@ for (let vy = 0; vy <= H; vy++) {
       vForest[vy][vx] = true;
     }
 
-    // 2. Winding rain-slicked indigo flagstone path: Archive rear exit [3,14] -> Signpost [10,9] -> Clock Tower [12,6]
-    const archiveStoop  = (vx >= 3  && vx <= 7  && vy >= 14 && vy <= 16); // Outside Archive rear door & SW stone lantern
-    const lowerBend     = (vx >= 6  && vx <= 9  && vy >= 11 && vy <= 15); // Curves northeast past Archive east gable
-    const midBend       = (vx >= 7  && vx <= 12 && vy >= 9  && vy <= 12); // Passes old Clock Tower trail signpost [10,9]
-    const upperBend     = (vx >= 9  && vx <= 14 && vy >= 7  && vy <= 10); // Approaches Clock Tower clearing
-    const towerCourtyard = (vx >= 10 && vx <= 15 && vy >= 6  && vy <= 8); // Clock Tower porch [12,6] & NE stone lantern [14,7]
+    // 2. Winding ancient moss-crevice mountain stone-slab trail: Archive rear exit [3,14] -> Signpost [10,9] -> Clock Tower [12,6]
+    const archiveStoop   = (vx >= 3  && vx <= 7  && vy >= 14 && vy <= 16); // Outside Archive rear door & SW stone lantern
+    const lowerBend      = (vx >= 6  && vx <= 9  && vy >= 11 && vy <= 15); // Curves northeast past Archive east gable
+    const midBend        = (vx >= 7  && vx <= 12 && vy >= 9  && vy <= 12); // Passes old Clock Tower trail signpost [10,9]
+    const upperBend      = (vx >= 9  && vx <= 14 && vy >= 7  && vy <= 10); // Approaches Clock Tower clearing
+    const towerCourtyard = (vx >= 10 && vx <= 15 && vy >= 6  && vy <= 8);  // Clock Tower porch [12,6] & NE stone lantern [14,7]
     if (archiveStoop || lowerBend || midBend || upperBend || towerCourtyard) {
       vCobble[vy][vx] = true;
+      vForest[vy][vx] = false;
     }
   }
 }
 
 const tBase = [];
 const tStreet = [];
-const tStructure = [];
 const tDetail = [];
 
 for (let y = 0; y < H; y++) {
@@ -95,8 +97,8 @@ for (let y = 0; y < H; y++) {
 
     const cm = cornerMask(vCobble, x, y);
     if (cm > 0) {
-      const cc = wangCobble.get(cm);
-      if (cc) tStreet.push([x, y, 0, cc[0], cc[1]]);
+      const cc = wangMossPath.get(cm);
+      if (cc) tStreet.push([x, y, 1, cc[0], cc[1]]);
     }
 
     // Feathered forest grass tufts & woodland fern accents strictly outside paved stone!
@@ -108,7 +110,7 @@ for (let y = 0; y < H; y++) {
   }
 }
 
-// Shimmering rain puddles on the wet winding stone trail!
+// Shimmering rain puddles on the wet mossy stone trail!
 for (const [px, py] of [[4, 15], [7, 13], [8, 10], [11, 8], [13, 7]]) {
   tDetail.push([px, py, 0, 8, 7]);
 }
@@ -116,7 +118,10 @@ for (const [px, py] of [[4, 15], [7, 13], [8, 10], [11, 8], [13, 7]]) {
 const trailMap = world.maps['tower-trail'];
 trailMap.tilemap = {
   tile_size: 32,
-  sources: [{ id: 0, atlas: 'pl-town-tileset' }],
+  sources: [
+    { id: 0, atlas: 'pl-town-tileset' },
+    { id: 1, atlas: 'pl-trail-moss-tileset' }
+  ],
   layers: [
     { name: 'Terrain', z: -7, cells: tBase },
     { name: 'Street',  z: -5, cells: tStreet },
