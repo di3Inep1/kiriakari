@@ -1,8 +1,10 @@
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force "e:\jrpg\art-src\pixellab\ch5-trail" | Out-Null
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3624\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-clocktower-facade.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3625\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-archive-rear.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3626\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-signpost.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3703\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-clocktower-western.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3704\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-iron-lamp.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3705\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-wild-grass-a.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3706\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-wild-grass-b.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3707\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-moss-log.png"
 
 $cs = @"
 using System;
@@ -33,9 +35,13 @@ public static class TrailSpritesCompiler {
         }
     }
     public static void Run(string srcDir, string contentDir) {
-        SaveTight(Path.Combine(srcDir, "trail-clocktower-facade.png"), Path.Combine(contentDir, "pl-trail-clocktower.png"));
-        SaveTight(Path.Combine(srcDir, "trail-archive-rear.png"),      Path.Combine(contentDir, "pl-trail-archive-rear.png"));
-        SaveTight(Path.Combine(srcDir, "trail-signpost.png"),          Path.Combine(contentDir, "pl-trail-signpost.png"));
+        SaveTight(Path.Combine(srcDir, "trail-clocktower-western.png"), Path.Combine(contentDir, "pl-trail-clocktower.png"));
+        SaveTight(Path.Combine(srcDir, "trail-archive-rear.png"),       Path.Combine(contentDir, "pl-trail-archive-rear.png"));
+        SaveTight(Path.Combine(srcDir, "trail-signpost.png"),           Path.Combine(contentDir, "pl-trail-signpost.png"));
+        SaveTight(Path.Combine(srcDir, "trail-iron-lamp.png"),          Path.Combine(contentDir, "pl-trail-iron-lamp.png"));
+        SaveTight(Path.Combine(srcDir, "trail-wild-grass-a.png"),       Path.Combine(contentDir, "pl-trail-wild-grass-a.png"));
+        SaveTight(Path.Combine(srcDir, "trail-wild-grass-b.png"),       Path.Combine(contentDir, "pl-trail-wild-grass-b.png"));
+        SaveTight(Path.Combine(srcDir, "trail-moss-log.png"),           Path.Combine(contentDir, "pl-trail-moss-log.png"));
     }
 }
 "@
