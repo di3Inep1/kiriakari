@@ -1,10 +1,10 @@
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force "e:\jrpg\art-src\pixellab\ch5-trail" | Out-Null
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3703\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-clocktower-western.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3704\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-iron-lamp.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3705\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-wild-grass-a.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3706\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-wild-grass-b.png"
-Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3707\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-moss-log.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3746\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-thicket-wide.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3747\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-bramble-patch.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3748\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-reed-cluster.png"
+Copy-Item -Force "C:\Users\Administrator\.gemini\antigravity\brain\cd6c2398-c690-4e6e-badf-e961cfb2dfe3\.system_generated\steps\3749\media_0.png" "e:\jrpg\art-src\pixellab\ch5-trail\trail-stump-ferns.png"
+Copy-Item -Force "e:\jrpg\art-src\pixellab\ch5-trail\trail_wild_meadow-sheet.png" "e:\jrpg\godot\content\pl-trail-meadow-tileset.png"
 
 $cs = @"
 using System;
@@ -42,6 +42,10 @@ public static class TrailSpritesCompiler {
         SaveTight(Path.Combine(srcDir, "trail-wild-grass-a.png"),       Path.Combine(contentDir, "pl-trail-wild-grass-a.png"));
         SaveTight(Path.Combine(srcDir, "trail-wild-grass-b.png"),       Path.Combine(contentDir, "pl-trail-wild-grass-b.png"));
         SaveTight(Path.Combine(srcDir, "trail-moss-log.png"),           Path.Combine(contentDir, "pl-trail-moss-log.png"));
+        SaveTight(Path.Combine(srcDir, "trail-thicket-wide.png"),       Path.Combine(contentDir, "pl-trail-thicket-wide.png"));
+        SaveTight(Path.Combine(srcDir, "trail-bramble-patch.png"),      Path.Combine(contentDir, "pl-trail-bramble-patch.png"));
+        SaveTight(Path.Combine(srcDir, "trail-reed-cluster.png"),       Path.Combine(contentDir, "pl-trail-reed-cluster.png"));
+        SaveTight(Path.Combine(srcDir, "trail-stump-ferns.png"),        Path.Combine(contentDir, "pl-trail-stump-ferns.png"));
     }
 }
 "@
