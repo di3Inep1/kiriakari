@@ -2,7 +2,8 @@ class_name StoryActions
 extends RefCounted
 
 const COLLECTED := {"old-lantern": "lampFound", "parcel": "parcelTaken", "toolbox": "matchesFound",
-	"basket": "threadTaken", "lighting-table": "lantern", "workbench": "helpedNagi"}
+	"basket": "threadTaken", "lighting-table": "lantern", "workbench": "helpedNagi",
+	"ticket-0716": "ticketFound"}
 const CLUE_ACTIONS := {"duty-log": "dutyLog", "workshop-record": "repairRecipe", "notice": "festivalNotice"}
 const OPPOSITE_FACING := [3, 2, 1, 0]
 var game
@@ -21,6 +22,7 @@ func display_name(object: Dictionary) -> String:
 		"workbench": return "修好的纸灯" if rules.flag("helpedNagi") else object.name
 		"paste-table": return "已调好的糨糊台" if rules.has("ricePaste") or rules.flag("helpedNagi") else object.name
 		"station-lock": return "已打开的检票闸门" if "station" in rules.state.solved else object.name
+		"ticket-0716": return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
 		"waiting-bench":
 			if rules.active_era() == "0716" and "photo" not in rules.state.memories:
 				return "候车长椅 · 淡淡的巫女残影"
@@ -35,6 +37,8 @@ func completed(object: Dictionary) -> bool:
 		return rules.active_era() != "0716" or "photo" in rules.state.memories
 	if action == "asumi":
 		return rules.flag("parcelDelivered")
+	if action == "station-gate":
+		return "station" in rules.state.solved
 	return (action in rules.state.memories or action in rules.state.clues or action in rules.state.seen
 		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
 		or rules.flag(COLLECTED.get(action, ""))
@@ -68,6 +72,8 @@ func interact(object: Dictionary) -> void:
 			"old-lantern": find_lamp()
 			"toolbox": toolbox()
 			"parcel": parcel()
+			"ticket-0716": ticket_0716()
+			"station-gate": station_gate()
 			"ren": ren()
 			"nagi": nagi()
 			"asumi": asumi()
@@ -107,6 +113,14 @@ func use_item(id: String) -> void:
 		"oldParcel":
 			if action == "asumi" and not rules.flag("parcelDelivered"): deliver_asumi()
 			else: game.hud.show_notice("把引灯调至「07·15」，走进灯见街东南旧灯铺交给阿澄。")
+		"ticket0716":
+			if action in ["ren", "station-gate"]:
+				if rules.active_era() == "0716":
+					punch_ticket()
+				else:
+					ren_present_block()
+			else:
+				game.hud.show_notice("把引灯切到「07·16」，面向站台上的莲出示 0716 旧车票检票。")
 		"routeCard": game.show_map()
 
 func clue(id: String) -> void:
@@ -242,11 +256,66 @@ func parcel() -> void:
 			["澪", "是姐姐祭典前夜寄放在这里的包裹……同样在「07·15」前往灯见街东南旧灯铺，亲手交给阿澄吧。"]
 		], func(): obtain("parcelTaken"))
 
+func ticket_0716() -> void:
+	if rules.flag("ticketFound"):
+		game.note("售票台上只留着一台冰凉的旧打孔机，那张印着 0716 的硬纸车票已经收好了。")
+	else:
+		game.talk([
+			["", "售票台玻璃隔板下压着一张泛黄的硬纸车票，票角还没有剪过，清晰印着「0716 · 雾灯祭典专列」。"],
+			["澪", "七月十六日的车票……收好吧，也许拿着它找当班站务员检票，就能通过南侧闸门了。"]
+		], func(): obtain("ticketFound"))
+
+func station_gate() -> void:
+	if "station" in rules.state.solved:
+		game.note("旧检票闸门已经推开，沿南侧石阶往下就是灯见街。")
+	elif not rules.flag("lantern"):
+		game.note("生锈的检票闸门紧闭着，门栏挂着「山体塌方 · 封站禁行」的铁牌。先回站务室找姐姐留下的引灯吧。")
+	elif rules.active_era() != "0716":
+		game.note("闸门被铁链扣死，告示牌写着「站外村庄早已荒废，塌方严重禁止通行」。现世的莲绝不会放行——把引灯切到「07·16」，带着 0716 车票找七月十六日的莲检票吧。")
+	elif rules.has("ticket0716"):
+		punch_ticket()
+	else:
+		game.note("七月十六日暴雨夜的检票闸门正等着当班站务员查验车票。先回西侧站务室的售票台寻找印有 0716 的旧车票，再交给七月十六日的莲。")
+
+func ren_present_block() -> void:
+	if "station" in rules.state.solved:
+		game.talk([
+			["莲", "……南侧闸门怎么自己敞开了？听我的，澪，千万别下山进村。"],
+			["莲", "灯见街早就荒废七年了，山路塌方严重，碎石随时会往下滚，实在太危险。趁雾还没封轨，赶紧回站台等车离开吧。"]
+		])
+	elif rules.has("ticket0716"):
+		game.talk([
+			["莲", "……你手里拿着的，是七年前七月十六日灯见祭的旧车票吗？"],
+			["莲", "听我的，澪，别再往村子里走了。七年前那场暴雨把山路冲塌得一塌糊涂，灯见街早就彻底荒废，到处都是塌方落石，实在太危险了。"],
+			["莲", "我不能替你打开检票闸门。趁雾还没彻底封住铁轨，坐下班车回去吧。"]
+		])
+	else:
+		game.talk([
+			["莲", "引灯虽然亮了，可我不能放你去灯见街。那边的村庄早就在七年前的大雨里荒废了，山石塌方严重，下去太危险。"],
+			["莲", "检票闸门我不会开的。别往村子里走了，早点回去吧。"]
+		])
+
+func punch_ticket() -> void:
+	if "station" in rules.state.solved:
+		game.note("车票已经验过，南侧检票闸门敞开着。")
+		return
+	game.talk([
+		["莲", "七月十六日、雾灯祭典专列——把车票递给我吧。"],
+		["", "七月十六日的莲接过印着「0716」的硬纸车票，举起旧式铁检票钳，「咔嗒」一声在票角剪出清脆的缺口。"],
+		["莲", "验票无误，南侧检票闸门为你推开了。外面暴雨倾盆，拿稳引灯，沿石阶往下走时一定要当心脚下。"]
+	], func():
+		rules.state.items.erase("ticket0716")
+		rules.solve("station", StoryRules.ANSWERS.station)
+		game.score.cue()
+		game.changed("检票通过 · 南侧检票闸门已开启")
+		game.map.play_vfx("ring", Vector2(23, 13), 1.6, Color(1.0, 0.86, 0.48, 1.0))
+		game.map.play_vfx("sparkle", Vector2(game.from), 1.25))
+
 func ren() -> void:
 	if not rules.flag("lampFound"):
 		if not rules.flag("renMet"):
 			game.talk([
-				["莲", "你是澪吧。我是当班的莲。你的姐姐把一盏引灯留在站房西侧矮柜里，说妹妹回来时，要让她亲手找到。"],
+				["莲", "你是澪吧。我是当班的莲。你的姐姐把一盏引灯留在站务室西侧矮柜里，说妹妹回来时，要让她亲手找到。"],
 				["莲", "先沿站台往西，从木屋正门进去。值班簿也留在里面；灯若熄着，就带来给我看看，我替你找火种。"]
 			], func():
 				rules.state.flags.renMet = true
@@ -269,18 +338,26 @@ func ren() -> void:
 				game.talk([["莲", "东西都齐了。打开背包选中火柴试试吧，灯芯很干，火会自己告诉你还缺什么。"]])
 		else:
 			game.talk([["莲", "钥匙已经借给你了。进了站台最东端的保线小屋就能看见维修箱。取到火柴后，打开背包试着使用。"]])
+	elif rules.active_era() == "present" and "tower" not in rules.state.solved:
+		ren_present_block()
+	elif "station" not in rules.state.solved and rules.active_era() != "0716":
+		ren_present_block()
+	elif "station" not in rules.state.solved and rules.has("ticket0716"):
+		punch_ticket()
 	elif not rules.flag("promisedRen"):
+		var after_note := "谢谢。若要出站，先去西侧站务室售票台找那张 0716 车票，再回来给我检票。" if "station" not in rules.state.solved else "谢谢。找不到路就来问我。需要看见旧事的时候，再让灯芯照亮它。"
+		var later_note := "好，约定可以等。西侧站务室的售票台里还压着一张 0716 车票，带着它回来找我检票就能出站。" if "station" not in rules.state.solved else "好，约定可以等。去灯见街看看吧，别忘了手记。"
 		game.talk([["莲", "引灯能照见旧事，却不能替你定下该记住谁。如果见到栞，请替我带句话：我们已经不害怕天亮了。", [
 			["我答应你。天亮后，我们一起回去。", func():
 				rules.state.flags.promisedRen = true
-				game.talk([["莲", "谢谢。找不到路就来问我。需要看见旧事的时候，再让灯芯照亮它。"]],
+				game.talk([["莲", after_note]],
 					func(): game.changed("记下了和莲的约定。"))],
-			["我想先找到姐姐，再作答。", func(): game.talk([["莲", "好，约定可以等。先按「引灯」照见西边时刻表的背面，再去南边的检票闸门。"]])]
+			["我想先找到姐姐，再作答。", func(): game.talk([["莲", later_note]])]
 		]]])
 	elif "tower" in rules.state.solved:
 		game.talk([["莲", "钟又开始走了。我会和婆婆替你们照亮归路，你去渡灯桥见她。"]])
 	elif "station" not in rules.state.solved:
-		game.talk([["莲", "打开「引灯」看西边时刻表的背面，再去南边的检票闸门。候车长椅那边若映出什么身影……不妨坐下来看看。"]])
+		game.talk([["莲", "七月十六日的末班祭典车票就留在西侧站务室的售票台里。拿着印有 0716 的车票来找我检票，我替你开闸。长椅那边的残影也别落下。"]])
 	elif not rules.flag("parcelTaken"):
 		game.talk([["莲", "要是之后引灯记住了七月十五日，记得再回东端保线小屋看看——那晚木箱上似乎还留着姐姐托人转交旧灯铺的包裹。"]])
 	else:

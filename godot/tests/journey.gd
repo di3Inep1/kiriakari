@@ -201,7 +201,22 @@ func run() -> void:
 	inspect("go-station-office")
 	use("dryMatches")
 	require(rules.flag("shelteredFlame") and not rules.has("dryMatches"), "Indoor ignition unlocks the lamp")
+	# Collect the vintage 0716 railway ticket from the station-office ticket counter!
+	inspect("ticket-0716")
+	require(rules.has("ticket0716") and rules.flag("ticketFound"),
+		"Collects the vintage 0716 railway ticket from the station-office counter")
+	require(game.actions.display_name(object("ticket-0716")) == "已收好车票的售票台",
+		"Ticket counter updates its display name after collecting the 0716 ticket")
 	inspect("go-station")
+	# Present Ren ALWAYS blocks returning to the abandoned, landslide-ridden village (even when holding the 0716 ticket)!
+	inspect("ren")
+	require("station" not in rules.state.solved and rules.has("ticket0716"),
+		"Present Ren refuses to open the gate and urges Mio not to enter the ruined village")
+	require(rules.can_investigate(object("station-gate"), Vector2i(23, 13)),
+		"Ticket gate center cell is directly inspectable")
+	inspect("station-gate")
+	require("station" not in rules.state.solved,
+		"South ticket gate stays locked in Present")
 	# Test bench sitting in Present (no ghostly miko, no memory CG)
 	require(game.map.ghost_nodes.is_empty(), "No ghostly miko sits on the bench in Present phase")
 	inspect("bench")
@@ -233,23 +248,21 @@ func run() -> void:
 	inspect("shed-crate-0716")
 	inspect("go-station")
 	inspect("date")
+	# 07·16 Ren punches the 0716 cardboard ticket, solves "station", and opens the south ticket gate!
 	inspect("ren")
+	require("station" in rules.state.solved and not rules.has("ticket0716"),
+		"07·16 Ren punches the 0716 ticket, consumes it, and opens the south ticket gate")
+	require(game.actions.display_name(object("station-gate")) == "已打开的检票闸门",
+		"Ticket gate updates its display name after 07·16 Ren punches the ticket")
+	# Talk to 07·16 Ren again to make the True Ending promise!
+	inspect("ren", false)
 	press("我答应你。天亮后，我们一起回去。")
 	drain()
-	# Center cell [23,13] of the ticket gate must be inspectable directly from [23,12].
-	require(rules.can_investigate(object("puzzle-station"), Vector2i(23, 13)),
-		"Ticket gate center cell is directly inspectable")
-	inspect("puzzle-station", false)
-	for n: int in range(3):
-		game.puzzles.digit(1, -1)
-	game.puzzles.digit(2, 1)
-	for n: int in range(4):
-		game.puzzles.digit(3, -1)
-	require(game.puzzles.digits[1].text == "7" and game.puzzles.digits[3].text == "6",
-		"Ticket drums reflect the entered digits")
-	await screenshot("station-mechanism")
-	press("确认")
-	drain()
+	require(rules.flag("promisedRen"), "07·16 Ren records Mio's promise for True Ending")
+	# Confirm Present Ren still warns against going back into the ruined village even after the gate opens
+	game.select_era("present")
+	inspect("ren")
+	game.select_era("0716")
 	inspect("go-town")
 	require(rules.state.zone == "town", "The station gate unlocks a path to town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(3, 14),
@@ -381,6 +394,10 @@ func run() -> void:
 	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
 		"Returning from shrine arrives at the north Torii entrance [18,4]")
 	inspect("go-archive")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 4 archive renders via native Godot 4.7 TileMapLayer nodes")
+	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"Indoor Chapter 4 archive disables outdoor rain shader")
 	inspect("archiveMail")
 	inspect("archiveLamp")
 	inspect("archiveGate")

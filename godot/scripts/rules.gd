@@ -20,11 +20,12 @@ const DIRECTIONS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const ITEMS := {
 	"guideLamp": "引灯", "lockerKey": "维修箱黄铜钥匙", "dryMatches": "防潮火柴",
 	"redThread": "旧日的红线", "waterJar": "一罐清水", "ricePaste": "调好的米糊",
-	"oldParcel": "寄给旧灯铺的旧包裹", "routeCard": "旧镇送灯路线图"
+	"oldParcel": "寄给旧灯铺的旧包裹", "routeCard": "旧镇送灯路线图",
+	"ticket0716": "0716 旧车票"
 }
 const PICKUPS := {
 	"lampFound": "guideLamp", "matchesFound": "dryMatches", "parcelTaken": "oldParcel",
-	"threadTaken": "redThread"
+	"threadTaken": "redThread", "ticketFound": "ticket0716"
 }
 const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "tape": "书库的录音", "names": "河畔的姓名"}
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
@@ -213,7 +214,10 @@ func objective() -> String:
 			return "打开背包，使用防潮火柴。" if not flag("windTried") else "到背风的站房里，从背包使用火柴。"
 		return "到站台东端的保线小屋打开维修箱。" if has("lockerKey") else "带着引灯去找站台上的莲。"
 	match state.solved.size():
-		0: return "用引灯照出时刻表上的日期，打开南侧检票闸门。"
+		0:
+			if not flag("ticketFound"):
+				return "到西侧站务室的售票台，寻找印着 0716 的旧车票。"
+			return "切到「07·16」，带着旧车票去找七月十六日的莲检票出站。"
 		1: return "去灯见街北面的神社，调查绘马架和祭灯台。"
 		2: return "到灯见街东面的书库，调查旧记录，打开记录柜。"
 		3: return "沿书库东侧的小径前往钟楼，调查手记，启动钟芯。"
@@ -278,6 +282,8 @@ func restore(raw: Variant) -> bool:
 		add_item("routeCard")
 	if flag("threadTaken") and not flag("helpedNagi"):
 		add_item("redThread")
+	if flag("ticketFound") and "station" not in state.solved:
+		add_item("ticket0716")
 	if not can_visit(state.zone):
 		state.zone = "station"
 	state.facing = clampi(int(state.facing), 0, 3)
