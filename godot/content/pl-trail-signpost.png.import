@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1cmmh6krabe"
-path="res://.godot/imported/world-props-447.5-4.png-058a0b693e81c8b830e3871a9d9d9c49.ctex"
+uid="uid://kpc178fae111a2"
+path="res://.godot/imported/pl-trail-signpost.png-c178fae111a2f4862e6c1121aa5a48cc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/world-props-447.5-4.png"
-dest_files=["res://.godot/imported/world-props-447.5-4.png-058a0b693e81c8b830e3871a9d9d9c49.ctex"]
+source_file="res://content/pl-trail-signpost.png"
+dest_files=["res://.godot/imported/pl-trail-signpost.png-c178fae111a2f4862e6c1121aa5a48cc.ctex"]
 
 [params]
 

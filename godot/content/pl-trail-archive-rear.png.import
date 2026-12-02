@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2by1dvq2fiv4"
-path="res://.godot/imported/plant-5.png-5b4955679fffbcef9481fb886604a813.ctex"
+uid="uid://kpd19e272b2d54"
+path="res://.godot/imported/pl-trail-archive-rear.png-d19e272b2d543225e9c66760d1275787.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://content/plant-5.png"
-dest_files=["res://.godot/imported/plant-5.png-5b4955679fffbcef9481fb886604a813.ctex"]
+source_file="res://content/pl-trail-archive-rear.png"
+dest_files=["res://.godot/imported/pl-trail-archive-rear.png-d19e272b2d543225e9c66760d1275787.ctex"]
 
 [params]
 

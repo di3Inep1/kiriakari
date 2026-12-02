@@ -434,6 +434,8 @@ func run() -> void:
 	inspect("archiveAfterword")
 	inspect("tape")
 	inspect("go-tower-trail")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 5 tower-trail renders via native Godot 4.7 TileMapLayer nodes")
 	inspect("go-tower")
 	inspect("clockMarks")
 	inspect("tower-shiori")
