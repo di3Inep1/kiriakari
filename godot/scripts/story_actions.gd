@@ -661,7 +661,7 @@ func shrine_hokora() -> void:
 		return
 	if cur_era == "0712":
 		var data: Dictionary = game.story.clues["shrineTaboo"]
-		var fresh := "shrineTaboo" not in rules.state.clues
+		var fresh: bool = "shrineTaboo" not in rules.state.clues
 		if fresh:
 			game.dread_pulse(0.45, 1.0, 0.9, true)
 		game.talk([
@@ -683,7 +683,7 @@ func archive_board() -> void:
 	var cur_era := rules.active_era()
 	if cur_era == "0712":
 		var data: Dictionary = game.story.clues["archiveTaboo"]
-		var fresh := "archiveTaboo" not in rules.state.clues
+		var fresh: bool = "archiveTaboo" not in rules.state.clues
 		if fresh:
 			game.score.play_sfx("tick")
 			game.dread_pulse(0.42, 0.95, 0.8, false)
