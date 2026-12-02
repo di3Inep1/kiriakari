@@ -21,7 +21,12 @@ func display_name(object: Dictionary) -> String:
 		"basket": return "空下来的针线篮" if rules.flag("threadTaken") or rules.flag("helpedNagi") else object.name
 		"workbench": return "修好的纸灯" if rules.flag("helpedNagi") else object.name
 		"paste-table": return "已调好的糨糊台" if rules.has("ricePaste") or rules.flag("helpedNagi") else object.name
-		"station-lock": return "已打开的检票闸门" if "station" in rules.state.solved else object.name
+		"station-lock":
+			if "station" in rules.state.solved:
+				if rules.active_era() == "present" and "tower" not in rules.state.solved:
+					return "紧锁的现世检票闸门"
+				return "已打开的检票闸门"
+			return object.name
 		"ticket-0716": return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
 		"waiting-bench":
 			if rules.active_era() == "0716" and "photo" not in rules.state.memories:
@@ -267,7 +272,10 @@ func ticket_0716() -> void:
 
 func station_gate() -> void:
 	if "station" in rules.state.solved:
-		game.note("旧检票闸门已经推开，沿南侧石阶往下就是灯见街。")
+		if rules.active_era() == "present" and "tower" not in rules.state.solved:
+			game.note("现世的检票闸门依然被铁链紧锁着——莲仍不愿放你进村。点亮引灯切到「07·16」，才能穿过那夜已为你推开的闸门前往灯见街。")
+		else:
+			game.note("旧检票闸门已经推开，沿南侧石阶往下就是灯见街。")
 	elif not rules.flag("lantern"):
 		game.note("生锈的检票闸门紧闭着，门栏挂着「山体塌方 · 封站禁行」的铁牌。先回站务室找姐姐留下的引灯吧。")
 	elif rules.active_era() != "0716":
@@ -280,7 +288,7 @@ func station_gate() -> void:
 func ren_present_block() -> void:
 	if "station" in rules.state.solved:
 		game.talk([
-			["莲", "……南侧闸门怎么自己敞开了？听我的，澪，千万别下山进村。"],
+			["莲", "听我的，澪，现世的检票闸门我绝不会替你打开。"],
 			["莲", "灯见街早就荒废七年了，山路塌方严重，碎石随时会往下滚，实在太危险。趁雾还没封轨，赶紧回站台等车离开吧。"]
 		])
 	elif rules.has("ticket0716"):

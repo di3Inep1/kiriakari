@@ -45,6 +45,8 @@ var glow_texture: GradientTexture2D
 var shadow_texture: ImageTexture
 var star_frames: Array[ImageTexture] = []
 var exit_frames: Array[ImageTexture] = []
+var exit_arrow_frames := {}
+var exit_fade_textures := {}
 var focus_inspect_frames: Array[ImageTexture] = []
 var focus_exit_frames: Array[ImageTexture] = []
 var cue_texture: ImageTexture
@@ -100,6 +102,12 @@ func _ready() -> void:
 		build_sparkle_texture(true, false),
 		build_sparkle_texture(true, true)
 	]
+	for dir_i: int in range(4):
+		exit_arrow_frames[dir_i] = [
+			build_exit_arrow_texture(dir_i, false),
+			build_exit_arrow_texture(dir_i, true)
+		]
+		exit_fade_textures[dir_i] = build_exit_fade_texture(dir_i)
 	focus_inspect_frames = [
 		build_focus_frame_texture(false, 2),
 		build_focus_frame_texture(false, 1)
@@ -190,6 +198,167 @@ static func build_sparkle_texture(is_exit: bool, alt: bool) -> ImageTexture:
 				img.set_pixel(cx + int(pair[0]), cy + int(pair[1]), Color(c_hi.r, c_hi.g, c_hi.b, 0.62))
 		img.set_pixel(cx, cy, c_core)
 	return ImageTexture.create_from_image(img)
+
+static func build_exit_arrow_texture(dir: int, alt: bool) -> ImageTexture:
+	# Crisp 17x17 32-bit directional double-chevron pixel arrow (0=DOWN, 1=LEFT, 2=RIGHT, 3=UP)
+	var base := Image.create_empty(17, 17, false, Image.FORMAT_RGBA8)
+	var c_out := Color(0.025, 0.06, 0.11, 0.90)
+	var c_edge := Color("#4ca4ba")
+	var c_mid := Color("#93e4f4")
+	var c_hi := Color("#d8f9ff")
+	var c_core := Color("#f6ffff")
+	var pts := {}
+	# Lead chevron pointing DOWN (tip at y=14 when alt, y=13 otherwise)
+	var tip_y := 14 if alt else 13
+	for dx: int in range(-5, 6):
+		var ad := absi(dx)
+		var y0 := tip_y - ad
+		for dy: int in [0, -1]:
+			var py := y0 + dy
+			var col := c_core if (ad <= 1 and dy == 0) else (c_hi if ad <= 2 else (c_mid if ad <= 3 else c_edge))
+			pts[Vector2i(8 + dx, py)] = col
+	# Trailing echo chevron 4px behind (brightens on alt frame for flowing directional motion!)
+	var tail_tip := 8 if alt else 7
+	var tail_a := 0.96 if alt else 0.64
+	for dx: int in range(-3, 4):
+		var ad := absi(dx)
+		var py := tail_tip - ad
+		var tc := c_hi if ad <= 1 else c_mid
+		pts[Vector2i(8 + dx, py)] = Color(tc.r, tc.g, tc.b, tail_a)
+	# 1px dark contrast halo around every arrow pixel
+	for p: Vector2i in pts.keys():
+		for oy: int in [-1, 0, 1]:
+			for ox: int in [-1, 0, 1]:
+				var np := Vector2i(p.x + ox, p.y + oy)
+				if np.x >= 0 and np.x < 17 and np.y >= 0 and np.y < 17 and not pts.has(np):
+					var is_diag := ox != 0 and oy != 0
+					var col := Color(c_out.r, c_out.g, c_out.b, 0.45 if is_diag else c_out.a)
+					if base.get_pixel(np.x, np.y).a < col.a:
+						base.set_pixel(np.x, np.y, col)
+	for p: Vector2i in pts.keys():
+		if p.x >= 0 and p.x < 17 and p.y >= 0 and p.y < 17:
+			base.set_pixel(p.x, p.y, pts[p])
+	if dir == 0:
+		return ImageTexture.create_from_image(base)
+	var rot := Image.create_empty(17, 17, false, Image.FORMAT_RGBA8)
+	for y: int in range(17):
+		for x: int in range(17):
+			var c := base.get_pixel(x, y)
+			if c.a <= 0.0:
+				continue
+			if dir == 3:
+				rot.set_pixel(x, 16 - y, c)
+			elif dir == 2:
+				rot.set_pixel(y, x, c)
+			else:
+				rot.set_pixel(16 - y, x, c)
+	return ImageTexture.create_from_image(rot)
+
+static func build_exit_fade_texture(dir: int) -> ImageTexture:
+	# Smooth 64x64 night-ink darkening gradient with soft perpendicular feather (zero sharp box edges!)
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	for py: int in range(64):
+		var v := (float(py) + 0.5) / 64.0
+		for px: int in range(64):
+			var u := (float(px) + 0.5) / 64.0
+			var t := v
+			var perp := u
+			if dir == 3:
+				t = 1.0 - v
+				perp = u
+			elif dir == 2:
+				t = u
+				perp = v
+			elif dir == 1:
+				t = 1.0 - u
+				perp = v
+			var along := pow(smoothstep(0.0, 1.0, t), 1.45)
+			var edge_d := minf(perp, 1.0 - perp)
+			var side := smoothstep(0.0, 0.28, edge_d)
+			var a := clampf(along * side * 0.94, 0.0, 0.94)
+			if a > 0.004:
+				img.set_pixel(px, py, Color(0.028, 0.045, 0.085, a))
+	return ImageTexture.create_from_image(img)
+
+static func exit_portal_info(zone_id: String, map: Dictionary, object: Dictionary) -> Dictionary:
+	var cells: Array = object.get("cells", [])
+	if cells.is_empty():
+		return {"dir": 3, "is_edge": false, "min": Vector2i.ZERO, "max": Vector2i.ZERO}
+	var min_x := 9999
+	var min_y := 9999
+	var max_x := -9999
+	var max_y := -9999
+	var sum_x := 0.0
+	var sum_y := 0.0
+	for pair: Array in cells:
+		var tx := int(pair[0])
+		var ty := int(pair[1])
+		min_x = mini(min_x, tx)
+		min_y = mini(min_y, ty)
+		max_x = maxi(max_x, tx)
+		max_y = maxi(max_y, ty)
+		sum_x += float(tx)
+		sum_y += float(ty)
+	var cx := sum_x / float(cells.size())
+	var cy := sum_y / float(cells.size())
+	var obj_id := str(object.get("id", ""))
+	if obj_id.ends_with("-door") or (zone_id == "tower-trail" and obj_id in ["to-tower", "to-archive"]):
+		return {"dir": 3, "is_edge": false, "min": Vector2i(min_x, min_y), "max": Vector2i(max_x, max_y)}
+	var w := float(map.width)
+	var h := float(map.height)
+	var d_l := cx
+	var d_r := (w - 1.0) - cx
+	var d_u := cy
+	var d_d := (h - 1.0) - cy
+	var min_d := minf(minf(d_l, d_r), minf(d_u, d_d))
+	if min_d <= 3.5:
+		var dir := 0
+		if is_equal_approx(min_d, d_l):
+			dir = 1
+		elif is_equal_approx(min_d, d_r):
+			dir = 2
+		elif is_equal_approx(min_d, d_u):
+			dir = 3
+		return {"dir": dir, "is_edge": true, "min": Vector2i(min_x, min_y), "max": Vector2i(max_x, max_y)}
+	return {"dir": 3, "is_edge": false, "min": Vector2i(min_x, min_y), "max": Vector2i(max_x, max_y)}
+
+func add_exit_fade(object: Dictionary, info: Dictionary, outdoor_scene: bool) -> void:
+	var dir: int = int(info.dir)
+	var cmin: Vector2i = info.min
+	var cmax: Vector2i = info.max
+	var pad_side := (TILE * 1.15) if outdoor_scene else (TILE * 0.45)
+	var depth_in := (TILE * 1.9) if outdoor_scene else (TILE * 0.55)
+	var rect := Rect2()
+	if dir == 0:
+		var x0 := clampf(float(cmin.x) * TILE - pad_side, 0.0, map_size.x)
+		var x1 := clampf(float(cmax.x + 1) * TILE + pad_side, 0.0, map_size.x)
+		var y0 := clampf(float(cmin.y) * TILE - depth_in, 0.0, map_size.y)
+		rect = Rect2(x0, y0, maxf(TILE, x1 - x0), maxf(TILE, map_size.y - y0))
+	elif dir == 3:
+		var x0 := clampf(float(cmin.x) * TILE - pad_side, 0.0, map_size.x)
+		var x1 := clampf(float(cmax.x + 1) * TILE + pad_side, 0.0, map_size.x)
+		var y1 := clampf(float(cmax.y + 1) * TILE + depth_in, 0.0, map_size.y)
+		rect = Rect2(x0, 0.0, maxf(TILE, x1 - x0), maxf(TILE, y1))
+	elif dir == 1:
+		var y0 := clampf(float(cmin.y) * TILE - pad_side, 0.0, map_size.y)
+		var y1 := clampf(float(cmax.y + 1) * TILE + pad_side, 0.0, map_size.y)
+		var x1 := clampf(float(cmax.x + 1) * TILE + depth_in, 0.0, map_size.x)
+		rect = Rect2(0.0, y0, maxf(TILE, x1), maxf(TILE, y1 - y0))
+	else:
+		var y0 := clampf(float(cmin.y) * TILE - pad_side, 0.0, map_size.y)
+		var y1 := clampf(float(cmax.y + 1) * TILE + pad_side, 0.0, map_size.y)
+		var x0 := clampf(float(cmin.x) * TILE - depth_in, 0.0, map_size.x)
+		rect = Rect2(x0, y0, maxf(TILE, map_size.x - x0), maxf(TILE, y1 - y0))
+	var fade := Sprite2D.new()
+	fade.name = "ExitFade_" + str(object.get("id", "portal"))
+	fade.texture = exit_fade_textures[dir]
+	fade.centered = false
+	fade.position = rect.position.round()
+	fade.scale = rect.size / fade.texture.get_size()
+	fade.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	fade.z_index = roundi((map_size.y + 1.4) * 2.0)
+	fade.self_modulate.a = 1.0 if outdoor_scene else 0.78
+	world.add_child(fade)
 
 static func build_focus_frame_texture(is_exit: bool, inset: int) -> ImageTexture:
 	var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
@@ -387,6 +556,8 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			continue
 		var variant: bool = (rules.flag(asset.get("clearFlag", "")) or asset.get("solved", "") in state.solved
 			or (asset.get("echoVariant", false) and state.phase != "echo"))
+		if asset.has("closedInPresentUntil") and rules.active_era() == "present" and str(asset.closedInPresentUntil) not in state.solved:
+			variant = false
 		var prop_node := add_art(asset, asset.variant if variant else asset.art)
 		if asset.get("ghost", false):
 			prop_node.self_modulate = Color(0.84, 0.93, 1.0, 0.38)
@@ -424,16 +595,32 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			if object.has("character"):
 				anchor.y -= ACTOR_HEIGHT
 			var is_exit: bool = object.get("mark") == "exit"
-			var base_pos := (anchor - Vector2(6.5, 6.5)).round()
-			var marker := sprite(exit_frames[0] if is_exit else star_frames[0], base_pos, map_size.y + 2)
+			var exit_dir := 0
+			var exit_locked := false
+			if is_exit:
+				var pinfo := exit_portal_info(state.zone, map, object)
+				exit_dir = int(pinfo.dir)
+				if pinfo.is_edge:
+					add_exit_fade(object, pinfo, is_outdoor or state.zone == "tower")
+				var target_zone: String = str(object.get("action", "")).trim_prefix("go-")
+				if not target_zone.is_empty() and rules.maps.has(target_zone):
+					exit_locked = not rules.can_visit(target_zone)
+				anchor.x = clampf(anchor.x, 12.0, map_size.x - 12.0)
+				anchor.y = clampf(anchor.y, 12.0, map_size.y - 12.0)
+			var half_sz := 8.5 if is_exit else 6.5
+			var base_pos := (anchor - Vector2(half_sz, half_sz)).round()
+			var init_tex: ImageTexture = exit_arrow_frames[exit_dir][0] if is_exit else star_frames[0]
+			var marker := sprite(init_tex, base_pos, map_size.y + 2)
 			marker.set_meta("phase", anchor.x * .07 + anchor.y * .03)
 			marker.set_meta("base_pos", base_pos)
 			marker.set_meta("is_exit", is_exit)
+			marker.set_meta("exit_dir", exit_dir)
+			marker.set_meta("exit_locked", exit_locked)
 			var halo := Sprite2D.new()
 			halo.texture = glow_texture
 			halo.centered = true
-			halo.position = Vector2(6.5, 6.5)
-			var halo_size := 18.0 if is_exit else 20.0
+			halo.position = Vector2(half_sz, half_sz)
+			var halo_size := 22.0 if is_exit else 20.0
 			halo.scale = Vector2.ONE * (halo_size / glow_texture.get_size().x)
 			halo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			halo.z_as_relative = true
@@ -441,7 +628,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var add_mat := CanvasItemMaterial.new()
 			add_mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 			halo.material = add_mat
-			halo.self_modulate = Color(0.56, 0.88, 0.96, 0.24) if is_exit else Color(1.0, 0.82, 0.42, 0.28)
+			halo.self_modulate = Color(0.44, 0.86, 0.98, 0.14 if exit_locked else 0.28) if is_exit else Color(1.0, 0.82, 0.42, 0.28)
 			marker.add_child(halo)
 			marker.set_meta("halo", halo)
 			markers[object.id] = marker
@@ -667,22 +854,29 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		marker.visible = not (is_focused and is_instance_valid(npc_cue) and npc_cue.visible)
 		var base_pos: Vector2 = marker.get_meta("base_pos", marker.position)
 		var is_exit: bool = marker.get_meta("is_exit", false)
-		var frames: Array[ImageTexture] = exit_frames if is_exit else star_frames
+		var exit_dir: int = int(marker.get_meta("exit_dir", 0))
+		var exit_locked: bool = marker.get_meta("exit_locked", false)
+		var frames: Array = exit_arrow_frames[exit_dir] if is_exit else star_frames
+		var alpha_mul := 0.48 if (is_exit and exit_locked and not is_focused) else 1.0
 		var halo: Variant = marker.get_meta("halo", null)
 		if reduced_motion:
 			marker.position = base_pos
 			marker.texture = frames[0]
-			marker.self_modulate.a = 1.0 if is_focused else .86
+			marker.self_modulate.a = (1.0 if is_focused else .88) * alpha_mul
 			if halo != null and is_instance_valid(halo):
-				(halo as Sprite2D).self_modulate.a = 0.36 if is_focused else 0.22
+				(halo as Sprite2D).self_modulate.a = (0.36 if is_focused else 0.24) * alpha_mul
 		else:
 			var ph: float = float(marker.get_meta("phase", 0.0))
-			var pulse := sin(time * 3.1 + ph)
-			marker.position = base_pos + Vector2(0, roundf(sin(time * 2.2 + ph) * 1.3))
-			marker.texture = frames[1] if pulse > 0.2 else frames[0]
-			marker.self_modulate.a = 1.0 if is_focused else 0.78 + pulse * 0.20
+			var pulse := sin(time * 3.2 + ph)
+			if is_exit:
+				var vec := Vector2(StoryRules.DIRECTIONS[exit_dir])
+				marker.position = base_pos + (vec * roundf(sin(time * 3.4 + ph) * 2.2))
+			else:
+				marker.position = base_pos + Vector2(0, roundf(sin(time * 2.2 + ph) * 1.3))
+			marker.texture = frames[1] if pulse > 0.15 else frames[0]
+			marker.self_modulate.a = (1.0 if is_focused else (0.80 + pulse * 0.18)) * alpha_mul
 			if halo != null and is_instance_valid(halo):
-				(halo as Sprite2D).self_modulate.a = (0.42 + pulse * 0.08) if is_focused else (0.24 + pulse * 0.10)
+				(halo as Sprite2D).self_modulate.a = ((0.44 + pulse * 0.08) if is_focused else (0.26 + pulse * 0.10)) * alpha_mul
 	if is_instance_valid(focus_ring) and focus_ring.visible and is_instance_valid(focus_frame):
 		var f_frames: Array[ImageTexture] = focus_exit_frames if focus_kind == "exit" else focus_inspect_frames
 		if reduced_motion:

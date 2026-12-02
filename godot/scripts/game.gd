@@ -583,7 +583,7 @@ func select_era(target_era: String) -> void:
 				hud.set_inspect_visual(true, "起身")
 	else:
 		var short_name: String = StoryRules.ERA_INFO.get(target_era, {}).get("short", target_era)
-		hud.show_notice("此格在「" + short_name + "」被山石或人物阻挡，走开一步再切换吧。")
+		hud.show_notice("此格在「" + short_name + "」被闸门、山石或人物阻挡，走开一步再切换吧。")
 
 func toggle_phase() -> void:
 	if not rules.flag("lantern"):
@@ -726,11 +726,13 @@ func show_journal(tab := "journey") -> void:
 func show_map() -> void:
 	hud.panel("雾灯町地图")
 	hud.on_back = show_journal
+	var station_present_locked: bool = (rules.state.zone == "station" and rules.active_era() == "present" and "tower" not in rules.state.solved)
 	for id: String in ["station", "town", "shrine", "archive", "tower-trail", "tower", "river"]:
 		var zone: Dictionary = story.zones[id]
 		var target := "tower-trail" if id == "tower" and "tower-reached" not in rules.state.seen else id
-		var description: String = " · 所在之处" if id == rules.state.zone else " · 雾未散去" if not rules.can_visit(id) else ""
-		hud.option(zone.name + description, func(): change_zone(target), not rules.can_visit(id) or id == rules.state.zone)
+		var blocked_here: bool = station_present_locked and id != "station"
+		var description: String = " · 所在之处" if id == rules.state.zone else (" · 现世闸门紧闭" if blocked_here else (" · 雾未散去" if not rules.can_visit(id) else ""))
+		hud.option(zone.name + description, func(): change_zone(target), not rules.can_visit(id) or id == rules.state.zone or blocked_here)
 	hud.option("返回手记", show_journal)
 
 func show_pause() -> void:

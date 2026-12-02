@@ -167,8 +167,11 @@ func run() -> void:
 	require(rules.state.zone == "station-office", "Touch stick UP glides smoothly into the station office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	require(game.map.star_frames.size() == 2 and game.map.exit_frames.size() == 2
+		and game.map.exit_arrow_frames.size() == 4 and game.map.exit_fade_textures.size() == 4
 		and game.map.focus_inspect_frames.size() == 2 and game.map.focus_exit_frames.size() == 2,
-		"MapView builds distinct 2-frame pixel sparkles and inspect/exit corner focus frames")
+		"MapView builds directional exit arrows, edge fades, sparkles, and focus frames")
+	require(game.map.world.find_children("ExitFade_*", "Sprite2D", false, false).size() >= 1,
+		"Map transitions spawn smooth fade-to-black edge gradient overlays")
 	inspect("old-lantern")
 	require(game.map.focus_kind == "inspect" and game.map.focus_frame.texture in game.map.focus_inspect_frames,
 		"Focusing an inspectable prop uses the brass corner-bracket frame")
@@ -248,19 +251,26 @@ func run() -> void:
 	inspect("shed-crate-0716")
 	inspect("go-station")
 	inspect("date")
-	# 07·16 Ren punches the 0716 cardboard ticket, solves "station", and opens the south ticket gate!
+	# 07·16 Ren punches the 0716 cardboard ticket, solves "station", and opens the south ticket gate in 07·16!
 	inspect("ren")
 	require("station" in rules.state.solved and not rules.has("ticket0716"),
-		"07·16 Ren punches the 0716 ticket, consumes it, and opens the south ticket gate")
+		"07·16 Ren punches the 0716 ticket, consumes it, and solves station")
+	require(rules.is_open("station", Vector2i(23, 13)),
+		"South ticket gate [23,13] opens in 07·16 once Ren punches the ticket")
 	require(game.actions.display_name(object("station-gate")) == "已打开的检票闸门",
-		"Ticket gate updates its display name after 07·16 Ren punches the ticket")
+		"Ticket gate updates its display name in 07·16 after opening")
 	# Talk to 07·16 Ren again to make the True Ending promise!
 	inspect("ren", false)
 	press("我答应你。天亮后，我们一起回去。")
 	drain()
 	require(rules.flag("promisedRen"), "07·16 Ren records Mio's promise for True Ending")
-	# Confirm Present Ren still warns against going back into the ruined village even after the gate opens
+	# Confirm Present Ren still refuses AND Present south ticket gate stays physically & visually locked until tower is solved!
 	game.select_era("present")
+	require(not rules.is_open("station", Vector2i(23, 13)),
+		"Present south ticket gate [23,13] remains physically locked until Ren relents after solving tower")
+	require(game.actions.display_name(object("station-gate")) == "紧锁的现世检票闸门",
+		"Present ticket gate displays locked state even after 07·16 ticket punch")
+	inspect("station-gate")
 	inspect("ren")
 	game.select_era("0716")
 	inspect("go-town")
@@ -472,6 +482,12 @@ func verify_rules_boundaries() -> void:
 	for puzzle_id: String in StoryRules.PUZZLES:
 		require(check.solve(puzzle_id, StoryRules.ANSWERS[puzzle_id]),
 			"Valid answer solves puzzle in order: " + puzzle_id)
+		if puzzle_id == "station":
+			require(not check.is_open("station", Vector2i(23, 13), "present", "present")
+				and check.is_open("station", Vector2i(23, 13), "echo", "0716"),
+				"Station gate stays locked in Present after ticket punch while open in 07·16")
+	require(check.is_open("station", Vector2i(23, 13), "present", "present"),
+		"Present station gate opens once tower is solved and Ren relents")
 	require(check.can_end("departure") and not check.can_end("dawn") and check.missing_for_dawn().size() == 7,
 		"True ending remains locked and reports missing memories and promises")
 

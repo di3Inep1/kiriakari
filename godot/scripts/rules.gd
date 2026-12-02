@@ -103,7 +103,9 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 	var check_phase: String = ("present" if check_era == "present" else "echo") if not era_override.is_empty() else (state.phase if phase_override.is_empty() else phase_override)
 	for gate: Dictionary in map.gates:
 		var blocked := false
-		if gate.has("eras"):
+		if gate.has("untilSolved") and str(gate.untilSolved) in state.solved:
+			blocked = false
+		elif gate.has("eras"):
 			blocked = check_era in gate.eras
 		elif gate.has("phase"):
 			blocked = check_phase == str(gate.phase)

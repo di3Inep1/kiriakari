@@ -723,6 +723,18 @@
               13
             ]
           ]
+        },
+        {
+          "eras": [
+            "present"
+          ],
+          "untilSolved": "tower",
+          "cells": [
+            [
+              23,
+              13
+            ]
+          ]
         }
       ],
       "lights": [
@@ -2163,7 +2175,8 @@
             42
           ],
           "depth": 445,
-          "solved": "station"
+          "solved": "station",
+          "closedInPresentUntil": "tower"
         },
         {
           "id": "bench-ghost-miko",

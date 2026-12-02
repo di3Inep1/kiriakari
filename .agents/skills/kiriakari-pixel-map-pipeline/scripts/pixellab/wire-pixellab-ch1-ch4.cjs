@@ -36,6 +36,18 @@ for (const o of world.story.zones.station.objects) {
   }
 }
 
+// Present-era station gate stays physically & visually shut until Ren relents after the clock tower ("tower")!
+world.maps.station.gates = [
+  { puzzle: 'station', cells: [[23, 13]] },
+  { eras: ['present'], untilSolved: 'tower', cells: [[23, 13]] }
+];
+for (const p of world.maps.station.props) {
+  if (p.id === 'ticket-gate') {
+    p.solved = 'station';
+    p.closedInPresentUntil = 'tower';
+  }
+}
+
 // Add 0716 railway ticket on the station-office ticket counter [6, 4] (disappears once collected!)
 const offMap = world.maps['station-office'];
 offMap.props = offMap.props.filter(p => p.id !== 'office-ticket-0716');
