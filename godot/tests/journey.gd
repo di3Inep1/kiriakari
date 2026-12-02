@@ -381,6 +381,9 @@ func run() -> void:
 	inspect("well")
 	require(rules.has("wellBucket") and not rules.has("waterJar") and rules.flag("bucketFound"),
 		"In 07·15 dry well before the storm, Mio pulls up the wooden bucket tied to the rope")
+	inspect("well")
+	require(rules.has("wellBucket") and not rules.has("waterJar"),
+		"Revisiting the dry well gives no water and keeps the bucket")
 	game.select_era("0716")
 	inspect("well")
 	require(rules.has("waterJar") and not rules.has("wellBucket") and rules.flag("waterDrawn"),
@@ -437,6 +440,10 @@ func run() -> void:
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 5 tower-trail renders via native Godot 4.7 TileMapLayer nodes")
 	inspect("go-tower")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 5 tower interior renders via native Godot 4.7 TileMapLayer nodes")
+	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"Indoor Chapter 5 tower disables outdoor rain shader")
 	inspect("clockMarks")
 	inspect("tower-shiori")
 	inspect("puzzle-tower", false)
@@ -454,6 +461,8 @@ func run() -> void:
 	press("确认")
 	drain()
 	inspect("go-river")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
+		"Chapter 6 river finale renders via native Godot 4.7 TileMapLayer nodes")
 	require(game.map.world.has_node("WaterShimmer"), "River loads the tile-masked water effect")
 	game._process(.35)
 	await screenshot("river")

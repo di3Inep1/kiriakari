@@ -6,7 +6,7 @@ const ERAS := ["present", "0716", "0715", "0712"]
 const ERA_INFO := {
 	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的雾夜。一切归于沉寂，南巷已被当年的山石封死。"},
 	"0716": {"short": "07·16", "label": "07·16 · 祭典暴雨夜", "desc": "七月十六日暴雨倾盆的祭典之夜。山石滚落截断南巷，残影与旧字在雨雾中浮现。"},
-	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日温暖无雨的祭典前夕。山石尚未塌方，红纸鹤、旧红线与东南旧灯铺仍在暖灯中。"},
+	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日，灯见祭的前一晚。风还是暖的，雨还没有下。"},
 	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日无雨的清透月夜，一切异变之前的源头。"}
 }
 const ANSWERS := {
@@ -178,7 +178,7 @@ func ignite() -> String:
 		return "火种还没找到。去问问站台上的莲。"
 	if state.zone not in ["station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive"]:
 		state.flags.windTried = true
-		return "火苗被风吹灭了。火柴还在，找个背风的室内再试试。"
+		return "风从铁道那头灌过来，火苗一下就没了。油纸包里还剩几根火柴。"
 	state.items.erase("dryMatches")
 	state.flags.lantern = true
 	if flag("windTried"):
@@ -210,16 +210,14 @@ func can_end(id: String) -> bool:
 
 func objective() -> String:
 	if not flag("lampFound"):
-		return "到车站西侧的站房，在矮柜里找到引灯。"
+		return "找一找姐姐留在车站的东西。"
 	if not flag("lantern"):
 		if has("dryMatches"):
-			return "打开背包，使用防潮火柴。" if not flag("windTried") else "到背风的站房里，从背包使用火柴。"
-		return "到站台东端的保线小屋打开维修箱。" if has("lockerKey") else "带着引灯去找站台上的莲。"
+			return "点亮姐姐留下的引灯。"
+		return "找一点能点亮引灯的火种。"
 	match state.solved.size():
 		0:
-			if not flag("ticketFound"):
-				return "到西侧站务室的售票台，寻找印着 0716 的旧车票。"
-			return "切到「07·16」，带着旧车票去找七月十六日的莲检票出站。"
+			return "想办法通过南侧检票闸门。"
 		1: return "去灯见街北面的神社，调查绘马架和祭灯台。"
 		2: return "到灯见街东面的书库，调查旧记录，打开记录柜。"
 		3: return "沿书库东侧的小径前往钟楼，调查手记，启动钟芯。"
