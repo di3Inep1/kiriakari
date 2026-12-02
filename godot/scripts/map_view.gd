@@ -6,6 +6,7 @@ const ACTOR_HEIGHT := 56.0
 const ACTOR_COLS := 5
 const HERO_COLS := 9
 const BASE_ZOOM := Vector2(1.18, 1.18)
+const DOCK_RATIO := 112.0 / 416.0
 const HERO := preload("res://content/mio-walk-v2.png")
 const MIO_SIT := preload("res://content/pl-mio-sit.png")
 const ACTORS := preload("res://content/sprites.png")
@@ -1023,7 +1024,10 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	if is_instance_valid(npc_cue) and npc_cue.visible:
 		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
 		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
-	var half := (get_viewport_rect().size * .5) / camera.zoom
+	var view_size := get_viewport_rect().size
+	var dock_h := view_size.y * DOCK_RATIO
+	var stage_h := maxf(64.0, view_size.y - dock_h)
+	var half := Vector2(view_size.x * 0.5, stage_h * 0.5) / camera.zoom
 	var focus := (cam_override if cam_override_active else anchor) - Vector2(0, 14)
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
@@ -1041,5 +1045,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	if cam_shake > 0.02 and not reduced_motion:
 		shake_ofs = Vector2(sin(time * 53.0) * cam_shake, cos(time * 41.0) * cam_shake * 0.65)
 	camera.position = (focus + shake_ofs).round()
+	camera.offset = Vector2(0.0, (dock_h * 0.5) / camera.zoom.y)
+	atmosphere.set_shader_parameter("stage_bottom", 1.0 - DOCK_RATIO)
 	if is_instance_valid(vfx):
 		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)

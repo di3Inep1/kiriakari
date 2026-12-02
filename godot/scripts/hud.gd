@@ -20,6 +20,7 @@ const UI_ORB_INSPECT := preload("res://content/pl-ui-orb-inspect.png")
 const UI_ORB_IDLE := preload("res://content/pl-ui-orb-idle.png")
 const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
 const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
+const STAGE_SPLIT := 304.0 / 416.0
 
 class OrnateFrame extends Control:
 	var accent := Color("#d4b17088")
@@ -58,13 +59,15 @@ var era_bar: PanelContainer
 var era_row: HBoxContainer
 var hint: Label
 var hint_plate: PanelContainer
+var dock_text_box: VBoxContainer
+var dock_status: Label
 var toast: Label
 var toast_plate: PanelContainer
 var phase: Button
 var inspect: Button
 var toast_timer := Timer.new()
 var body: VBoxContainer
-var footer: HBoxContainer
+var footer: BoxContainer
 var close_button: Button
 var dialog_card: Control
 var dialog_scroll: ScrollContainer
@@ -77,6 +80,7 @@ var journal_badge: PanelContainer
 var touch_actions := {}
 var pressed := {}
 var dialog := false
+var cinematic_dialog := false
 var panel_open := false
 var on_back := Callable()
 var opening: OpeningVeil
@@ -115,20 +119,20 @@ func _ready() -> void:
 	# Top-left nocturnal brass area plaque (PixelLab 9-slice)
 	var area_plate := PanelContainer.new()
 	area_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 6))
+	area_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 12, 5))
 	play.add_child(area_plate)
-	area_plate.position = Vector2(18, 14)
+	area_plate.position = Vector2(14, 10)
 	var area_row := HBoxContainer.new()
 	area_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_theme_constant_override("separation", 8)
 	area_plate.add_child(area_row)
 	var dot := ColorRect.new()
 	dot.color = GOLD
-	dot.custom_minimum_size = Vector2(4, 16)
+	dot.custom_minimum_size = Vector2(4, 15)
 	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(dot)
-	area = text_label("雾灯车站", 19, GOLD_BRIGHT)
+	area = text_label("雾灯车站", 17, GOLD_BRIGHT)
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(area)
@@ -137,72 +141,108 @@ func _ready() -> void:
 	era_bar = PanelContainer.new()
 	era_bar.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 8, 6, 4, Color(0.95, 0.96, 1.0, 0.94)))
 	play.add_child(era_bar)
-	era_bar.position = Vector2(18, 56)
+	era_bar.position = Vector2(14, 48)
 	era_row = HBoxContainer.new()
 	era_row.add_theme_constant_override("separation", 4)
 	era_bar.add_child(era_row)
 	era_bar.hide()
 
 	# Top-right compact utility pills (PixelLab 9-slice)
-	var bag_btn := button_on(play, "背包", "bag", Vector2(66, 40), Vector2(-152, 14), Control.PRESET_TOP_RIGHT)
-	var journal_btn := button_on(play, "手记", "journal", Vector2(66, 40), Vector2(-78, 14), Control.PRESET_TOP_RIGHT)
+	var bag_btn := button_on(play, "背包", "bag", Vector2(64, 36), Vector2(-144, 10), Control.PRESET_TOP_RIGHT)
+	var journal_btn := button_on(play, "手记", "journal", Vector2(64, 36), Vector2(-72, 10), Control.PRESET_TOP_RIGHT)
 	for top_btn: Button in [bag_btn, journal_btn]:
-		top_btn.add_theme_font_size_override("font_size", 15)
-		top_btn.add_theme_stylebox_override("normal", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1, 1, 1, 0.94)))
-		top_btn.add_theme_stylebox_override("hover", tex_skin(UI_BTN_SLATE, 8, 8, 5, Color(1.20, 1.15, 1.05, 1.0)))
-		top_btn.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 8, 5, Color(1.08, 1.04, 0.96, 1.0)))
+		top_btn.add_theme_font_size_override("font_size", 14)
+		top_btn.add_theme_stylebox_override("normal", tex_skin(UI_BTN_SLATE, 8, 8, 4, Color(1, 1, 1, 0.94)))
+		top_btn.add_theme_stylebox_override("hover", tex_skin(UI_BTN_SLATE, 8, 8, 4, Color(1.20, 1.15, 1.05, 1.0)))
+		top_btn.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 8, 4, Color(1.08, 1.04, 0.96, 1.0)))
 	bag_badge = add_key_badge(bag_btn, "B", Vector2(0, 6))
 	journal_badge = add_key_badge(journal_btn, "J", Vector2(0, 6))
 
-	# Bottom-left responsive virtual stick (hidden automatically on PC desktop builds)
-	play.add_child(stick)
-	stick.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	stick.position += Vector2(20, -138)
-	stick.size = Vector2(118, 118)
+	# Permanent Split-Stage Bottom Narrative & Control Deck (strictly below the 73% pure game viewport!)
+	var play_dock := Panel.new()
+	play_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	play_dock.add_theme_stylebox_override("panel", dock_skin(0, 0))
+	play.add_child(play_dock)
+	play_dock.anchor_left = 0.0
+	play_dock.anchor_right = 1.0
+	play_dock.anchor_top = STAGE_SPLIT
+	play_dock.anchor_bottom = 1.0
+	play_dock.offset_left = 0.0
+	play_dock.offset_right = 0.0
+	play_dock.offset_top = 0.0
+	play_dock.offset_bottom = 0.0
 
-	# Bottom-right round tactile PixelLab medallion buttons
-	phase = button_on(play, "引灯", "phase", Vector2(66, 66), Vector2(-170, -100), Control.PRESET_BOTTOM_RIGHT)
-	inspect = button_on(play, "调查", "inspect", Vector2(80, 80), Vector2(-92, -116), Control.PRESET_BOTTOM_RIGHT)
+	# Bottom-left virtual stick neatly seated inside the dedicated bottom deck (hidden on PC desktop)
+	play_dock.add_child(stick)
+	stick.anchor_left = 0.0
+	stick.anchor_right = 0.0
+	stick.anchor_top = 0.5
+	stick.anchor_bottom = 0.5
+	stick.offset_left = 14
+	stick.offset_right = 112
+	stick.offset_top = -49
+	stick.offset_bottom = 49
+
+	# Dedicated status & focus narrative display inside the bottom deck
+	dock_text_box = VBoxContainer.new()
+	dock_text_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_text_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	dock_text_box.add_theme_constant_override("separation", 6)
+	play_dock.add_child(dock_text_box)
+	dock_text_box.anchor_left = 0.0
+	dock_text_box.anchor_right = 1.0
+	dock_text_box.anchor_top = 0.0
+	dock_text_box.anchor_bottom = 1.0
+	dock_text_box.offset_left = 22
+	dock_text_box.offset_right = -182
+	dock_text_box.offset_top = 8
+	dock_text_box.offset_bottom = -8
+
+	hint_plate = PanelContainer.new()
+	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_plate.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	hint_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 8, 12, 4))
+	dock_text_box.add_child(hint_plate)
+	hint_plate.hide()
+	hint = text_label("", 14, GOLD_BRIGHT)
+	hint.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_plate.add_child(hint)
+
+	dock_status = text_label("", 13, Color("#d4cebc"))
+	dock_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dock_status.custom_minimum_size.x = 1
+	dock_status.add_theme_constant_override("line_spacing", 2)
+	dock_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock_text_box.add_child(dock_status)
+
+	# Bottom-right tactile PixelLab medallion buttons neatly docked inside the bottom deck
+	phase = button_on(play_dock, "引灯", "phase", Vector2(62, 62), Vector2(-162, -36), Control.PRESET_CENTER_RIGHT)
+	inspect = button_on(play_dock, "调查", "inspect", Vector2(72, 72), Vector2(-88, -41), Control.PRESET_CENTER_RIGHT)
 	for orb_btn: Button in [phase, inspect]:
 		orb_btn.add_theme_color_override("font_outline_color", Color("#050c12f0"))
 		orb_btn.add_theme_constant_override("outline_size", 4)
-	phase.add_theme_font_size_override("font_size", 15)
-	inspect.add_theme_font_size_override("font_size", 17)
+	phase.add_theme_font_size_override("font_size", 14)
+	inspect.add_theme_font_size_override("font_size", 16)
 	phase_badge = add_key_badge(phase, "Q", Vector2(0, 8))
 	inspect_badge = add_key_badge(inspect, "E", Vector2(0, 8))
 	set_phase_visual(false, false)
 	set_inspect_visual(false, "调查")
 	set_desktop_mode(is_desktop_platform())
 
-	# Bottom-center focused target badge (PixelLab 9-slice)
-	hint_plate = PanelContainer.new()
-	hint_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 5))
-	play.add_child(hint_plate)
-	hint_plate.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	hint_plate.offset_left = -114
-	hint_plate.offset_right = 114
-	hint_plate.offset_top = -48
-	hint_plate.offset_bottom = -16
-	hint_plate.hide()
-	hint = text_label("", 14, GOLD_BRIGHT)
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint_plate.add_child(hint)
-
 	# Top-center atmospheric notification ribbon (PixelLab 9-slice)
 	toast_plate = PanelContainer.new()
 	toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 14, 6))
+	toast_plate.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 10, 12, 5))
 	play.add_child(toast_plate)
 	toast_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	toast_plate.offset_left = 186
-	toast_plate.offset_right = -160
-	toast_plate.offset_top = 15
-	toast_plate.offset_bottom = 53
+	toast_plate.offset_left = 178
+	toast_plate.offset_right = -156
+	toast_plate.offset_top = 10
+	toast_plate.offset_bottom = 44
 	toast_plate.hide()
-	toast = text_label("", 14, GOLD_BRIGHT)
+	toast = text_label("", 13, GOLD_BRIGHT)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -240,6 +280,8 @@ func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> Pa
 func set_desktop_mode(enabled: bool) -> void:
 	desktop_mode = enabled
 	stick.visible = not enabled
+	if is_instance_valid(dock_text_box):
+		dock_text_box.offset_left = 22 if enabled else 124
 	if enabled:
 		stick.clear()
 	for badge: Control in key_badges:
@@ -249,6 +291,10 @@ func set_desktop_mode(enabled: bool) -> void:
 func set_hint(text: String) -> void:
 	hint.text = text
 	hint_plate.visible = not text.is_empty()
+
+func set_dock_status(text: String) -> void:
+	if is_instance_valid(dock_status):
+		dock_status.text = text
 
 func set_phase_visual(lit: bool, is_echo: bool, era_id := "present") -> void:
 	phase.disabled = false
@@ -365,6 +411,20 @@ static func pill_skin(background: Color, edge: Color, radius: int, pad_x: int, p
 static func round_skin(background: Color, edge: Color, radius: int, border := 1, shadow := 4) -> StyleBoxFlat:
 	return skin(background, edge, radius, 6, border, shadow)
 
+static func dock_skin(pad_x := 16, pad_y := 8) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#07111afa")
+	box.border_color = Color("#d4b170e8")
+	box.border_width_top = 2
+	box.border_width_left = 0
+	box.border_width_right = 0
+	box.border_width_bottom = 0
+	box.set_content_margin(SIDE_LEFT, pad_x)
+	box.set_content_margin(SIDE_RIGHT, pad_x)
+	box.set_content_margin(SIDE_TOP, pad_y)
+	box.set_content_margin(SIDE_BOTTOM, pad_y)
+	return box
+
 static func fill(parent: Control, child: Control) -> void:
 	parent.add_child(child)
 	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -474,6 +534,7 @@ func close() -> void:
 	overlay.hide()
 	panel_open = false
 	dialog = false
+	cinematic_dialog = false
 	on_back = Callable()
 	footer = null
 	dialog_card = null
@@ -539,16 +600,17 @@ func play_opening() -> void:
 	opening.z_index = 10
 
 func panel(title: String, dialogue := false, dismissible := true, bottom_sheet := false,
-	portrait: Texture2D = null, has_choices := false) -> VBoxContainer:
+	portrait: Texture2D = null, has_choices := false, cinematic := false) -> VBoxContainer:
 	close()
 	dialog = dialogue
+	cinematic_dialog = dialogue and cinematic
 	panel_open = true
 	stick.clear()
 	clear_pressed()
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color("#050f161e") if dialogue else Color("#050f16d4")
+	dim.color = Color(0, 0, 0, 0) if dialogue else Color("#050f16d4")
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	if dialogue and not has_choices:
@@ -560,18 +622,27 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	dialog_card = card
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	card.anchor_top = (.38 if has_choices else .48) if dialogue else .28 if bottom_sheet else 0.0
-	card.anchor_bottom = 1.0
-	card.anchor_left = .04 if dialogue else .08 if bottom_sheet else .04
-	card.anchor_right = .96 if dialogue else .92 if bottom_sheet else .96
-	card.offset_left = 0.0
-	card.offset_right = 0.0
-	card.offset_top = 10 if not dialogue and not bottom_sheet else 0
-	card.offset_bottom = -8 if dialogue else -10
+	if dialogue:
+		card.anchor_top = 0.59 if has_choices else STAGE_SPLIT
+		card.anchor_bottom = 1.0
+		card.anchor_left = 0.0
+		card.anchor_right = 1.0
+		card.offset_left = 0.0
+		card.offset_right = 0.0
+		card.offset_top = 0.0
+		card.offset_bottom = 0.0
+	else:
+		card.anchor_top = .28 if bottom_sheet else 0.0
+		card.anchor_bottom = 1.0
+		card.anchor_left = .08 if bottom_sheet else .04
+		card.anchor_right = .92 if bottom_sheet else .96
+		card.offset_left = 0.0
+		card.offset_right = 0.0
+		card.offset_top = 10 if not bottom_sheet else 0
+		card.offset_bottom = -10
 
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", tex_skin(
-		UI_PANEL, 22, 16 if dialogue else 20, 11 if dialogue else 16))
+	bg.add_theme_stylebox_override("panel", dock_skin(16, 7) if dialogue else tex_skin(UI_PANEL, 22, 20, 16))
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	if dialogue and not has_choices:
@@ -580,63 +651,66 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 				action.emit("inspect"))
 
 	var structure := VBoxContainer.new()
-	structure.add_theme_constant_override("separation", 4 if dialogue else 8)
+	structure.add_theme_constant_override("separation", 3 if dialogue else 8)
 	structure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	structure.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	if dialogue and portrait:
-		var split := HBoxContainer.new()
-		split.add_theme_constant_override("separation", 12)
+	var split: HBoxContainer = null
+	if dialogue:
+		split = HBoxContainer.new()
+		split.add_theme_constant_override("separation", 14)
 		split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		bg.add_child(split)
-		var portrait_box := PanelContainer.new()
-		portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		portrait_box.add_theme_stylebox_override("panel", tex_skin(UI_SLOT, 10, 4, 4))
-		split.add_child(portrait_box)
-		var avatar := TextureRect.new()
-		avatar.texture = portrait
-		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(72, 72)
-		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		portrait_box.add_child(avatar)
+		if portrait:
+			var portrait_box := PanelContainer.new()
+			portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			portrait_box.add_theme_stylebox_override("panel", tex_skin(UI_SLOT, 10, 4, 4))
+			split.add_child(portrait_box)
+			var avatar := TextureRect.new()
+			avatar.texture = portrait
+			avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			avatar.custom_minimum_size = Vector2(64, 64)
+			avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			portrait_box.add_child(avatar)
 		split.add_child(structure)
 	else:
 		bg.add_child(structure)
 
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 10)
-	structure.add_child(header)
-	if dialogue:
-		var marker := ColorRect.new()
-		marker.color = GOLD_BRIGHT
-		marker.custom_minimum_size = Vector2(4, 15)
-		marker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		header.add_child(marker)
-	elif portrait:
-		var avatar := TextureRect.new()
-		avatar.texture = portrait
-		avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		avatar.custom_minimum_size = Vector2(44, 44)
-		avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		header.add_child(avatar)
-	var heading := text_label(title, 16 if dialogue else 20, GOLD_BRIGHT)
-	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(heading)
-	if dismissible:
-		close_button = Button.new()
-		close_button.text = "关闭"
-		close_button.custom_minimum_size = Vector2(64, 32)
-		close_button.add_theme_font_size_override("font_size", 15)
-		close_button.pressed.connect(func(): action.emit("close"))
-		header.add_child(close_button)
+	if not dialogue or not title.is_empty():
+		var header := HBoxContainer.new()
+		header.add_theme_constant_override("separation", 8 if dialogue else 10)
+		structure.add_child(header)
+		if dialogue:
+			var marker := ColorRect.new()
+			marker.color = GOLD_BRIGHT
+			marker.custom_minimum_size = Vector2(4, 13)
+			marker.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			header.add_child(marker)
+		elif portrait:
+			var avatar := TextureRect.new()
+			avatar.texture = portrait
+			avatar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			avatar.custom_minimum_size = Vector2(44, 44)
+			avatar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			header.add_child(avatar)
+		var heading := text_label(title, 14 if dialogue else 20, GOLD_BRIGHT)
+		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(heading)
+		if dismissible:
+			close_button = Button.new()
+			close_button.text = "关闭"
+			close_button.custom_minimum_size = Vector2(64, 32)
+			close_button.add_theme_font_size_override("font_size", 15)
+			close_button.pressed.connect(func(): action.emit("close"))
+			header.add_child(close_button)
 
-	var divider := ColorRect.new()
-	divider.color = Color("#c8a46444")
-	divider.custom_minimum_size.y = 1
-	structure.add_child(divider)
+		var divider := ColorRect.new()
+		divider.color = Color("#c8a46444")
+		divider.custom_minimum_size.y = 1
+		structure.add_child(divider)
 
 	var scroll := ScrollContainer.new()
 	dialog_scroll = scroll
@@ -648,26 +722,35 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sheet.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_theme_constant_override("margin_top", 2)
-	sheet.add_theme_constant_override("margin_right", 10)
-	sheet.add_theme_constant_override("margin_bottom", 4)
+	sheet.add_theme_constant_override("margin_right", 8)
+	sheet.add_theme_constant_override("margin_bottom", 2)
 	scroll.add_child(sheet)
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 6 if dialogue else 8)
+	body.add_theme_constant_override("separation", 5 if dialogue else 8)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_child(body)
-	footer = HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	footer.add_theme_constant_override("separation", 10)
-	structure.add_child(footer)
+	if dialogue and not has_choices:
+		var side_footer := VBoxContainer.new()
+		side_footer.alignment = BoxContainer.ALIGNMENT_CENTER
+		side_footer.add_theme_constant_override("separation", 4)
+		side_footer.custom_minimum_size.x = 90
+		split.add_child(side_footer)
+		footer = side_footer
+	else:
+		var bottom_footer := HBoxContainer.new()
+		bottom_footer.alignment = BoxContainer.ALIGNMENT_END
+		bottom_footer.add_theme_constant_override("separation", 10)
+		structure.add_child(bottom_footer)
+		footer = bottom_footer
 	footer.hide()
 	return body
 
 func paragraph(content: String, color := IVORY, host: Container = null) -> void:
-	var lbl := text_label(content, 15 if dialog else 16, color)
+	var lbl := text_label(content, 13 if dialog else 16, color)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.custom_minimum_size.x = 1
-	lbl.add_theme_constant_override("line_spacing", 3)
+	lbl.add_theme_constant_override("line_spacing", 2 if dialog else 3)
 	(body if host == null else host).add_child(lbl)
 
 func option(caption: String, on_press: Callable, disabled := false, host: Container = null) -> Button:
@@ -675,22 +758,27 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	var result := Button.new()
 	result.text = caption
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	result.custom_minimum_size.y = (28 if dialog else 36) if destination == footer else (34 if dialog else 40)
+	if dialog:
+		result.add_theme_font_size_override("font_size", 13)
+	result.custom_minimum_size.y = (30 if dialog else 36) if destination == footer else (30 if dialog else 40)
 	result.disabled = disabled
 	result.pressed.connect(on_press)
 	if destination == footer:
-		result.custom_minimum_size.x = 96 if dialog else 110
+		result.custom_minimum_size.x = 88 if dialog else 110
 		footer.show()
-		if dialog and desktop_mode and caption == "继续":
-			var key_tip := text_label("按 E / 空格", 12, Color("#dfc083b8"))
-			key_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
-			key_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			footer.add_child(key_tip)
 		if caption in ["继续", "确认", "使用"]:
 			var py := 4 if dialog else 7
 			result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, py))
 			result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, py, Color(1.16, 1.12, 1.04, 1.0)))
 			result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, py, Color(0.92, 0.90, 0.86, 1.0)))
+		destination.add_child(result)
+		if dialog and desktop_mode and caption == "继续":
+			var key_tip := text_label("按 E / 空格", 11, Color("#dfc083b8"))
+			key_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
+			key_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			key_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			footer.add_child(key_tip)
+		return result
 	if destination.get_meta("title_actions", false) and destination.get_child_count() == 0:
 		result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 9))
 		result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(1.16, 1.12, 1.04, 1.0)))

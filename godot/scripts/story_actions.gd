@@ -214,11 +214,11 @@ func lighting_table() -> void:
 func bench() -> void:
 	var cur_era := rules.active_era()
 	if cur_era == "0716" and "photo" not in rules.state.memories:
-		game.sit_at(Vector2(126.0, 286.0), 1.38, Vector2(142.0, 268.0))
+		game.sit_at(Vector2(125.0, 286.0), 1.42, Vector2(145.0, 272.0))
 		bench_echo_encounter(false)
 		return
 	game.in_cutscene = true
-	game.sit_at(Vector2(126.0, 286.0), 1.26, Vector2(138.0, 274.0))
+	game.sit_at(Vector2(125.0, 286.0), 1.32, Vector2(145.0, 272.0))
 	game.wait_beat(0.42, func():
 		game.in_cutscene = false
 		if cur_era == "0712":
@@ -233,7 +233,7 @@ func bench() -> void:
 func bench_echo_encounter(already_seated := false) -> void:
 	game.in_cutscene = true
 	if already_seated:
-		game.map.set_cinematic_focus(true, Vector2(142.0, 268.0), 1.38, game.instant_cinematics())
+		game.map.set_cinematic_focus(true, Vector2(145.0, 272.0), 1.42, game.instant_cinematics())
 	var settle_delay := 0.55 if already_seated else 0.42
 	game.wait_beat(settle_delay, func():
 		game.map.set_dread(0.72, game.instant_cinematics())
@@ -278,11 +278,11 @@ func bench_echo_encounter(already_seated := false) -> void:
 						game.changed("找回回忆 · " + data.title)
 						game.score.set_duck(0.0)
 						game.map.set_dread(0.0, game.instant_cinematics())
-						game.map.set_cinematic_focus(true, Vector2(132.0, 276.0), 1.22, game.instant_cinematics())
+						game.map.set_cinematic_focus(true, Vector2(145.0, 272.0), 1.28, game.instant_cinematics())
 						game.in_cutscene = true
 						game.wait_beat(0.55, func():
 							game.in_cutscene = false
-							game.stand_up()))), on_line)))
+							game.stand_up()))), on_line, true)))
 
 func memory(id: String) -> void:
 	if id == "tape" and "archive" not in rules.state.solved:

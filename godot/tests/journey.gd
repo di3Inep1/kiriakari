@@ -29,8 +29,9 @@ func run() -> void:
 	require(game.hud.desktop_mode and not game.hud.stick.visible
 		and game.hud.inspect_badge.visible and game.hud.phase_badge.visible,
 		"Desktop PC mode hides the virtual joystick and displays E/Q shortcut keycaps")
-	require(game.hud.dialog_scroll != null and game.hud.dialog_scroll.size.y >= 95.0,
-		"Dialogue box provides spacious vertical scroll viewport so long text is never clipped")
+	require(game.hud.dialog_scroll != null and game.hud.dialog_scroll.size.y >= 56.0
+		and game.hud.dialog_card != null and game.hud.dialog_card.anchor_top >= 0.72,
+		"Dialogue renders cleanly in the dedicated split-stage bottom dock without covering the game screen")
 	var space_evt := InputEventKey.new()
 	space_evt.physical_keycode = KEY_SPACE
 	space_evt.pressed = true

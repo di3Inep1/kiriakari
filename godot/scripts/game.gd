@@ -68,6 +68,7 @@ var active_dialogue: Array = []
 var dialogue_at := 0
 var after_dialogue := Callable()
 var on_dialogue_line := Callable()
+var cinematic_dialogue := false
 var focused := {}
 var sitting := false
 var in_cutscene := false
@@ -315,6 +316,7 @@ func current_zone() -> Dictionary:
 func refresh() -> void:
 	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
 	hud.area.text = current_zone().name
+	hud.set_dock_status(rules.objective())
 	var cur_era := rules.active_era()
 	hud.set_phase_visual(rules.flag("lantern"), cur_era != "present", cur_era)
 	hud.set_era_bar(rules.flag("lantern"), rules.available_eras(), cur_era)
@@ -637,11 +639,12 @@ func toggle_phase() -> void:
 func note(message: String, after := Callable()) -> void:
 	talk([["", message]], after)
 
-func talk(lines: Array, after := Callable(), on_line := Callable()) -> void:
+func talk(lines: Array, after := Callable(), on_line := Callable(), cinematic := false) -> void:
 	active_dialogue = lines
 	dialogue_at = 0
 	after_dialogue = after
 	on_dialogue_line = on_line
+	cinematic_dialogue = cinematic
 	render_line()
 
 func render_line() -> void:
@@ -650,7 +653,8 @@ func render_line() -> void:
 	var portrait: Texture2D
 	if frame >= 0:
 		portrait = MapView.cropped(PORTRAITS, 3, 2, frame % 3, floori(frame / 3.0))
-	hud.panel(line[0] if not line[0].is_empty() else current_zone().name, true, false, false, portrait, line.size() > 2)
+	var heading := str(line[0]) if not str(line[0]).is_empty() else ("" if cinematic_dialogue else str(current_zone().name))
+	hud.panel(heading, true, false, false, portrait, line.size() > 2, cinematic_dialogue)
 	hud.paragraph(line[1])
 	if line.size() > 2:
 		for choice: Array in line[2]:
@@ -670,6 +674,7 @@ func next_line() -> void:
 		return
 	active_dialogue = []
 	on_dialogue_line = Callable()
+	cinematic_dialogue = false
 	hud.close()
 	if after_dialogue.is_valid():
 		var callback := after_dialogue
