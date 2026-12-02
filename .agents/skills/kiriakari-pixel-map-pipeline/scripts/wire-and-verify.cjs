@@ -121,18 +121,22 @@ console.log('\n=== Running godot/tools/verify-content.cjs ===');
 const vc = spawnSync(process.execPath, [path.join(godotDir, 'tools', 'verify-content.cjs')], { stdio: 'inherit' });
 if (vc.status !== 0) process.exit(vc.status || 1);
 
-// 4. Full dual-phase BFS reachability verification (phase-gate aware!)
-console.log('\n=== Running dual-phase BFS reachability check ===');
+// 4. Full multi-era BFS reachability verification (phase + era-gate aware!)
+console.log('\n=== Running multi-era BFS reachability check ===');
 const dirs = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+const allEras = ['present', '0716', '0715'];
 let checked = 0;
 let failed = 0;
 for (const [zid, zone] of Object.entries(world.story.zones || {})) {
   const m = world.maps[zid];
   const [sx, sy] = m.spawn;
-  const runBfs = (phase) => {
+  const runBfs = (era) => {
+    const phase = era === 'present' ? 'present' : 'echo';
     const blocked = new Set();
     for (const g of m.gates || []) {
-      if (g && g.phase === phase) {
+      if (!g) continue;
+      const hit = g.eras ? g.eras.includes(era) : (g.phase ? g.phase === phase : false);
+      if (hit) {
         for (const [gx, gy] of g.cells || []) blocked.add(`${gx},${gy}`);
       }
     }
@@ -153,14 +157,14 @@ for (const [zid, zone] of Object.entries(world.story.zones || {})) {
     }
     return { open, dist };
   };
-  const bfs = { present: runBfs('present'), echo: runBfs('echo') };
-  if (!bfs.present.dist.size || !bfs.echo.dist.size) {
+  const bfs = Object.fromEntries(allEras.map(e => [e, runBfs(e)]));
+  if (allEras.some(e => !bfs[e].dist.size)) {
     console.error('FAIL spawn blocked:', zid, m.spawn);
     failed++;
     continue;
   }
-  const canReach = (obj, phase) => {
-    const { open, dist } = bfs[phase];
+  const canReach = (obj, era) => {
+    const { open, dist } = bfs[era];
     for (const [cx, cy] of obj.cells || []) {
       if (open(cx, cy) && dist.has(`${cx},${cy}`)) return true;
       for (const [dx, dy] of dirs) {
@@ -171,9 +175,10 @@ for (const [zid, zone] of Object.entries(world.story.zones || {})) {
   };
   for (const obj of zone.objects || []) {
     checked++;
-    const ok = obj.phase ? canReach(obj, obj.phase) : (canReach(obj, 'present') || canReach(obj, 'echo'));
+    const erasToCheck = obj.eras ? obj.eras : (obj.phase === 'present' ? ['present'] : (obj.phase === 'echo' ? ['0716', '0715'] : allEras));
+    const ok = erasToCheck.some(e => canReach(obj, e));
     if (!ok) {
-      console.error('FAIL unreachable:', zid, obj.phase || 'any', obj.id, obj.cells);
+      console.error('FAIL unreachable:', zid, erasToCheck.join(','), obj.id, obj.cells);
       failed++;
     }
   }

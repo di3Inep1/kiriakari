@@ -2,6 +2,7 @@ class_name GameHUD
 extends CanvasLayer
 
 signal action(name: String)
+signal era_selected(era_id: String)
 
 const FONT := preload("res://content/KiriakariUI.ttf")
 const IVORY := Color("#f2e8d2")
@@ -53,6 +54,8 @@ var play := Control.new()
 var overlay := Control.new()
 var stick := ThumbStick.new()
 var area: Label
+var era_bar: PanelContainer
+var era_row: HBoxContainer
 var hint: Label
 var hint_plate: PanelContainer
 var toast: Label
@@ -128,6 +131,16 @@ func _ready() -> void:
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(area)
+
+	# Top-left Guide Lantern Timeline Era Bar (appears once the lantern is lit, grows as dates unlock!)
+	era_bar = PanelContainer.new()
+	era_bar.add_theme_stylebox_override("panel", tex_skin(UI_PLAQUE, 8, 6, 4, Color(0.95, 0.96, 1.0, 0.94)))
+	play.add_child(era_bar)
+	era_bar.position = Vector2(18, 56)
+	era_row = HBoxContainer.new()
+	era_row.add_theme_constant_override("separation", 4)
+	era_bar.add_child(era_row)
+	era_bar.hide()
 
 	# Top-right compact utility pills (PixelLab 9-slice)
 	var bag_btn := button_on(play, "背包", "bag", Vector2(66, 40), Vector2(-152, 14), Control.PRESET_TOP_RIGHT)
@@ -236,9 +249,13 @@ func set_hint(text: String) -> void:
 	hint.text = text
 	hint_plate.visible = not text.is_empty()
 
-func set_phase_visual(lit: bool, is_echo: bool) -> void:
+func set_phase_visual(lit: bool, is_echo: bool, era_id := "present") -> void:
 	phase.disabled = false
-	phase.text = "回忆" if is_echo else "引灯"
+	if is_echo:
+		var short_lbl: String = StoryRules.ERA_INFO.get(era_id, {}).get("short", "回忆")
+		phase.text = short_lbl
+	else:
+		phase.text = "引灯"
 	var base := Color.WHITE if lit else Color(0.76, 0.80, 0.84, 0.82)
 	phase.set_meta("base_modulate", base)
 	phase.modulate = base
@@ -247,6 +264,32 @@ func set_phase_visual(lit: bool, is_echo: bool) -> void:
 	phase.add_theme_stylebox_override("hover", orb_skin(orb_tex, Color(1.16, 1.12, 1.04, 1.0)))
 	phase.add_theme_stylebox_override("pressed", orb_skin(orb_tex, Color(0.90, 0.88, 0.84, 1.0)))
 	phase.add_theme_stylebox_override("disabled", orb_skin(UI_ORB_IDLE, Color(0.75, 0.78, 0.82, 0.72)))
+
+func set_era_bar(lit: bool, eras: Array[String], current_era: String) -> void:
+	if not is_instance_valid(era_bar) or not is_instance_valid(era_row):
+		return
+	era_bar.visible = lit and eras.size() >= 2
+	for child: Node in era_row.get_children():
+		era_row.remove_child(child)
+		child.queue_free()
+	if not era_bar.visible:
+		return
+	for i: int in range(eras.size()):
+		var eid: String = eras[i]
+		var short_txt: String = StoryRules.ERA_INFO.get(eid, {}).get("short", eid)
+		var btn := Button.new()
+		btn.text = ("%d·%s" % [i + 1, short_txt]) if desktop_mode else short_txt
+		btn.custom_minimum_size = Vector2(56, 26)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.add_theme_font_size_override("font_size", 12)
+		var is_cur := eid == current_era
+		var skin_tex: Texture2D = UI_BTN_AMBER if is_cur else UI_BTN_SLATE
+		btn.add_theme_color_override("font_color", Color("#fff6de") if is_cur else Color("#c9d4dc"))
+		btn.add_theme_stylebox_override("normal", tex_skin(skin_tex, 6, 8, 3, Color.WHITE if is_cur else Color(0.9, 0.94, 0.98, 0.86)))
+		btn.add_theme_stylebox_override("hover", tex_skin(skin_tex, 6, 8, 3, Color(1.15, 1.12, 1.04, 1.0)))
+		btn.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 6, 8, 3, Color.WHITE))
+		btn.pressed.connect(func(): era_selected.emit(eid))
+		era_row.add_child(btn)
 
 func set_inspect_visual(active: bool, label_text: String) -> void:
 	inspect.text = label_text

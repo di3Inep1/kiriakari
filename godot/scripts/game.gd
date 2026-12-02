@@ -77,6 +77,7 @@ func _ready() -> void:
 	add_child(hud)
 	add_child(score)
 	hud.action.connect(on_action)
+	hud.era_selected.connect(select_era)
 	var preferences: Variant = load_json(PREF_PATH)
 	if preferences is Dictionary:
 		score.apply_preferences(preferences)
@@ -271,8 +272,10 @@ func current_zone() -> Dictionary:
 func refresh() -> void:
 	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
 	hud.area.text = current_zone().name
-	hud.set_phase_visual(rules.flag("lantern"), rules.state.phase == "echo")
-	score.echo = rules.state.phase == "echo"
+	var cur_era := rules.active_era()
+	hud.set_phase_visual(rules.flag("lantern"), cur_era != "present", cur_era)
+	hud.set_era_bar(rules.flag("lantern"), rules.available_eras(), cur_era)
+	score.echo = cur_era != "present"
 	update_focus()
 
 func update_focus() -> void:
@@ -418,6 +421,10 @@ func _input(event: InputEvent) -> void:
 			elif not hud.panel_open:
 				on_action("inspect")
 		KEY_Q, KEY_F: on_action("phase")
+		KEY_1: select_era_index(0)
+		KEY_2: select_era_index(1)
+		KEY_3: select_era_index(2)
+		KEY_4: select_era_index(3)
 		KEY_B: on_action("bag")
 		KEY_J: on_action("journal")
 
@@ -531,24 +538,57 @@ func changed(message := "") -> void:
 	if not message.is_empty():
 		hud.show_notice(message)
 
-func toggle_phase() -> void:
-	if rules.change_phase():
-		var is_echo: bool = rules.state.phase == "echo"
-		changed("回忆中的文字与物件浮现了。" if is_echo else "回到现世。")
-		map.play_vfx("ring", Vector2(from), 1.55, Color(1.0, 0.86, 0.48, 1.0) if is_echo else Color(0.62, 0.88, 1.0, 0.95))
-		map.play_vfx("sparkle", Vector2(from), 1.15, Color(1.0, 0.92, 0.66, 1.0) if is_echo else Color(0.75, 0.92, 1.0, 0.9))
+func select_era_index(index: int) -> void:
+	if hud.panel_open or not playing or app_paused:
+		return
+	var eras := rules.available_eras()
+	if index >= 0 and index < eras.size():
+		select_era(eras[index])
+
+func select_era(target_era: String) -> void:
+	if hud.panel_open or not playing or app_paused:
+		return
+	if not rules.flag("lantern"):
+		if not rules.flag("lampFound"):
+			hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
+		else:
+			hud.show_notice("引灯还没点亮。找到火柴后，在背包里使用。")
+		return
+	if target_era == rules.active_era():
+		return
+	if rules.switch_era(target_era):
+		var cur_era := rules.active_era()
+		var info: Dictionary = StoryRules.ERA_INFO.get(cur_era, {})
+		var notice := "回到现世。" if cur_era == "present" else ("引灯调至 · " + str(info.get("label", cur_era)))
+		changed(notice)
+		var ring_col := Color(0.62, 0.88, 1.0, 0.95)
+		var spark_col := Color(0.75, 0.92, 1.0, 0.9)
+		if cur_era == "0716":
+			ring_col = Color(0.96, 0.72, 0.42, 1.0)
+			spark_col = Color(0.98, 0.82, 0.56, 1.0)
+		elif cur_era == "0715":
+			ring_col = Color(1.0, 0.88, 0.50, 1.0)
+			spark_col = Color(1.0, 0.94, 0.68, 1.0)
+		elif cur_era == "0712":
+			ring_col = Color(0.88, 0.86, 1.0, 1.0)
+			spark_col = Color(0.96, 0.86, 0.94, 1.0)
+		map.play_vfx("ring", Vector2(from), 1.55, ring_col)
+		map.play_vfx("sparkle", Vector2(from), 1.15, spark_col)
 		if sitting and rules.state.zone == "station":
-			if is_echo and "photo" not in rules.state.memories:
+			if cur_era == "0716" and "photo" not in rules.state.memories:
 				actions.bench_echo_encounter()
 			else:
 				hud.set_hint("候车长椅 · 落座中")
 				hud.set_inspect_visual(true, "起身")
-	elif rules.flag("lantern"):
-		hud.show_notice("此处在另一时空被物件或山石阻挡，走开一步再切换引灯吧。")
-	elif not rules.flag("lampFound"):
-		hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
 	else:
-		hud.show_notice("引灯还没点亮。找到火柴后，在背包里使用。")
+		var short_name: String = StoryRules.ERA_INFO.get(target_era, {}).get("short", target_era)
+		hud.show_notice("此格在「" + short_name + "」被山石或人物阻挡，走开一步再切换吧。")
+
+func toggle_phase() -> void:
+	if not rules.flag("lantern"):
+		select_era("0716")
+		return
+	select_era(rules.next_era_id())
 
 func note(message: String, after := Callable()) -> void:
 	talk([["", message]], after)
@@ -656,6 +696,12 @@ func show_journal(tab := "journey") -> void:
 	match tab:
 		"journey":
 			hud.paragraph(rules.objective(), GameHUD.GOLD)
+			if rules.flag("lantern"):
+				hud.paragraph("已铭刻的引灯刻度：", GameHUD.GOLD)
+				for eid: String in rules.available_eras():
+					var einfo: Dictionary = StoryRules.ERA_INFO.get(eid, {})
+					var cur_mark := "（当前）" if eid == rules.active_era() else ""
+					hud.paragraph("· " + str(einfo.get("label", eid)) + cur_mark + " — " + str(einfo.get("desc", "")))
 			for id: String in StoryRules.PUZZLES:
 				hud.paragraph(("已解开 · " if id in rules.state.solved else "未解开 · ") + story.puzzleNames[id])
 			hud.option("地图", show_map)

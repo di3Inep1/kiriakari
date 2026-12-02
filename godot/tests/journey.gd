@@ -209,14 +209,16 @@ func run() -> void:
 		"Sitting on the bench in Present seats Mio without triggering the Echo memory")
 	game.on_action("inspect")
 	require(not game.sitting, "Pressing inspect while seated stands Mio cleanly back up")
-	# Toggle Guide Lantern to Echo -> ghostly miko silhouette appears on the bench!
+	# Toggle Guide Lantern to 07·16 -> EraBar visible (2 eras) & ghostly miko silhouette appears on the bench!
 	game.on_action("phase")
 	require(rules.state.phase == "echo" and rules.active_era() == "0716",
-		"Guide lantern toggles cleanly to Echo with extensible era tracking")
+		"Guide lantern toggles cleanly to 07·16 stormy festival night")
+	require(game.hud.era_bar.visible and game.hud.era_row.get_child_count() == 2,
+		"Top HUD Era Bar displays the 2 initially unlocked eras (现世, 07·16)")
 	require(game.map.vfx.active.size() >= 1,
-		"Toggling guide-lamp phase emits a pixel VFX ring burst")
+		"Toggling guide-lamp era emits a pixel VFX ring burst")
 	require(game.map.ghost_nodes.size() == 1,
-		"Turning on the Guide Lantern reveals the faint ghostly miko seated on the bench")
+		"Turning on the Guide Lantern in 07·16 reveals the faint ghostly miko seated on the bench")
 	game._process(1.0)
 	await screenshot("station-echo")
 	inspect("station-track")
@@ -224,13 +226,11 @@ func run() -> void:
 	inspect("bench")
 	require("photo" in rules.state.memories and not game.sitting and game.map.ghost_nodes.is_empty(),
 		"Sitting beside the ghostly miko triggers the bench memory CG, clears the ghost, and stands Mio up")
-	# Return to station-shed in Echo to pick up the Echo-only parcel!
+	# In 07·16 station-shed, parcel is STILL hidden (only exists on 07·15!) while storm-soaked note foreshadows 07·15!
 	inspect("go-station-shed")
-	require(rules.visible_object(object("parcel")),
-		"The wrapped parcel materializes inside the maintenance shed in Echo phase")
-	inspect("parcel")
-	require(rules.has("oldParcel") and game.actions.display_name(object("parcel")) == "空下来的旧木箱",
-		"Echo-only parcel is collected inside station-shed")
+	require(not rules.visible_object(object("parcel")) and rules.visible_object(object("shed-crate-0716")),
+		"In 07·16 station-shed, parcel stays hidden while the storm note foreshadows 07·15")
+	inspect("shed-crate-0716")
 	inspect("go-station")
 	inspect("date")
 	inspect("ren")
@@ -263,55 +263,89 @@ func run() -> void:
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(3, 14),
 		"Re-entering town arrives cleanly at [3,14]")
-	# Verify phase-gated landslide puzzle on the SW/SE lane chokepoints: blocked in Present, open in Echo
-	require(rules.is_open("town", Vector2i(13, 24)) and rules.is_open("town", Vector2i(23, 24)),
-		"South village cobblestone lanes are clear and walkable in Echo phase")
-	game.on_action("phase")
-	require(rules.state.phase == "present" and not rules.is_open("town", Vector2i(13, 24)) and not rules.is_open("town", Vector2i(23, 24)),
-		"Present hillside landslides physically block both south village lane chokepoints")
-	game.on_action("phase")
-	require(rules.state.phase == "echo", "Restoring Echo clears the landslide lanes again")
+	# Phase 2 multi-date check: in BOTH 07·16 AND present, south village lanes are blocked & crane is hidden!
+	require(rules.active_era() == "0716" and not rules.is_open("town", Vector2i(13, 24)) and not rules.is_open("town", Vector2i(23, 24)),
+		"In 07·16 storm night, south village landslides still physically block both lanes")
+	require(not rules.visible_object(object("crane")),
+		"Eave paper crane is not visible in 07·16 storm night (belongs to 07·15 festival eve)")
+	game.select_era("present")
+	require(rules.active_era() == "present" and not rules.is_open("town", Vector2i(13, 24)) and not rules.is_open("town", Vector2i(23, 24)),
+		"In Present, south village landslides also physically block both lanes")
+	game.select_era("0716")
 
 	inspect("nagi")
-	inspect("nagi")
-	inspect("crane")
-	# Explore all 3 new PixelLab village rooms (including indoor red-thread basket in town-east-home!)
+	# Enter east eave house in 07·16 -> basket is already empty, desk drawer unlocks 07·15 festival eve!
 	inspect("go-town-east-home")
 	require(rules.state.zone == "town-east-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"East eave parlor opens cleanly as an indoor room without rain")
 	inspect("basket")
-	require(rules.has("redThread"), "Red thread spool is collected indoors from east eave parlor basket")
+	require(not rules.has("redThread"),
+		"In 07·16 storm night, red thread is already gone from the east house basket")
 	inspect("eastHouseNote")
+	require("0715" in rules.available_eras() and game.hud.era_row.get_child_count() == 3,
+		"Discovering the 07·15 calendar page unlocks the third Guide Lantern era (07·15)")
+	# Tune to 07·15 via keyboard shortcut 3 (select_era_index(2)) -> red thread materializes right in the basket!
+	game.select_era_index(2)
+	require(rules.active_era() == "0715", "Selecting era index 2 tunes Guide Lantern straight to 07·15 festival eve")
+	inspect("basket")
+	require(rules.has("redThread"), "Red thread spool is collected indoors from east eave parlor basket in 07·15")
 	inspect("east-crane-table")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(26, 9), "Leaving east house arrives at its doorstep [26,9]")
+	# Stepping outside in 07·15: landslides vanished AND eave red paper crane appeared!
+	require(rules.is_open("town", Vector2i(13, 24)) and rules.is_open("town", Vector2i(23, 24)),
+		"Tuning back to 07·15 festival eve clears both south cobblestone lanes before the landslide")
+	require(rules.visible_object(object("crane")),
+		"Red paper crane hangs under the eave in 07·15 festival eve")
+	inspect("crane")
+	# Cross-map multi-date parcel loop: return to station-shed in 07·15 to pick up the 07·15-only parcel!
+	inspect("go-station")
+	inspect("go-station-shed")
+	require(rules.active_era() == "0715" and rules.visible_object(object("parcel")),
+		"Returning to station-shed in 07·15 reveals the forgotten wrapped parcel")
+	inspect("parcel")
+	require(rules.has("oldParcel") and game.actions.display_name(object("parcel")) == "空下来的旧木箱",
+		"07·15-only parcel is collected inside station-shed")
+	inspect("go-station")
+	inspect("go-town")
+	# Explore town-sw-home with cross-date contrast: clean roster in 07·15 -> switch to 07·16 inside room to read evacuation record!
 	inspect("go-town-sw-home")
 	require(rules.state.zone == "town-sw-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
-		"South watchman home opens through the Echo-cleared rockslide lane")
+		"South watchman home opens through the 07·15 clear stone lane")
 	inspect("townRoster")
+	require("townRoster" not in rules.state.clues,
+		"In 07·15, townRoster shows pre-festival ledger and prompts tuning to 07·16 inside the room")
+	game.select_era("0716")
+	inspect("townRoster")
+	require("townRoster" in rules.state.clues,
+		"Switching to 07·16 inside town-sw-home reveals the storm-night evacuation roster clue")
+	game.select_era("0715")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(8, 24), "Leaving south house arrives at its doorstep [8,24]")
-	# Walk onto the SW lane rockslide tile [13,24] and confirm anti-softlock refuses closing lantern inside Present rock
+	# Walk onto the SW lane rockslide tile [13,24] in 07·15 and confirm anti-softlock refuses switching to 07·16 OR present!
 	for s_i: int in range(5):
 		game.kbd_axis = Vector2i.RIGHT
 		game._process(.01)
 		game.kbd_axis = Vector2i.ZERO
 		game._process(.16)
 	require(StoryRules.cell(rules.state.player) == Vector2i(13, 24), "Walked onto SW lane landslide chokepoint [13,24]")
-	game.on_action("phase")
-	require(rules.state.phase == "echo", "Anti-softlock refuses closing the lantern while standing on a Present rockslide tile")
+	game.select_era("0716")
+	require(rules.active_era() == "0715", "Anti-softlock refuses switching to 07·16 while standing on the landslide tile")
+	game.select_era("present")
+	require(rules.active_era() == "0715", "Anti-softlock refuses switching to Present while standing on the landslide tile")
+	# Deliver 07·15 parcel to Asumi inside town-se-shop (visible ONLY in 07·15!)
 	inspect("go-town-se-shop")
 	require(rules.state.zone == "town-se-shop" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
-		"Southeast lantern shop opens through the Echo-cleared rockslide lane")
+		"Southeast lantern shop opens through the 07·15 clear stone lane")
 	require(rules.visible_object(object("asumi")) and game.map.actors.has("asumi"),
-		"New Echo-only NPC Asumi appears inside the southeast lantern shop")
+		"New 07·15-only NPC Asumi appears inside the southeast lantern shop")
 	inspect("asumi")
 	require(rules.flag("parcelDelivered") and rules.has("routeCard") and "rescueRoute" in rules.state.clues,
-		"Delivering the Echo-only parcel to Asumi grants the route card and clue")
-	game.on_action("phase")
+		"Delivering the 07·15 parcel to Asumi grants the route card and clue")
+	game.select_era("0716")
 	require(not rules.visible_object(object("asumi")) and not game.map.actors.has("asumi"),
-		"Asumi disappears cleanly when switching back to Present phase")
-	game.on_action("phase")
+		"Asumi disappears cleanly when switching to 07·16 storm night")
+	game.select_era("0715")
 	inspect("shopMemo")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
@@ -455,20 +489,22 @@ func verify_rules_boundaries() -> void:
 func verify_all_zones_reachability() -> void:
 	var probe := StoryRules.new(rules.maps)
 	probe.state.flags.lantern = true
+	probe.unlock_era("0715")
 	probe.state.solved = StoryRules.PUZZLES.duplicate()
 	var checked := 0
+	var all_eras := ["present", "0716", "0715"]
 	for zone_id: String in game.story.zones:
 		probe.state.zone = zone_id
 		probe.state.player = rules.maps[zone_id].spawn.duplicate()
 		require(probe.is_open(zone_id, StoryRules.cell(probe.state.player)),
 			"Spawn tile is walkable in " + zone_id)
 		for obj: Dictionary in game.story.zones[zone_id].objects:
-			var phases: Array = [str(obj.phase)] if obj.has("phase") else ["present", "echo"]
+			var eras_to_check: Array = obj.eras if obj.has("eras") else ([str(obj.phase)] if obj.get("phase", "") == "present" else (["0716", "0715"] if obj.get("phase", "") == "echo" else all_eras))
 			var any_visible := false
 			var reachable := false
-			for phase_name: String in phases:
-				probe.state.phase = phase_name
-				probe.state.era = "0716" if phase_name == "echo" else "present"
+			for era_name: String in eras_to_check:
+				probe.state.era = era_name
+				probe.state.phase = "present" if era_name == "present" else "echo"
 				if not probe.visible_object(obj):
 					continue
 				any_visible = true

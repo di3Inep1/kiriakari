@@ -13,7 +13,9 @@ const LAMP := preload("res://content/guide-lantern-states-native-32.png")
 const ATMOSPHERE := preload("res://scripts/atmosphere.gdshader")
 const WATER := preload("res://scripts/water.gdshader")
 const PRESENT := Color("#ccd6df")
-const ECHO := Color("#f0dbaf")
+const ECHO_0716 := Color("#e2c69b")
+const ECHO_0715 := Color("#f7dfb3")
+const ECHO_0712 := Color("#dce6f8")
 const INDOOR_ZONES := ["station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive", "tower"]
 const HANDS := [Vector2(8,-12), Vector2(-9,-12), Vector2(9,-12), Vector2(-7,-13)]
 var world := Node2D.new()
@@ -52,7 +54,9 @@ var atmosphere := ShaderMaterial.new()
 var water_material: ShaderMaterial
 var reduced_motion := false
 var memory_mix := 0.0
-var previous_echo := false
+var storm_mix := 0.72
+var era_tint_vec := Vector3(0.18, 0.123, 0.066)
+var previous_era := "present"
 var reveal := 0.0
 var arrival := 0.0
 var walk_phase := 0.0
@@ -536,21 +540,49 @@ static func cropped(sheet: Texture2D, columns: int, rows: int, col: int, row: in
 
 func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float) -> void:
 	var time := Time.get_ticks_msec() * .001
-	var is_echo: bool = rules.state.phase == "echo"
-	if is_echo != previous_echo:
-		previous_echo = is_echo
+	var cur_era: String = rules.active_era()
+	var is_echo: bool = cur_era != "present"
+	if cur_era != previous_era:
+		previous_era = cur_era
 		reveal = 0.0 if reduced_motion else 1.0
+	var target_tint := PRESENT
+	var target_storm := 0.72
+	var target_veil := Vector3(0.18, 0.123, 0.066)
+	var target_wave := Vector3(0.48, 0.82, 0.94)
+	match cur_era:
+		"0716":
+			target_tint = ECHO_0716
+			target_storm = 1.38
+			target_veil = Vector3(0.19, 0.115, 0.062)
+			target_wave = Vector3(0.95, 0.66, 0.34)
+		"0715":
+			target_tint = ECHO_0715
+			target_storm = 0.0
+			target_veil = Vector3(0.24, 0.155, 0.072)
+			target_wave = Vector3(1.0, 0.86, 0.46)
+		"0712":
+			target_tint = ECHO_0712
+			target_storm = 0.0
+			target_veil = Vector3(0.13, 0.145, 0.22)
+			target_wave = Vector3(0.86, 0.84, 1.0)
 	if reduced_motion:
 		memory_mix = float(is_echo)
+		storm_mix = target_storm
+		era_tint_vec = target_veil
 		reveal = 0.0
 		arrival = 0.0
-		tint = ECHO if is_echo else PRESENT
+		tint = target_tint
 	else:
 		memory_mix = move_toward(memory_mix, float(is_echo), dt * 1.7)
+		storm_mix = move_toward(storm_mix, target_storm, dt * 2.4)
+		era_tint_vec = era_tint_vec.lerp(target_veil, minf(1.0, dt * 4.5))
 		reveal = move_toward(reveal, 0.0, dt * 1.4)
 		arrival = move_toward(arrival, 0.0, dt * 3.5)
-		tint = tint.lerp(ECHO if is_echo else PRESENT, minf(1.0, dt * 5.0))
+		tint = tint.lerp(target_tint, minf(1.0, dt * 5.0))
 	atmosphere.set_shader_parameter("memory", memory_mix)
+	atmosphere.set_shader_parameter("storm", storm_mix)
+	atmosphere.set_shader_parameter("era_tint", era_tint_vec)
+	atmosphere.set_shader_parameter("wave_color", target_wave)
 	atmosphere.set_shader_parameter("reveal", reveal)
 	atmosphere.set_shader_parameter("arrival", arrival)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
@@ -673,4 +705,4 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
 	camera.position = focus.round()
 	if is_instance_valid(vfx):
-		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time)
+		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)

@@ -94,7 +94,7 @@ func burst(kind: String, pos: Vector2, scale_mul := 1.0, tint := Color.WHITE,
 	})
 
 func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
-	memory_mix: float, reduced_motion: bool, time: float) -> void:
+	memory_mix: float, reduced_motion: bool, time: float, era := "present") -> void:
 	var keep: Array[Dictionary] = []
 	for item: Dictionary in active:
 		var sp: Sprite2D = item.sprite
@@ -109,17 +109,22 @@ func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
 		keep.append(item)
 	active = keep
 
-	# Subtle crisp pixel raindrop splash ripples across outdoor surfaces in Present rain mode
-	if outdoor and not is_echo and not reduced_motion:
+	# Era-aware raindrop splash ripples: Present = gentle drizzle, 0716 = heavy festival storm, 0715/0712 = dry clear eve!
+	var has_rain := era == "present" or era == "0716"
+	if outdoor and has_rain and not reduced_motion:
 		rain_timer -= dt
 		if rain_timer <= 0.0:
-			rain_timer = rng.randf_range(0.24, 0.50)
+			var is_storm := era == "0716"
+			rain_timer = rng.randf_range(0.11, 0.24) if is_storm else rng.randf_range(0.24, 0.50)
 			var rx := clampf(rng.randf_range(view_rect.position.x + 24.0, view_rect.end.x - 24.0), 32.0, maxf(64.0, map_extent.x - 32.0))
 			var ry := clampf(rng.randf_range(view_rect.position.y + 32.0, view_rect.end.y - 24.0), 48.0, maxf(96.0, map_extent.y - 32.0))
-			burst("ripple", Vector2(rx, ry), rng.randf_range(0.55, 0.85), Color(0.76, 0.90, 1.0, 0.62), -1, false)
+			var rip_col := Color(0.86, 0.80, 0.68, 0.58) if is_storm else Color(0.76, 0.90, 1.0, 0.62)
+			burst("ripple", Vector2(rx, ry), rng.randf_range(0.55, 0.90), rip_col, -1, false)
 
-	# Gently drifting warm golden memory fireflies in Echo phase
+	# Era-tinted floating memory motes (0716 = subdued cool-amber dust, 0715 = warm bright festival fireflies, 0712 = moonlit sakura tint)
 	var show_motes := not reduced_motion and memory_mix > 0.02
+	var mote_tint := Color(1.0, 0.88, 0.50) if era == "0715" else (Color(0.95, 0.82, 0.92) if era == "0712" else Color(0.90, 0.78, 0.58))
+	var mote_strength := 0.95 if era == "0715" else 0.58
 	for m: Dictionary in motes:
 		var sp: Sprite2D = m.sprite
 		if not is_instance_valid(sp):
@@ -134,4 +139,4 @@ func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
 		sp.position = Vector2(drift_x, drift_y).round()
 		var twinkle := 0.48 + 0.52 * sin(time * 3.2 + ph * 1.7)
 		sp.scale = Vector2.ONE * (float(m.scale) * (0.85 + 0.25 * twinkle))
-		sp.self_modulate = Color(1.0, 0.88, 0.58, memory_mix * (0.35 + 0.55 * twinkle))
+		sp.self_modulate = Color(mote_tint.r, mote_tint.g, mote_tint.b, memory_mix * mote_strength * (0.35 + 0.55 * twinkle))

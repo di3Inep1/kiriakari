@@ -3,6 +3,12 @@ extends RefCounted
 
 const PUZZLES := ["station", "shrine", "archive", "tower"]
 const ERAS := ["present", "0716", "0715", "0712"]
+const ERA_INFO := {
+	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的雾夜。一切归于沉寂，南巷已被当年的山石封死。"},
+	"0716": {"short": "07·16", "label": "07·16 · 祭典暴雨夜", "desc": "七月十六日暴雨倾盆的祭典之夜。山石滚落截断南巷，残影与旧字在雨雾中浮现。"},
+	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日温暖无雨的祭典前夕。山石尚未塌方，红纸鹤、旧红线与东南旧灯铺仍在暖灯中。"},
+	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日无雨的清透月夜，一切异变之前的源头。"}
+}
 const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
 	"archive": ["letter", "lantern", "gate", "bell"], "tower": [3, 1, 2]
@@ -44,6 +50,14 @@ func reset() -> void:
 func active_era() -> String:
 	return str(state.get("era", "0716" if state.get("phase", "present") == "echo" else "present"))
 
+func available_eras() -> Array[String]:
+	var result: Array[String] = ["present"]
+	var unlocked: Array = state.get("unlocked_eras", ["0716"])
+	for era_id: String in ERAS:
+		if era_id != "present" and era_id in unlocked:
+			result.append(era_id)
+	return result
+
 func unlock_era(era_id: String) -> bool:
 	if era_id not in ERAS or era_id == "present":
 		return false
@@ -75,15 +89,17 @@ func pickup(key: String) -> void:
 func can_visit(zone: String) -> bool:
 	return maps.has(zone) and state.solved.size() >= PARTS.get(zone, 0)
 
-func is_open(zone: String, tile: Vector2i, phase_override := "") -> bool:
+func is_open(zone: String, tile: Vector2i, phase_override := "", era_override := "") -> bool:
 	var map: Dictionary = maps[zone]
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
 		return false
 	if int(map.solids[tile.y * width + tile.x]) != 0:
 		return false
-	var check_phase: String = state.phase if phase_override.is_empty() else phase_override
-	var check_era: String = active_era() if phase_override.is_empty() else ("0716" if phase_override == "echo" else "present")
+	var check_era: String = active_era() if era_override.is_empty() else era_override
+	if era_override.is_empty() and not phase_override.is_empty():
+		check_era = "0716" if phase_override == "echo" else "present"
+	var check_phase: String = ("present" if check_era == "present" else "echo") if not era_override.is_empty() else (state.phase if phase_override.is_empty() else phase_override)
 	for gate: Dictionary in map.gates:
 		var blocked := false
 		if gate.has("eras"):
@@ -122,19 +138,35 @@ func can_investigate(object: Dictionary, front: Vector2i) -> bool:
 			return true
 	return false
 
-func can_change_phase() -> bool:
+func next_era_id() -> String:
+	var list := available_eras()
+	var idx := list.find(active_era())
+	if idx < 0:
+		return list[0]
+	return list[(idx + 1) % list.size()]
+
+func can_switch_era(target_era: String) -> bool:
 	if not flag("lantern"):
 		return false
-	var next_phase := "echo" if state.phase == "present" else "present"
-	return is_open(state.zone, cell(state.player), next_phase)
+	if target_era not in available_eras():
+		return false
+	if target_era == active_era():
+		return true
+	var target_phase := "present" if target_era == "present" else "echo"
+	return is_open(state.zone, cell(state.player), target_phase, target_era)
+
+func switch_era(target_era: String) -> bool:
+	if not can_switch_era(target_era):
+		return false
+	state.era = target_era
+	state.phase = "present" if target_era == "present" else "echo"
+	return true
+
+func can_change_phase() -> bool:
+	return can_switch_era(next_era_id())
 
 func change_phase() -> bool:
-	if not can_change_phase():
-		return false
-	state.phase = "echo" if state.phase == "present" else "present"
-	var unlocked: Array = state.get("unlocked_eras", ["0716"])
-	state.era = str(unlocked[0]) if state.phase == "echo" and not unlocked.is_empty() else "present"
-	return true
+	return switch_era(next_era_id())
 
 func ignite() -> String:
 	if flag("lantern"):
@@ -248,11 +280,6 @@ func restore(raw: Variant) -> bool:
 		add_item("redThread")
 	if not can_visit(state.zone):
 		state.zone = "station"
-	var tile := cell(state.player)
-	if not is_open(state.zone, tile):
-		state.player = maps[state.zone].spawn.duplicate()
-	else:
-		state.player = [tile.x, tile.y]
 	state.facing = clampi(int(state.facing), 0, 3)
 	state.phase = "echo" if flag("lantern") and state.phase == "echo" else "present"
 	var unlocked: Array = []
@@ -262,6 +289,8 @@ func restore(raw: Variant) -> bool:
 				add_unique(unlocked, e)
 	if unlocked.is_empty():
 		unlocked = ["0716"]
+	if "eastHouseNote" in state.clues and "0715" not in unlocked:
+		unlocked.append("0715")
 	state.unlocked_eras = unlocked
 	var loaded_era := str(raw.get("era", ""))
 	if state.phase == "present":
@@ -270,6 +299,11 @@ func restore(raw: Variant) -> bool:
 		state.era = loaded_era
 	else:
 		state.era = str(unlocked[0])
+	var tile := cell(state.player)
+	if not is_open(state.zone, tile):
+		state.player = maps[state.zone].spawn.duplicate()
+	else:
+		state.player = [tile.x, tile.y]
 	if not can_end(state.ending):
 		state.ending = ""
 	return true
