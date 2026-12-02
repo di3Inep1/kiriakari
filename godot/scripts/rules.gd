@@ -21,11 +21,11 @@ const ITEMS := {
 	"guideLamp": "引灯", "lockerKey": "维修箱黄铜钥匙", "dryMatches": "防潮火柴",
 	"redThread": "旧日的红线", "waterJar": "一罐清水", "ricePaste": "调好的米糊",
 	"oldParcel": "寄给旧灯铺的旧包裹", "routeCard": "旧镇送灯路线图",
-	"ticket0716": "0716 旧车票"
+	"ticket0716": "0716 旧车票", "wellBucket": "井底旧木桶"
 }
 const PICKUPS := {
 	"lampFound": "guideLamp", "matchesFound": "dryMatches", "parcelTaken": "oldParcel",
-	"threadTaken": "redThread", "ticketFound": "ticket0716"
+	"threadTaken": "redThread", "ticketFound": "ticket0716", "bucketFound": "wellBucket"
 }
 const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "tape": "书库的录音", "names": "河畔的姓名"}
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
@@ -286,6 +286,8 @@ func restore(raw: Variant) -> bool:
 		add_item("redThread")
 	if flag("ticketFound") and "station" not in state.solved:
 		add_item("ticket0716")
+	if flag("bucketFound") and not flag("waterDrawn") and not has("waterJar") and not has("ricePaste") and not flag("helpedNagi"):
+		add_item("wellBucket")
 	if not can_visit(state.zone):
 		state.zone = "station"
 	state.facing = clampi(int(state.facing), 0, 3)

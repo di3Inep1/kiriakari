@@ -13295,20 +13295,6 @@
           ]
         },
         {
-          "id": "town-well",
-          "art": "pl-town-well",
-          "variant": "pl-town-well",
-          "at": [
-            470,
-            606
-          ],
-          "extent": [
-            52,
-            62
-          ],
-          "depth": 668
-        },
-        {
           "id": "prop-20-10",
           "art": "pl-town-notice",
           "variant": "pl-town-notice",
@@ -13470,6 +13456,42 @@
           "eras": [
             "present",
             "0716"
+          ]
+        },
+        {
+          "id": "town-well-wet",
+          "art": "pl-town-well-empty",
+          "variant": "pl-town-well",
+          "at": [
+            470,
+            606
+          ],
+          "extent": [
+            52,
+            62
+          ],
+          "depth": 668,
+          "eras": [
+            "present",
+            "0716"
+          ],
+          "clearFlag": "waterDrawn"
+        },
+        {
+          "id": "town-well-dry",
+          "art": "pl-town-well-dry",
+          "variant": "pl-town-well-dry",
+          "at": [
+            470,
+            606
+          ],
+          "extent": [
+            52,
+            62
+          ],
+          "depth": 668,
+          "eras": [
+            "0715"
           ]
         }
       ],

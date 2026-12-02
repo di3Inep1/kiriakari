@@ -28,6 +28,14 @@ func display_name(object: Dictionary) -> String:
 				return "已打开的检票闸门"
 			return object.name
 		"ticket-0716": return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
+		"well":
+			if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn"):
+				return "搁着木桶的石井"
+			if rules.active_era() == "0715":
+				return "干涸的旧枯井" if rules.flag("bucketFound") else "暴雨前的枯井"
+			if rules.has("wellBucket"):
+				return "蓄满雨水的石井 · 可打水"
+			return "没有水桶的石井"
 		"waiting-bench":
 			if rules.active_era() == "0716" and "photo" not in rules.state.memories:
 				return "候车长椅 · 淡淡的巫女残影"
@@ -126,6 +134,9 @@ func use_item(id: String) -> void:
 					ren_present_block()
 			else:
 				game.hud.show_notice("把引灯切到「07·16」，面向站台上的莲出示 0716 旧车票检票。")
+		"wellBucket":
+			if action == "well": well()
+			else: game.hud.show_notice("带着旧木桶切回「07·16」或「现世」，面向灯见街南边的石井使用。")
 		"routeCard": game.show_map()
 
 func clue(id: String) -> void:
@@ -375,7 +386,7 @@ func nagi() -> void:
 	if not rules.flag("nagiMet"):
 		game.talk([
 			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？"],
-			["凪婆婆", "东边民居屋里的针线篮留着红线。街南石井能取水，记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"],
+			["凪婆婆", "东边民居屋里的针线篮留着红线。街南石井倒是有雨水，只是井边早没了水桶；拿到水后记得去西边铺里调米糊。沿主街向北是月见神社，绘马也留着归舟歌。"],
 			["凪婆婆", "整条灯见街的四间屋子都还留着门——东檐民居能直接进去；通往南边两间屋子的石路在七月十六日那场暴雨里就被山石断开了，先去东檐民居找找祭典前夜的旧历与红线吧。"]
 		], func():
 			rules.state.flags.nagiMet = true
@@ -438,12 +449,32 @@ func basket() -> void:
 			func(): obtain("threadTaken"))
 
 func well() -> void:
-	if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi"):
-		game.note("修灯需要的清水已经取过了。")
-	else:
-		game.note("你放下井绳，提起一桶清水，装进井沿的一个小罐里。", func():
+	if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn"):
+		game.note("修灯需要的清水已经取过了，旧木桶稳稳搁在湿润的井沿上。")
+		return
+	var cur_era := rules.active_era()
+	if cur_era == "0715":
+		if rules.flag("bucketFound"):
+			game.note("七月十五日暴雨还没来，这口石井是干涸的枯井，井底没有水。带着刚才拉上来的旧木桶，切回蓄满雨水的「07·16」或「现世」打水吧。")
+		else:
+			game.talk([
+				["", "暴雨来临前的七月十五日，石井还是一口干涸的枯井。井口垂着一根结实的麻绳，顺着绳子用力一拉，竟从干井底提上来一只完好无损的旧木桶。"],
+				["澪", "原来木桶掉在祭典前夜的枯井底了……井里现在还没蓄水，不过有了这只连着麻绳的木桶，切回下过暴雨的「07·16」或「现世」就能从井里打水了。"]
+			], func(): obtain("bucketFound"))
+	elif rules.has("wellBucket"):
+		game.talk([
+			["", "你把从七月十五日枯井底取上来的旧木桶系回辘轳，垂进蓄满雨水的石井中，稳稳提上一桶清亮的井水，倒进随身小罐，再把木桶搁回井沿。"]
+		], func():
+			rules.state.items.erase("wellBucket")
+			rules.state.flags.waterDrawn = true
 			rules.add_item("waterJar")
-			game.changed("取到清水，可以带去制灯铺。"))
+			game.changed("取到清水，可以带去制灯铺。")
+			game.map.play_vfx("sparkle", Vector2(game.from), 1.15))
+	else:
+		if "0715" in rules.available_eras():
+			game.note("石井里蓄着七月十六日暴雨留下的清水，但井沿空荡荡的，没有水桶，手够不到水面。把引灯调到「07·15 祭典前夜」，看看暴雨来临前的枯井吧。")
+		else:
+			game.note("石井里蓄着清亮的雨水，但井沿空荡荡的，没有水桶，井绳也早已断在半截。先去东檐民居找找旧历，看看暴雨来临前这口井的样子吧。")
 
 func paste() -> void:
 	if rules.has("ricePaste") or rules.flag("helpedNagi"):

@@ -297,6 +297,10 @@ func run() -> void:
 	game.select_era("0716")
 
 	inspect("nagi")
+	# In 07·16 (and Present) before getting the 07·15 bucket, the well has rainwater but no bucket!
+	inspect("well")
+	require(not rules.has("waterJar") and not rules.has("wellBucket"),
+		"In 07·16 without a wooden bucket, Mio cannot draw water from the stone well")
 	# Enter east eave house in 07·16 -> basket is already empty, desk drawer unlocks 07·15 festival eve!
 	inspect("go-town-east-home")
 	require(rules.state.zone == "town-east-home" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
@@ -372,7 +376,15 @@ func run() -> void:
 	inspect("shopMemo")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
+	# Cross-era stone well puzzle: in 07·15 (dry well before storm), pull the wooden bucket up from the bottom;
+	# then switch to 07·16 (rain-filled well) to draw water with the bucket!
 	inspect("well")
+	require(rules.has("wellBucket") and not rules.has("waterJar") and rules.flag("bucketFound"),
+		"In 07·15 dry well before the storm, Mio pulls up the wooden bucket tied to the rope")
+	game.select_era("0716")
+	inspect("well")
+	require(rules.has("waterJar") and not rules.has("wellBucket") and rules.flag("waterDrawn"),
+		"Using the 07·15 wooden bucket in 07·16 draws rainwater into waterJar and sets the bucket on the rim")
 	inspect("go-town-workshop")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 2 town-workshop renders via native Godot 4.7 TileMapLayer nodes")
