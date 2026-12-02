@@ -6,7 +6,7 @@ const GALLERY_PATH := "user://endings.json"
 const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
-const SPEAKERS := ["澪", "栞", "莲", "凪婆婆"]
+const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄"]
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
@@ -21,13 +21,13 @@ const KEYS := [KEY_S, KEY_A, KEY_D, KEY_W]
 const ARROWS := [KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP]
 const BAG_DESCRIPTIONS := {
 	"guideLamp": "姐姐留下的引灯。点亮后，可以照见小镇的旧事。",
-	"lockerKey": "站务员莲借给你的钥匙。到站台东边，面向维修箱使用。",
+	"lockerKey": "站务员莲借给你的钥匙。进入站台东端的保线小屋，面向维修箱使用。",
 	"dryMatches": "油纸包里还有干燥的火柴，可以点燃引灯。",
 	"redThread": "面向制灯铺的修灯台，和米糊一起使用。",
 	"waterJar": "面向制灯铺的糨糊台，把干结的米糊调开。",
 	"ricePaste": "面向制灯铺的修灯台，薄薄刷在破损的灯纸上。",
-	"oldParcel": "寄件人是姐姐。面向灯见街的凪婆婆时，可以交给她。",
-	"routeCard": "凪婆婆标过的送灯路线。"
+	"oldParcel": "寄件人是姐姐，收件人写着「东南旧灯铺 · 阿澄」。点亮引灯走进东南旧灯铺交给她。",
+	"routeCard": "阿澄交托的旧镇送灯路线图。"
 }
 const BAG_CAPTIONS := ["引灯", "黄铜钥匙", "防潮火柴", "红线", "清水", "米糊", "旧包裹", "路线图"]
 const ARRIVAL_STORIES := {
@@ -64,6 +64,7 @@ var active_dialogue: Array = []
 var dialogue_at := 0
 var after_dialogue := Callable()
 var focused := {}
+var sitting := false
 
 func _ready() -> void:
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://content/world.json"))
@@ -229,11 +230,32 @@ func begin_play(prologue: bool) -> void:
 		], func(): hud.show_notice(rules.objective(), 6.5))
 
 func reposition() -> void:
+	sitting = false
+	map.set_seated(false)
 	from = StoryRules.cell(rules.state.player)
 	destination = from
 	progress = -1.0
 	facing = int(rules.state.facing)
 	clear_input()
+
+func sit_at(seat_anchor: Vector2) -> void:
+	clear_input()
+	sitting = true
+	facing = 0
+	rules.state.facing = 0
+	map.set_seated(true, seat_anchor)
+	map.set_focus("", Vector2i.ZERO)
+	hud.set_hint("候车长椅 · 落座中")
+	hud.set_inspect_visual(true, "起身")
+
+func stand_up() -> void:
+	if not sitting:
+		return
+	sitting = false
+	map.set_seated(false)
+	facing = 0
+	rules.state.facing = 0
+	update_focus()
 
 func clear_input() -> void:
 	kbd_axis = Vector2i.ZERO
@@ -268,7 +290,7 @@ func update_focus() -> void:
 				front = from
 				break
 	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
-	var action_label := "进入" if focused.get("mark") == "exit" else ("对话" if focused.has("character") else "调查")
+	var action_label := "进入" if focused.get("mark") == "exit" else ("坐下" if focused.get("action") == "bench" else ("对话" if focused.has("character") else "调查"))
 	hud.set_inspect_visual(not focused.is_empty(), action_label)
 	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
 
@@ -308,19 +330,23 @@ func _process(delta: float) -> void:
 			axis = kbd_axis if kbd_axis != Vector2i.ZERO else kbd_pending
 		kbd_pending = Vector2i.ZERO
 		if axis != Vector2i.ZERO:
-			facing = LOCKS.find(axis)
-			rules.state.facing = facing
-			if rules.is_open(rules.state.zone, from + axis):
-				destination = from + axis
-				progress = minf(remaining / MOVE_TIME, .999)
-			elif from_stick:
-				var slide := doorway_slide(axis)
-				if slide != Vector2i.ZERO:
-					facing = LOCKS.find(slide)
-					rules.state.facing = facing
-					destination = from + slide
+			if sitting:
+				stand_up()
+				clear_input()
+			else:
+				facing = LOCKS.find(axis)
+				rules.state.facing = facing
+				if rules.is_open(rules.state.zone, from + axis):
+					destination = from + axis
 					progress = minf(remaining / MOVE_TIME, .999)
-			update_focus()
+				elif from_stick:
+					var slide := doorway_slide(axis)
+					if slide != Vector2i.ZERO:
+						facing = LOCKS.find(slide)
+						rules.state.facing = facing
+						destination = from + slide
+						progress = minf(remaining / MOVE_TIME, .999)
+				update_focus()
 	if walk_save_dirty:
 		walk_save_elapsed += delta
 		if walk_save_elapsed >= WALK_SAVE_INTERVAL:
@@ -451,7 +477,9 @@ func on_action(name: String) -> void:
 	clear_input()
 	match name:
 		"inspect":
-			if not focused.is_empty() and (rules.faces(focused)
+			if sitting:
+				stand_up()
+			elif not focused.is_empty() and (rules.faces(focused)
 				or (focused.get("mark", "") == "exit" and rules.can_investigate(focused, from))):
 				actions.interact(focused)
 		"phase": toggle_phase()
@@ -509,8 +537,14 @@ func toggle_phase() -> void:
 		changed("回忆中的文字与物件浮现了。" if is_echo else "回到现世。")
 		map.play_vfx("ring", Vector2(from), 1.55, Color(1.0, 0.86, 0.48, 1.0) if is_echo else Color(0.62, 0.88, 1.0, 0.95))
 		map.play_vfx("sparkle", Vector2(from), 1.15, Color(1.0, 0.92, 0.66, 1.0) if is_echo else Color(0.75, 0.92, 1.0, 0.9))
+		if sitting and rules.state.zone == "station":
+			if is_echo and "photo" not in rules.state.memories:
+				actions.bench_echo_encounter()
+			else:
+				hud.set_hint("候车长椅 · 落座中")
+				hud.set_inspect_visual(true, "起身")
 	elif rules.flag("lantern"):
-		hud.show_notice("现世此处被山石压塞，走开一步再收起引灯吧。")
+		hud.show_notice("此处在另一时空被物件或山石阻挡，走开一步再切换引灯吧。")
 	elif not rules.flag("lampFound"):
 		hud.show_notice("还没拿到引灯。先去站台西侧的站房找找。")
 	else:
@@ -530,7 +564,7 @@ func render_line() -> void:
 	var frame := SPEAKERS.find(line[0])
 	var portrait: Texture2D
 	if frame >= 0:
-		portrait = MapView.cropped(PORTRAITS, 2, 2, frame % 2, floori(frame / 2.0))
+		portrait = MapView.cropped(PORTRAITS, 3, 2, frame % 3, floori(frame / 3.0))
 	hud.panel(line[0] if not line[0].is_empty() else current_zone().name, true, false, false, portrait, line.size() > 2)
 	hud.paragraph(line[1])
 	if line.size() > 2:

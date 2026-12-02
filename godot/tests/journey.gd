@@ -90,8 +90,8 @@ func run() -> void:
 	var ren_sprite: Sprite2D = game.map.actors["ren"].sprite
 	var ren_region: Rect2 = (ren_sprite.texture as AtlasTexture).region
 	var ren_draw_size := ren_region.size * ren_sprite.scale
-	require(absf(ren_draw_size.x / ren_draw_size.y - 0.5) < 0.02,
-		"NPC sprites preserve their native 1:2 aspect ratio")
+	require(absf(ren_sprite.scale.x - ren_sprite.scale.y) < 0.001 and is_equal_approx(ren_draw_size.y, MapView.ACTOR_HEIGHT),
+		"NPC sprites preserve their native aspect ratio at standard actor height")
 	require(absf(game.map.hero.scale.x - game.map.hero.scale.y) < 0.001,
 		"Hero sprite uses uniform aspect-preserving scale")
 	require(game.map.hero_frames.size() == 36,
@@ -176,31 +176,62 @@ func run() -> void:
 	require(game.actions.display_name(object("old-lantern")) == "已经取空的引灯柜",
 		"Collected lantern cabinet updates its display name")
 	inspect("office-route")
-	inspect("parcel")
-	require(game.actions.display_name(object("parcel")) == "空下来的包裹架",
-		"Collected parcel shelf updates its display name")
+	inspect("office-empty-shelf")
 	inspect("go-station")
 	require(rules.has("guideLamp") and not rules.flag("lantern"), "The lamp starts unlit")
 	inspect("ren")
+	# Enter the new indoor track maintenance shed on the east end of the station platform!
+	inspect("go-station-shed")
+	require(rules.state.zone == "station-shed" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
+		"Track maintenance shed opens cleanly as a sheltered indoor room without rain")
+	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 1,
+		"Station maintenance shed renders via native Godot 4.7 TileMapLayer")
+	require(not rules.visible_object(object("parcel")),
+		"The wrapped parcel inside the maintenance shed is hidden in Present phase")
+	inspect("shed-tools")
 	inspect("toolbox")
-	require(rules.has("dryMatches"), "Ren's key opens the toolbox")
+	require(rules.has("dryMatches"), "Ren's key opens the toolbox inside the maintenance shed")
 	require(game.actions.display_name(object("toolbox")) == "取过火柴的维修箱",
 		"Opened toolbox updates its display name")
+	inspect("go-station")
+	require(StoryRules.cell(rules.state.player) == Vector2i(27, 11),
+		"Exiting the maintenance shed arrives cleanly outside its east platform door [27,11]")
 	use("dryMatches")
 	require(rules.has("dryMatches") and rules.flag("windTried"), "Wind leaves the matches intact")
 	inspect("go-station-office")
 	use("dryMatches")
 	require(rules.flag("shelteredFlame") and not rules.has("dryMatches"), "Indoor ignition unlocks the lamp")
 	inspect("go-station")
-	require(not rules.visible_object(object("photo")), "The bench photo is hidden in the present")
+	# Test bench sitting in Present (no ghostly miko, no memory CG)
+	require(game.map.ghost_nodes.is_empty(), "No ghostly miko sits on the bench in Present phase")
+	inspect("bench")
+	require(game.sitting and "photo" not in rules.state.memories,
+		"Sitting on the bench in Present seats Mio without triggering the Echo memory")
+	game.on_action("inspect")
+	require(not game.sitting, "Pressing inspect while seated stands Mio cleanly back up")
+	# Toggle Guide Lantern to Echo -> ghostly miko silhouette appears on the bench!
 	game.on_action("phase")
+	require(rules.state.phase == "echo" and rules.active_era() == "0716",
+		"Guide lantern toggles cleanly to Echo with extensible era tracking")
 	require(game.map.vfx.active.size() >= 1,
 		"Toggling guide-lamp phase emits a pixel VFX ring burst")
+	require(game.map.ghost_nodes.size() == 1,
+		"Turning on the Guide Lantern reveals the faint ghostly miko seated on the bench")
 	game._process(1.0)
 	await screenshot("station-echo")
-	inspect("waiting-bench-echo")
 	inspect("station-track")
-	inspect("photo")
+	# Sit down beside the ghostly miko on the bench -> triggers memory 01 + CG, ghost vanishes!
+	inspect("bench")
+	require("photo" in rules.state.memories and not game.sitting and game.map.ghost_nodes.is_empty(),
+		"Sitting beside the ghostly miko triggers the bench memory CG, clears the ghost, and stands Mio up")
+	# Return to station-shed in Echo to pick up the Echo-only parcel!
+	inspect("go-station-shed")
+	require(rules.visible_object(object("parcel")),
+		"The wrapped parcel materializes inside the maintenance shed in Echo phase")
+	inspect("parcel")
+	require(rules.has("oldParcel") and game.actions.display_name(object("parcel")) == "空下来的旧木箱",
+		"Echo-only parcel is collected inside station-shed")
+	inspect("go-station")
 	inspect("date")
 	inspect("ren")
 	press("我答应你。天亮后，我们一起回去。")
@@ -272,6 +303,15 @@ func run() -> void:
 	inspect("go-town-se-shop")
 	require(rules.state.zone == "town-se-shop" and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Southeast lantern shop opens through the Echo-cleared rockslide lane")
+	require(rules.visible_object(object("asumi")) and game.map.actors.has("asumi"),
+		"New Echo-only NPC Asumi appears inside the southeast lantern shop")
+	inspect("asumi")
+	require(rules.flag("parcelDelivered") and rules.has("routeCard") and "rescueRoute" in rules.state.clues,
+		"Delivering the Echo-only parcel to Asumi grants the route card and clue")
+	game.on_action("phase")
+	require(not rules.visible_object(object("asumi")) and not game.map.actors.has("asumi"),
+		"Asumi disappears cleanly when switching back to Present phase")
+	game.on_action("phase")
 	inspect("shopMemo")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
@@ -428,6 +468,7 @@ func verify_all_zones_reachability() -> void:
 			var reachable := false
 			for phase_name: String in phases:
 				probe.state.phase = phase_name
+				probe.state.era = "0716" if phase_name == "echo" else "present"
 				if not probe.visible_object(obj):
 					continue
 				any_visible = true

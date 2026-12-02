@@ -289,20 +289,16 @@
         0,
         0,
         0,
-        0,
-        0,
-        0,
         1,
-        0,
         0,
         1,
         1,
         1,
         1,
-        0,
-        0,
-        0,
-        0,
+        1,
+        1,
+        1,
+        1,
         0,
         0,
         0,
@@ -331,6 +327,10 @@
         1,
         1,
         1,
+        1,
+        1,
+        1,
+        1,
         0,
         0,
         0,
@@ -355,8 +355,8 @@
         0,
         0,
         0,
-        0,
-        0,
+        1,
+        1,
         1,
         1,
         1,
@@ -761,6 +761,18 @@
           "y": 16.5,
           "radius": 1.8,
           "power": 0.18
+        },
+        {
+          "x": 24,
+          "y": 8,
+          "radius": 2.3,
+          "power": 0.21
+        },
+        {
+          "x": 28.4,
+          "y": 9.6,
+          "radius": 2,
+          "power": 0.16
         }
       ],
       "water": [],
@@ -777,6 +789,19 @@
             127
           ],
           "depth": 248
+        },
+        {
+          "id": "station-shed-bldg",
+          "art": "pl-ext-station-shed",
+          "at": [
+            838,
+            269
+          ],
+          "extent": [
+            117,
+            83
+          ],
+          "depth": 352
         }
       ],
       "scenery": [
@@ -2116,7 +2141,7 @@
           "art": "pl-ext-streetlamp",
           "variant": "pl-ext-streetlamp",
           "at": [
-            871,
+            775,
             223
           ],
           "extent": [
@@ -2124,21 +2149,6 @@
             63
           ],
           "depth": 288
-        },
-        {
-          "id": "tool-chest",
-          "art": "pl-ext-chest-closed",
-          "variant": "pl-ext-chest-open",
-          "at": [
-            904,
-            297
-          ],
-          "extent": [
-            48,
-            53
-          ],
-          "depth": 350,
-          "solved": "station"
         },
         {
           "id": "ticket-gate",
@@ -2154,6 +2164,23 @@
           ],
           "depth": 445,
           "solved": "station"
+        },
+        {
+          "id": "bench-ghost-miko",
+          "art": "pl-ghost-miko-sit",
+          "variant": "pl-ghost-miko-sit",
+          "at": [
+            152,
+            239
+          ],
+          "extent": [
+            24,
+            47
+          ],
+          "depth": 290,
+          "phase": "echo",
+          "hideWhenMemory": "photo",
+          "ghost": true
         }
       ],
       "tilemap": {
@@ -38016,7 +38043,7 @@
         },
         {
           "id": "parcel-shelf",
-          "art": "pl-office-parcel-full",
+          "art": "pl-office-parcel-empty",
           "variant": "pl-office-parcel-empty",
           "at": [
             269,
@@ -38026,8 +38053,7 @@
             39,
             28
           ],
-          "depth": 285,
-          "clearFlag": "parcelTaken"
+          "depth": 285
         },
         {
           "id": "fg-sideboard",
@@ -45164,7 +45190,17 @@
         1,
         1
       ],
-      "gates": [],
+      "gates": [
+        {
+          "phase": "echo",
+          "cells": [
+            [
+              6,
+              3
+            ]
+          ]
+        }
+      ],
       "lights": [
         {
           "x": 2,
@@ -46003,6 +46039,1014 @@
           }
         ]
       }
+    },
+    "station-shed": {
+      "width": 9,
+      "height": 10,
+      "spawn": [
+        4,
+        7
+      ],
+      "solids": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        0,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "gates": [],
+      "water": [],
+      "lights": [
+        {
+          "x": 2.5,
+          "y": 2,
+          "radius": 2.2,
+          "power": 0.16
+        },
+        {
+          "x": 5.8,
+          "y": 2,
+          "radius": 2.2,
+          "power": 0.16
+        }
+      ],
+      "buildings": [],
+      "scenery": [],
+      "props": [
+        {
+          "id": "station-shed-p0",
+          "art": "pl-rshed-0",
+          "variant": "pl-rshed-0",
+          "at": [
+            24,
+            50
+          ],
+          "extent": [
+            54,
+            50
+          ],
+          "depth": 90
+        },
+        {
+          "id": "station-shed-p1",
+          "art": "pl-rshed-1",
+          "variant": "pl-rshed-1",
+          "at": [
+            24,
+            75
+          ],
+          "extent": [
+            54,
+            49
+          ],
+          "depth": 114
+        },
+        {
+          "id": "station-shed-p2",
+          "art": "pl-rshed-2",
+          "variant": "pl-rshed-2",
+          "at": [
+            24,
+            99
+          ],
+          "extent": [
+            54,
+            57
+          ],
+          "depth": 146
+        },
+        {
+          "id": "station-shed-p3",
+          "art": "pl-rshed-3",
+          "variant": "pl-rshed-3",
+          "at": [
+            61,
+            48
+          ],
+          "extent": [
+            79,
+            92
+          ],
+          "depth": 130
+        },
+        {
+          "id": "station-shed-p4",
+          "art": "pl-rshed-4",
+          "variant": "pl-rshed-4",
+          "at": [
+            122,
+            48
+          ],
+          "extent": [
+            55,
+            46
+          ],
+          "depth": 84
+        },
+        {
+          "id": "station-shed-p5",
+          "art": "pl-rshed-5",
+          "variant": "pl-rshed-5",
+          "at": [
+            122,
+            70
+          ],
+          "extent": [
+            55,
+            47
+          ],
+          "depth": 107
+        },
+        {
+          "id": "station-shed-p6",
+          "art": "pl-rshed-6",
+          "variant": "pl-rshed-6",
+          "at": [
+            122,
+            93
+          ],
+          "extent": [
+            55,
+            49
+          ],
+          "depth": 132
+        },
+        {
+          "id": "station-shed-p7",
+          "art": "pl-rshed-7",
+          "variant": "pl-rshed-7",
+          "at": [
+            213,
+            54
+          ],
+          "extent": [
+            54,
+            52
+          ],
+          "depth": 96
+        },
+        {
+          "id": "station-shed-p8",
+          "art": "pl-rshed-8",
+          "variant": "pl-rshed-8",
+          "at": [
+            29,
+            184
+          ],
+          "extent": [
+            34,
+            42
+          ],
+          "depth": 216
+        },
+        {
+          "id": "station-shed-p9",
+          "art": "pl-rshed-9",
+          "variant": "pl-rshed-9",
+          "at": [
+            65,
+            202
+          ],
+          "extent": [
+            34,
+            42
+          ],
+          "depth": 234
+        },
+        {
+          "id": "station-shed-p10",
+          "art": "pl-rshed-10",
+          "variant": "pl-rshed-10",
+          "at": [
+            75,
+            212
+          ],
+          "extent": [
+            33,
+            40
+          ],
+          "depth": 242
+        },
+        {
+          "id": "station-shed-p11",
+          "art": "pl-rshed-11",
+          "variant": "pl-rshed-11",
+          "at": [
+            70,
+            224
+          ],
+          "extent": [
+            33,
+            40
+          ],
+          "depth": 254
+        },
+        {
+          "id": "station-shed-p12",
+          "art": "pl-rshed-12",
+          "variant": "pl-rshed-12",
+          "at": [
+            24,
+            202
+          ],
+          "extent": [
+            64,
+            64
+          ],
+          "depth": 256
+        },
+        {
+          "id": "station-shed-p13",
+          "art": "pl-rshed-13",
+          "variant": "pl-rshed-13",
+          "at": [
+            188,
+            218
+          ],
+          "extent": [
+            50,
+            48
+          ],
+          "depth": 256
+        },
+        {
+          "id": "station-shed-p14",
+          "art": "pl-rshed-14",
+          "variant": "pl-rshed-14",
+          "at": [
+            216,
+            217
+          ],
+          "extent": [
+            50,
+            49
+          ],
+          "depth": 256
+        },
+        {
+          "id": "shed-toolbox",
+          "art": "pl-ext-chest-closed",
+          "variant": "pl-ext-chest-open",
+          "at": [
+            164,
+            77
+          ],
+          "extent": [
+            48,
+            53
+          ],
+          "depth": 130,
+          "clearFlag": "matchesFound"
+        },
+        {
+          "id": "shed-parcel",
+          "art": "pl-shed-parcel",
+          "variant": "pl-shed-parcel",
+          "at": [
+            139,
+            68
+          ],
+          "extent": [
+            21,
+            20
+          ],
+          "depth": 146,
+          "phase": "echo",
+          "hideWhenFlag": "parcelTaken"
+        }
+      ],
+      "tilemap": {
+        "tile_size": 32,
+        "sources": [
+          {
+            "id": 0,
+            "atlas": "pl-room-shed-tileset"
+          }
+        ],
+        "layers": [
+          {
+            "name": "Room",
+            "z": -4,
+            "cells": [
+              [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                0,
+                1,
+                0
+              ],
+              [
+                2,
+                0,
+                0,
+                2,
+                0
+              ],
+              [
+                3,
+                0,
+                0,
+                3,
+                0
+              ],
+              [
+                4,
+                0,
+                0,
+                4,
+                0
+              ],
+              [
+                5,
+                0,
+                0,
+                5,
+                0
+              ],
+              [
+                6,
+                0,
+                0,
+                6,
+                0
+              ],
+              [
+                7,
+                0,
+                0,
+                7,
+                0
+              ],
+              [
+                8,
+                0,
+                0,
+                8,
+                0
+              ],
+              [
+                0,
+                1,
+                0,
+                0,
+                1
+              ],
+              [
+                1,
+                1,
+                0,
+                1,
+                1
+              ],
+              [
+                2,
+                1,
+                0,
+                2,
+                1
+              ],
+              [
+                3,
+                1,
+                0,
+                3,
+                1
+              ],
+              [
+                4,
+                1,
+                0,
+                4,
+                1
+              ],
+              [
+                5,
+                1,
+                0,
+                5,
+                1
+              ],
+              [
+                6,
+                1,
+                0,
+                6,
+                1
+              ],
+              [
+                7,
+                1,
+                0,
+                7,
+                1
+              ],
+              [
+                8,
+                1,
+                0,
+                8,
+                1
+              ],
+              [
+                0,
+                2,
+                0,
+                0,
+                2
+              ],
+              [
+                1,
+                2,
+                0,
+                1,
+                2
+              ],
+              [
+                2,
+                2,
+                0,
+                2,
+                2
+              ],
+              [
+                3,
+                2,
+                0,
+                3,
+                2
+              ],
+              [
+                4,
+                2,
+                0,
+                4,
+                2
+              ],
+              [
+                5,
+                2,
+                0,
+                5,
+                2
+              ],
+              [
+                6,
+                2,
+                0,
+                6,
+                2
+              ],
+              [
+                7,
+                2,
+                0,
+                7,
+                2
+              ],
+              [
+                8,
+                2,
+                0,
+                8,
+                2
+              ],
+              [
+                0,
+                3,
+                0,
+                0,
+                3
+              ],
+              [
+                1,
+                3,
+                0,
+                1,
+                3
+              ],
+              [
+                2,
+                3,
+                0,
+                2,
+                3
+              ],
+              [
+                3,
+                3,
+                0,
+                3,
+                3
+              ],
+              [
+                4,
+                3,
+                0,
+                4,
+                3
+              ],
+              [
+                5,
+                3,
+                0,
+                5,
+                3
+              ],
+              [
+                6,
+                3,
+                0,
+                6,
+                3
+              ],
+              [
+                7,
+                3,
+                0,
+                7,
+                3
+              ],
+              [
+                8,
+                3,
+                0,
+                8,
+                3
+              ],
+              [
+                0,
+                4,
+                0,
+                0,
+                4
+              ],
+              [
+                1,
+                4,
+                0,
+                1,
+                4
+              ],
+              [
+                2,
+                4,
+                0,
+                2,
+                4
+              ],
+              [
+                3,
+                4,
+                0,
+                3,
+                4
+              ],
+              [
+                4,
+                4,
+                0,
+                4,
+                4
+              ],
+              [
+                5,
+                4,
+                0,
+                5,
+                4
+              ],
+              [
+                6,
+                4,
+                0,
+                6,
+                4
+              ],
+              [
+                7,
+                4,
+                0,
+                7,
+                4
+              ],
+              [
+                8,
+                4,
+                0,
+                8,
+                4
+              ],
+              [
+                0,
+                5,
+                0,
+                0,
+                5
+              ],
+              [
+                1,
+                5,
+                0,
+                1,
+                5
+              ],
+              [
+                2,
+                5,
+                0,
+                2,
+                5
+              ],
+              [
+                3,
+                5,
+                0,
+                3,
+                5
+              ],
+              [
+                4,
+                5,
+                0,
+                4,
+                5
+              ],
+              [
+                5,
+                5,
+                0,
+                5,
+                5
+              ],
+              [
+                6,
+                5,
+                0,
+                6,
+                5
+              ],
+              [
+                7,
+                5,
+                0,
+                7,
+                5
+              ],
+              [
+                8,
+                5,
+                0,
+                8,
+                5
+              ],
+              [
+                0,
+                6,
+                0,
+                0,
+                6
+              ],
+              [
+                1,
+                6,
+                0,
+                1,
+                6
+              ],
+              [
+                2,
+                6,
+                0,
+                2,
+                6
+              ],
+              [
+                3,
+                6,
+                0,
+                3,
+                6
+              ],
+              [
+                4,
+                6,
+                0,
+                4,
+                6
+              ],
+              [
+                5,
+                6,
+                0,
+                5,
+                6
+              ],
+              [
+                6,
+                6,
+                0,
+                6,
+                6
+              ],
+              [
+                7,
+                6,
+                0,
+                7,
+                6
+              ],
+              [
+                8,
+                6,
+                0,
+                8,
+                6
+              ],
+              [
+                0,
+                7,
+                0,
+                0,
+                7
+              ],
+              [
+                1,
+                7,
+                0,
+                1,
+                7
+              ],
+              [
+                2,
+                7,
+                0,
+                2,
+                7
+              ],
+              [
+                3,
+                7,
+                0,
+                3,
+                7
+              ],
+              [
+                4,
+                7,
+                0,
+                4,
+                7
+              ],
+              [
+                5,
+                7,
+                0,
+                5,
+                7
+              ],
+              [
+                6,
+                7,
+                0,
+                6,
+                7
+              ],
+              [
+                7,
+                7,
+                0,
+                7,
+                7
+              ],
+              [
+                8,
+                7,
+                0,
+                8,
+                7
+              ],
+              [
+                0,
+                8,
+                0,
+                0,
+                8
+              ],
+              [
+                1,
+                8,
+                0,
+                1,
+                8
+              ],
+              [
+                2,
+                8,
+                0,
+                2,
+                8
+              ],
+              [
+                3,
+                8,
+                0,
+                3,
+                8
+              ],
+              [
+                4,
+                8,
+                0,
+                4,
+                8
+              ],
+              [
+                5,
+                8,
+                0,
+                5,
+                8
+              ],
+              [
+                6,
+                8,
+                0,
+                6,
+                8
+              ],
+              [
+                7,
+                8,
+                0,
+                7,
+                8
+              ],
+              [
+                8,
+                8,
+                0,
+                8,
+                8
+              ],
+              [
+                0,
+                9,
+                0,
+                0,
+                9
+              ],
+              [
+                1,
+                9,
+                0,
+                1,
+                9
+              ],
+              [
+                2,
+                9,
+                0,
+                2,
+                9
+              ],
+              [
+                3,
+                9,
+                0,
+                3,
+                9
+              ],
+              [
+                4,
+                9,
+                0,
+                4,
+                9
+              ],
+              [
+                5,
+                9,
+                0,
+                5,
+                9
+              ],
+              [
+                6,
+                9,
+                0,
+                6,
+                9
+              ],
+              [
+                7,
+                9,
+                0,
+                7,
+                9
+              ],
+              [
+                8,
+                9,
+                0,
+                8,
+                9
+              ]
+            ]
+          }
+        ]
+      }
     }
   },
   "story": {
@@ -46020,7 +47064,8 @@
           10
         ],
         "links": [
-          "town"
+          "town",
+          "station-shed"
         ],
         "objects": [
           {
@@ -46062,64 +47107,6 @@
             ]
           },
           {
-            "id": "toolbox",
-            "name": "上锁的维修箱",
-            "action": "toolbox",
-            "mark": "inspect",
-            "support": "maintenance-chest",
-            "focusOffset": {
-              "x": 0,
-              "y": -0.45
-            },
-            "x": 28,
-            "y": 10,
-            "cells": [
-              [
-                28,
-                10
-              ],
-              [
-                29,
-                10
-              ]
-            ],
-            "focusAt": [
-              928,
-              316
-            ]
-          },
-          {
-            "id": "waiting-bench",
-            "name": "候车长椅",
-            "phase": "present",
-            "action": "waiting-bench",
-            "mark": "inspect",
-            "focusOffset": {
-              "x": 0.78,
-              "y": -0.45
-            },
-            "x": 4,
-            "y": 8,
-            "cells": [
-              [
-                3,
-                8
-              ],
-              [
-                4,
-                8
-              ],
-              [
-                5,
-                8
-              ]
-            ],
-            "focusAt": [
-              144,
-              260
-            ]
-          },
-          {
             "id": "timetable",
             "name": "褪色的时刻表",
             "x": 11,
@@ -46135,30 +47122,6 @@
             "focusAt": [
               368,
               228
-            ]
-          },
-          {
-            "id": "photo",
-            "name": "长椅上的合照",
-            "phase": "echo",
-            "action": "photo",
-            "mark": "memory",
-            "support": "memory-photo",
-            "focusOffset": {
-              "x": 0,
-              "y": -0.18
-            },
-            "x": 5,
-            "y": 8,
-            "cells": [
-              [
-                5,
-                8
-              ]
-            ],
-            "focusAt": [
-              170,
-              258
             ]
           },
           {
@@ -46219,29 +47182,6 @@
             ]
           },
           {
-            "id": "waiting-bench-echo",
-            "name": "候车长椅",
-            "action": "waiting-bench-echo",
-            "phase": "echo",
-            "mark": "scenery",
-            "x": 4,
-            "y": 8,
-            "cells": [
-              [
-                3,
-                8
-              ],
-              [
-                4,
-                8
-              ]
-            ],
-            "focusAt": [
-              128,
-              260
-            ]
-          },
-          {
             "id": "station-track",
             "name": "铁道与轨端",
             "action": "station-track",
@@ -46284,19 +47224,19 @@
             "name": "东侧路灯",
             "action": "station-east-lamp",
             "mark": "scenery",
-            "x": 27,
+            "x": 24,
             "y": 8,
             "cells": [
               [
-                27,
+                24,
                 8
               ]
             ],
             "focusAt": [
-              864,
+              784,
               214
             ],
-            "sceneText": "旧铁架路灯里留着一点暖光，照着东端的维修箱。离站房远了，从铁道吹来的风更急。"
+            "sceneText": "旧铁架路灯留着一点暖光，照亮东端保线小屋的木门。离站房远了，从铁道吹来的风更急。"
           },
           {
             "id": "station-clock",
@@ -46339,16 +47279,65 @@
               176
             ],
             "sceneText": "旧铁牌上写着「雾灯」两个字，指向两侧的小字早已褪色，只剩通往灯见街的方向还能认出。"
+          },
+          {
+            "id": "shed-door",
+            "name": "进入保线小屋",
+            "action": "go-station-shed",
+            "mark": "exit",
+            "x": 27,
+            "y": 10,
+            "cells": [
+              [
+                27,
+                10
+              ]
+            ],
+            "focusAt": [
+              880,
+              330
+            ]
+          },
+          {
+            "id": "waiting-bench",
+            "name": "候车长椅",
+            "action": "bench",
+            "mark": "memory",
+            "x": 4,
+            "y": 8,
+            "cells": [
+              [
+                3,
+                8
+              ],
+              [
+                4,
+                8
+              ],
+              [
+                5,
+                8
+              ]
+            ],
+            "focusAt": [
+              164,
+              258
+            ]
           }
         ],
         "arrivalFrom": {
           "town": [
             23,
             18
+          ],
+          "station-shed": [
+            27,
+            11
           ]
         },
         "arrivalFacing": {
-          "town": 3
+          "town": 3,
+          "station-shed": 0
         }
       },
       "town": {
@@ -47684,29 +48673,6 @@
             ]
           },
           {
-            "id": "parcel",
-            "name": "未送达的包裹",
-            "action": "parcel",
-            "mark": "inspect",
-            "support": "parcel-shelf",
-            "x": 8,
-            "y": 8,
-            "cells": [
-              [
-                8,
-                8
-              ],
-              [
-                9,
-                8
-              ]
-            ],
-            "focusAt": [
-              286,
-              264
-            ]
-          },
-          {
             "id": "lighting-table",
             "name": "整灯台",
             "action": "lighting-table",
@@ -47863,6 +48829,29 @@
               256
             ],
             "sceneText": "木柜里收着备用灯芯、旧工作簿和几张没用完的旧车票，柜边留着莲工整的字迹。"
+          },
+          {
+            "id": "office-empty-shelf",
+            "name": "空荡的寄物架",
+            "action": "office-empty-shelf",
+            "mark": "scenery",
+            "x": 8,
+            "y": 8,
+            "cells": [
+              [
+                8,
+                8
+              ],
+              [
+                9,
+                8
+              ]
+            ],
+            "focusAt": [
+              286,
+              264
+            ],
+            "sceneText": "寄物架上只剩落灰的旧纸条，写着「灯芯包裹已移至东端保线小屋暂存」。"
           }
         ],
         "spawn": [
@@ -48371,6 +49360,188 @@
               144,
               285.44
             ]
+          },
+          {
+            "id": "asumi",
+            "name": "阿澄",
+            "label": "裱纸匠",
+            "x": 6,
+            "y": 3,
+            "facing": 0,
+            "phase": "echo",
+            "character": 4,
+            "action": "asumi",
+            "cells": [
+              [
+                6,
+                3
+              ]
+            ],
+            "focusAt": [
+              208,
+              125.44
+            ]
+          }
+        ]
+      },
+      "station-shed": {
+        "name": "保线小屋",
+        "reading": "TRACK MAINTENANCE SHED",
+        "sub": "杂物与油气味里，藏着七年前留下的工具与未寄出的包裹。",
+        "parent": "station",
+        "returnAt": [
+          27,
+          11
+        ],
+        "atlas": [
+          0,
+          0
+        ],
+        "spawn": [
+          4,
+          7
+        ],
+        "links": [
+          "station"
+        ],
+        "arrivalFrom": {
+          "station": [
+            4,
+            7
+          ]
+        },
+        "arrivalFacing": {
+          "station": 3
+        },
+        "objects": [
+          {
+            "id": "toolbox",
+            "name": "上锁的维修箱",
+            "action": "toolbox",
+            "mark": "inspect",
+            "x": 5,
+            "y": 3,
+            "cells": [
+              [
+                5,
+                3
+              ],
+              [
+                6,
+                3
+              ]
+            ],
+            "focusAt": [
+              190,
+              108
+            ]
+          },
+          {
+            "id": "parcel",
+            "name": "未送达的旧包裹",
+            "action": "parcel",
+            "mark": "inspect",
+            "phase": "echo",
+            "x": 4,
+            "y": 3,
+            "cells": [
+              [
+                4,
+                3
+              ]
+            ],
+            "focusAt": [
+              149,
+              80
+            ]
+          },
+          {
+            "id": "shed-crate-present",
+            "name": "落灰的旧木箱",
+            "action": "shed-crate-present",
+            "mark": "scenery",
+            "phase": "present",
+            "x": 4,
+            "y": 3,
+            "cells": [
+              [
+                4,
+                3
+              ]
+            ],
+            "focusAt": [
+              149,
+              102
+            ],
+            "sceneText": "落灰的木箱顶上空无一物，只在灰尘里留着一块方形压痕。点亮引灯照一照，也许能看见当年暂存在这里的东西。"
+          },
+          {
+            "id": "shed-tools",
+            "name": "检修工具架",
+            "action": "shed-tools",
+            "mark": "scenery",
+            "x": 2,
+            "y": 3,
+            "cells": [
+              [
+                2,
+                3
+              ],
+              [
+                3,
+                3
+              ]
+            ],
+            "focusAt": [
+              98,
+              96
+            ],
+            "sceneText": "木架上堆着油壶、旧扳手与备用灯罩。最里侧夹着一张泛黄的巡检单，记着七月十五日夜里「南坡碎石松动，大雨恐塌」。"
+          },
+          {
+            "id": "shed-lanterns",
+            "name": "备用铁道灯与防雨布",
+            "action": "shed-lanterns",
+            "mark": "scenery",
+            "x": 2,
+            "y": 6,
+            "cells": [
+              [
+                1,
+                6
+              ],
+              [
+                2,
+                6
+              ],
+              [
+                2,
+                7
+              ]
+            ],
+            "focusAt": [
+              72,
+              224
+            ],
+            "sceneText": "墙角叠着厚重的防雨帆布和四盏铁道信号灯，玻璃罩擦得很干净，像随时准备迎着暴雨出门。"
+          },
+          {
+            "id": "shed-exit",
+            "name": "回到站台",
+            "action": "go-station",
+            "mark": "exit",
+            "x": 4,
+            "y": 8,
+            "cells": [
+              [
+                4,
+                8
+              ]
+            ],
+            "focusAt": [
+              144,
+              285.44
+            ]
           }
         ]
       }
@@ -48388,8 +49559,8 @@
       },
       "rescueRoute": {
         "title": "七年前的送灯路线",
-        "place": "凪婆婆 · 旧包裹",
-        "text": "包裹里是栞没来得及送到的备用灯芯。婆婆在旧路线图上指出：北边月见神社保存印钥，东边书库留下祭典记录，再往后才能抵达钟楼。图角写着：「先把害怕的人送上列车，再数剩下的灯。」"
+        "place": "阿澄 · 东南旧灯铺",
+        "text": "包裹里是栞没来得及送到的防潮灯芯。阿澄在旧路线图上指出：北边月见神社保存印钥，东边书库留下祭典记录，再往后才能抵达钟楼。她还低声提起，祭典前夜栞曾私下多要走一盏没有署名的白纸灯。"
       },
       "festivalNotice": {
         "title": "灯见街的祭典告示",
@@ -48576,6 +49747,10 @@
       "nagi": {
         "name": "凪婆婆",
         "portrait": 3
+      },
+      "asumi": {
+        "name": "阿澄",
+        "portrait": 4
       }
     },
     "puzzleNames": {

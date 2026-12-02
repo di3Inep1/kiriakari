@@ -2,6 +2,7 @@ class_name StoryRules
 extends RefCounted
 
 const PUZZLES := ["station", "shrine", "archive", "tower"]
+const ERAS := ["present", "0716", "0715", "0712"]
 const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
 	"archive": ["letter", "lantern", "gate", "bell"], "tower": [3, 1, 2]
@@ -13,7 +14,7 @@ const DIRECTIONS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const ITEMS := {
 	"guideLamp": "引灯", "lockerKey": "维修箱黄铜钥匙", "dryMatches": "防潮火柴",
 	"redThread": "旧日的红线", "waterJar": "一罐清水", "ricePaste": "调好的米糊",
-	"oldParcel": "寄给制灯铺的旧包裹", "routeCard": "送灯路线图"
+	"oldParcel": "寄给旧灯铺的旧包裹", "routeCard": "旧镇送灯路线图"
 }
 const PICKUPS := {
 	"lampFound": "guideLamp", "matchesFound": "dryMatches", "parcelTaken": "oldParcel",
@@ -36,8 +37,22 @@ static func cell(pair: Array) -> Vector2i:
 
 func reset() -> void:
 	state = {"version": 1, "zone": "station", "player": maps.station.spawn.duplicate(),
-		"phase": "present", "facing": 2, "flags": {}, "items": [], "clues": [], "memories": [],
+		"phase": "present", "era": "present", "unlocked_eras": ["0716"], "facing": 2,
+		"flags": {}, "items": [], "clues": [], "memories": [],
 		"solved": [], "seen": [], "ending": ""}
+
+func active_era() -> String:
+	return str(state.get("era", "0716" if state.get("phase", "present") == "echo" else "present"))
+
+func unlock_era(era_id: String) -> bool:
+	if era_id not in ERAS or era_id == "present":
+		return false
+	var list: Array = state.get("unlocked_eras", ["0716"])
+	if era_id in list:
+		return false
+	list.append(era_id)
+	state["unlocked_eras"] = list
+	return true
 
 func flag(key: String) -> bool:
 	return state.flags.get(key, false) == true
@@ -68,9 +83,12 @@ func is_open(zone: String, tile: Vector2i, phase_override := "") -> bool:
 	if int(map.solids[tile.y * width + tile.x]) != 0:
 		return false
 	var check_phase: String = state.phase if phase_override.is_empty() else phase_override
+	var check_era: String = active_era() if phase_override.is_empty() else ("0716" if phase_override == "echo" else "present")
 	for gate: Dictionary in map.gates:
 		var blocked := false
-		if gate.has("phase"):
+		if gate.has("eras"):
+			blocked = check_era in gate.eras
+		elif gate.has("phase"):
 			blocked = check_phase == str(gate.phase)
 		elif gate.has("puzzle"):
 			blocked = gate.puzzle not in state.solved
@@ -81,9 +99,14 @@ func is_open(zone: String, tile: Vector2i, phase_override := "") -> bool:
 	return true
 
 func visible_object(object: Dictionary) -> bool:
-	return (object.get("phase", state.phase) == state.phase
-		and (not object.has("requiresSolved") or object.requiresSolved in state.solved)
-		and (not object.has("hideWhenSolved") or object.hideWhenSolved not in state.solved))
+	if object.has("eras"):
+		if active_era() not in object.eras:
+			return false
+	elif object.get("phase", state.phase) != state.phase:
+		return false
+	return ((not object.has("requiresSolved") or object.requiresSolved in state.solved)
+		and (not object.has("hideWhenSolved") or object.hideWhenSolved not in state.solved)
+		and (not object.has("hideWhenMemory") or object.hideWhenMemory not in state.memories))
 
 func front_cell() -> Vector2i:
 	return cell(state.player) + DIRECTIONS[int(state.facing)]
@@ -109,6 +132,8 @@ func change_phase() -> bool:
 	if not can_change_phase():
 		return false
 	state.phase = "echo" if state.phase == "present" else "present"
+	var unlocked: Array = state.get("unlocked_eras", ["0716"])
+	state.era = str(unlocked[0]) if state.phase == "echo" and not unlocked.is_empty() else "present"
 	return true
 
 func ignite() -> String:
@@ -116,7 +141,7 @@ func ignite() -> String:
 		return "引灯的灯芯里已经留住了火种。"
 	if not has("dryMatches"):
 		return "火种还没找到。去问问站台上的莲。"
-	if state.zone not in ["station-office", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive"]:
+	if state.zone not in ["station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive"]:
 		state.flags.windTried = true
 		return "火苗被风吹灭了。火柴还在，找个背风的室内再试试。"
 	state.items.erase("dryMatches")
@@ -154,7 +179,7 @@ func objective() -> String:
 	if not flag("lantern"):
 		if has("dryMatches"):
 			return "打开背包，使用防潮火柴。" if not flag("windTried") else "到背风的站房里，从背包使用火柴。"
-		return "到站台东端打开维修箱。" if has("lockerKey") else "带着引灯去找站台上的莲。"
+		return "到站台东端的保线小屋打开维修箱。" if has("lockerKey") else "带着引灯去找站台上的莲。"
 	match state.solved.size():
 		0: return "用引灯照出时刻表上的日期，打开南侧检票闸门。"
 		1: return "去灯见街北面的神社，调查绘马架和祭灯台。"
@@ -230,6 +255,21 @@ func restore(raw: Variant) -> bool:
 		state.player = [tile.x, tile.y]
 	state.facing = clampi(int(state.facing), 0, 3)
 	state.phase = "echo" if flag("lantern") and state.phase == "echo" else "present"
+	var unlocked: Array = []
+	if raw.get("unlocked_eras") is Array:
+		for e: Variant in raw.unlocked_eras:
+			if e is String and e in ERAS and e != "present":
+				add_unique(unlocked, e)
+	if unlocked.is_empty():
+		unlocked = ["0716"]
+	state.unlocked_eras = unlocked
+	var loaded_era := str(raw.get("era", ""))
+	if state.phase == "present":
+		state.era = "present"
+	elif loaded_era in unlocked:
+		state.era = loaded_era
+	else:
+		state.era = str(unlocked[0])
 	if not can_end(state.ending):
 		state.ending = ""
 	return true

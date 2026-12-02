@@ -1,0 +1,184 @@
+{
+  "sprites": [
+    {
+      "i": 0,
+      "name": "rope coil on top-left crate",
+      "x": 8,
+      "y": 34,
+      "w": 54,
+      "h": 50,
+      "shadow": {
+        "x": 18,
+        "y": 48
+      }
+    },
+    {
+      "i": 1,
+      "name": "wooden crate, top-left stack upper",
+      "x": 8,
+      "y": 59,
+      "w": 54,
+      "h": 49,
+      "shadow": {
+        "x": 16,
+        "y": 69
+      }
+    },
+    {
+      "i": 2,
+      "name": "wooden crate, top-left stack lower",
+      "x": 8,
+      "y": 83,
+      "w": 54,
+      "h": 57,
+      "shadow": {
+        "x": 16,
+        "y": 96
+      }
+    },
+    {
+      "i": 3,
+      "name": "wooden shelf with jars and goods",
+      "x": 45,
+      "y": 32,
+      "w": 79,
+      "h": 92,
+      "shadow": {
+        "x": 53,
+        "y": 46
+      }
+    },
+    {
+      "i": 4,
+      "name": "wooden crate, middle stack top",
+      "x": 106,
+      "y": 32,
+      "w": 55,
+      "h": 46,
+      "shadow": {
+        "x": 115,
+        "y": 42
+      }
+    },
+    {
+      "i": 5,
+      "name": "wooden crate, middle stack middle",
+      "x": 106,
+      "y": 54,
+      "w": 55,
+      "h": 47,
+      "shadow": {
+        "x": 115,
+        "y": 67
+      }
+    },
+    {
+      "i": 6,
+      "name": "wooden crate, middle stack bottom",
+      "x": 106,
+      "y": 77,
+      "w": 55,
+      "h": 49,
+      "shadow": {
+        "x": 114,
+        "y": 88
+      }
+    },
+    {
+      "i": 7,
+      "name": "clay jugs cluster, top-right",
+      "x": 197,
+      "y": 38,
+      "w": 54,
+      "h": 52,
+      "shadow": {
+        "x": 207,
+        "y": 48
+      }
+    },
+    {
+      "i": 8,
+      "name": "standing lantern, left floor",
+      "x": 13,
+      "y": 168,
+      "w": 34,
+      "h": 42,
+      "shadow": {
+        "x": 22,
+        "y": 179
+      }
+    },
+    {
+      "i": 9,
+      "name": "standing lantern, cluster left",
+      "x": 49,
+      "y": 186,
+      "w": 34,
+      "h": 42,
+      "shadow": {
+        "x": 60,
+        "y": 196
+      }
+    },
+    {
+      "i": 10,
+      "name": "standing lantern, cluster center",
+      "x": 59,
+      "y": 196,
+      "w": 33,
+      "h": 40,
+      "shadow": {
+        "x": 69,
+        "y": 205
+      }
+    },
+    {
+      "i": 11,
+      "name": "standing lantern, cluster bottom",
+      "x": 54,
+      "y": 208,
+      "w": 33,
+      "h": 40,
+      "shadow": {
+        "x": 62,
+        "y": 218
+      }
+    },
+    {
+      "i": 12,
+      "name": "bedroll and sacks pile, bottom-left",
+      "x": 8,
+      "y": 186,
+      "w": 64,
+      "h": 64,
+      "shadow": {
+        "x": 17,
+        "y": 196
+      }
+    },
+    {
+      "i": 13,
+      "name": "rope coil, bottom-right",
+      "x": 172,
+      "y": 202,
+      "w": 50,
+      "h": 48,
+      "shadow": {
+        "x": 182,
+        "y": 213
+      }
+    },
+    {
+      "i": 14,
+      "name": "rope coil, bottom-right second",
+      "x": 200,
+      "y": 201,
+      "w": 50,
+      "h": 49,
+      "shadow": {
+        "x": 211,
+        "y": 211
+      }
+    }
+  ]
+}

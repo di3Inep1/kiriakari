@@ -3,16 +3,18 @@ extends Node2D
 
 const TILE := 32.0
 const ACTOR_HEIGHT := 56.0
+const ACTOR_COLS := 5
 const HERO_COLS := 9
 const BASE_ZOOM := Vector2(1.18, 1.18)
 const HERO := preload("res://content/mio-walk-v2.png")
+const MIO_SIT := preload("res://content/pl-mio-sit.png")
 const ACTORS := preload("res://content/sprites.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
 const ATMOSPHERE := preload("res://scripts/atmosphere.gdshader")
 const WATER := preload("res://scripts/water.gdshader")
 const PRESENT := Color("#ccd6df")
 const ECHO := Color("#f0dbaf")
-const INDOOR_ZONES := ["station-office", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive", "tower"]
+const INDOOR_ZONES := ["station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive", "tower"]
 const HANDS := [Vector2(8,-12), Vector2(-9,-12), Vector2(9,-12), Vector2(-7,-13)]
 var world := Node2D.new()
 var camera := Camera2D.new()
@@ -23,6 +25,9 @@ var lamp: Sprite2D
 var light: Sprite2D
 var actors := {}
 var actor_facings := {}
+var ghost_nodes: Array[Sprite2D] = []
+var seated := false
+var seat_anchor := Vector2.ZERO
 var current_zone_id := ""
 var is_outdoor := true
 var markers := {}
@@ -263,7 +268,7 @@ func sprite(art: Texture2D, top_left: Vector2, depth: float, extent := Vector2.Z
 	world.add_child(result)
 	return result
 
-func add_art(asset: Dictionary, art_name: String) -> void:
+func add_art(asset: Dictionary, art_name: String) -> Sprite2D:
 	var node := sprite(load("res://content/" + art_name + ".png"), point(asset.at), asset.depth,
 		point(asset.get("extent", [0,0])))
 	if asset.get("leaves", false):
@@ -276,6 +281,7 @@ func add_art(asset: Dictionary, art_name: String) -> void:
 		thread.add_point(Vector2(asset.thread[0], asset.thread[1]))
 		thread.add_point(Vector2(asset.thread[0], asset.thread[2]))
 		world.add_child(thread)
+	return node
 
 func static_light(at: Vector2, radius: float, strength: float, depth: float) -> Sprite2D:
 	var glow := sprite(glow_texture, at - Vector2.ONE * radius, depth, Vector2.ONE * radius * 2.0)
@@ -353,6 +359,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		child.queue_free()
 	actors.clear()
 	markers.clear()
+	ghost_nodes.clear()
 	map_size = Vector2(map.width, map.height) * TILE
 	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
 	if map.has("tilemap"):
@@ -365,11 +372,22 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		for asset: Dictionary in entries:
 			add_art(asset, asset.art)
 	for asset: Dictionary in map.props:
-		if asset.get("phase", state.phase) != state.phase:
+		if asset.has("eras"):
+			if rules.active_era() not in asset.eras:
+				continue
+		elif asset.get("phase", state.phase) != state.phase:
+			continue
+		if asset.has("hideWhenFlag") and rules.flag(str(asset.hideWhenFlag)):
+			continue
+		if asset.has("hideWhenMemory") and str(asset.hideWhenMemory) in state.memories:
 			continue
 		var variant: bool = (rules.flag(asset.get("clearFlag", "")) or asset.get("solved", "") in state.solved
 			or (asset.get("echoVariant", false) and state.phase != "echo"))
-		add_art(asset, asset.variant if variant else asset.art)
+		var prop_node := add_art(asset, asset.variant if variant else asset.art)
+		if asset.get("ghost", false):
+			prop_node.self_modulate = Color(0.84, 0.93, 1.0, 0.38)
+			prop_node.set_meta("base_y", prop_node.position.y)
+			ghost_nodes.append(prop_node)
 	for source: Dictionary in map.lights:
 		if ((source.get("clockwork", false) and "tower" not in state.solved)
 			or (source.get("shrine", false) and "shrine" not in state.solved)
@@ -385,7 +403,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var char_index := int(object.character)
 			var dir: int = int(actor_facings.get(object.id, object.get("facing", 0)))
 			actor_facings[object.id] = dir
-			var frame := cropped(ACTORS, 4, 4, char_index, clampi(dir, 0, 3))
+			var frame := cropped(ACTORS, ACTOR_COLS, 4, char_index, clampi(dir, 0, 3))
 			var frame_size := frame.get_size()
 			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
 			var npc_reflect: Sprite2D = null
@@ -467,13 +485,17 @@ func play_vfx(kind: String, cell: Vector2, scale_mul := 1.0, tint_col := Color.W
 	var z_val := roundi((map_size.y + 5.0) * 2.0)
 	vfx.burst(kind, pos, scale_mul, tint_col, z_val, reduced_motion)
 
+func set_seated(active: bool, anchor := Vector2.ZERO) -> void:
+	seated = active
+	seat_anchor = anchor
+
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
 	actor_facings[id] = dir
 	if not actors.has(id):
 		return
 	var entry: Dictionary = actors[id]
-	var tex := cropped(ACTORS, 4, 4, int(entry.character), dir)
+	var tex := cropped(ACTORS, ACTOR_COLS, 4, int(entry.character), dir)
 	var npc: Sprite2D = entry.sprite
 	if is_instance_valid(npc):
 		npc.texture = tex
@@ -552,27 +574,37 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		frame = 0
 	prev_step = step
 	var stride_bounce := sin(walk_phase * PI * 0.5) if frame > 0 and not reduced_motion else 0.0
-	var anchor := feet(cell)
-	hero.texture = hero_frames[facing * HERO_COLS + frame]
-	var hero_tex_size := hero.texture.get_size()
-	var hero_scale := 1.0 if hero_tex_size.y >= 54.0 and hero_tex_size.y <= 62.0 else ACTOR_HEIGHT / hero_tex_size.y
-	var hero_width := hero_tex_size.x * hero_scale
-	var hero_height := hero_tex_size.y * hero_scale
-	hero.scale = Vector2(hero_scale, hero_scale)
-	hero.position = (anchor - Vector2(hero_width * .5, hero_height)).round()
-	hero.z_index = roundi(anchor.y * 2)
-	hero_shadow.scale = Vector2(1.0 - absf(stride_bounce) * 0.08, 1.0)
-	hero_shadow.position = (anchor - Vector2(10.0 * hero_shadow.scale.x, 4.0)).round()
-	hero_shadow.z_index = hero.z_index - 2
-	hero_reflect.visible = is_outdoor
-	if is_outdoor:
-		hero_reflect.texture = hero.texture
-		hero_reflect.scale = Vector2(hero_scale, hero_scale * 0.48)
-		hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
-		hero_reflect.z_index = hero.z_index - 3
+	var anchor := seat_anchor if seated else feet(cell)
+	if seated:
+		hero.texture = MIO_SIT
+		var sit_size := MIO_SIT.get_size()
+		hero.scale = Vector2.ONE
+		hero.position = (anchor - Vector2(sit_size.x * .5, sit_size.y)).round()
+		hero.z_index = roundi((anchor.y + 4.0) * 2.0)
+		hero_shadow.visible = false
+		hero_reflect.visible = false
+	else:
+		hero.texture = hero_frames[facing * HERO_COLS + frame]
+		var hero_tex_size := hero.texture.get_size()
+		var hero_scale := 1.0 if hero_tex_size.y >= 54.0 and hero_tex_size.y <= 62.0 else ACTOR_HEIGHT / hero_tex_size.y
+		var hero_width := hero_tex_size.x * hero_scale
+		var hero_height := hero_tex_size.y * hero_scale
+		hero.scale = Vector2(hero_scale, hero_scale)
+		hero.position = (anchor - Vector2(hero_width * .5, hero_height)).round()
+		hero.z_index = roundi(anchor.y * 2)
+		hero_shadow.visible = true
+		hero_shadow.scale = Vector2(1.0 - absf(stride_bounce) * 0.08, 1.0)
+		hero_shadow.position = (anchor - Vector2(10.0 * hero_shadow.scale.x, 4.0)).round()
+		hero_shadow.z_index = hero.z_index - 2
+		hero_reflect.visible = is_outdoor
+		if is_outdoor:
+			hero_reflect.texture = hero.texture
+			hero_reflect.scale = Vector2(hero_scale, hero_scale * 0.48)
+			hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
+			hero_reflect.z_index = hero.z_index - 3
 	lamp.visible = rules.flag("lampFound")
-	var hand: Vector2 = anchor + HANDS[facing]
-	if frame > 0 and not reduced_motion:
+	var hand: Vector2 = (anchor + Vector2(10, -14)) if seated else (anchor + HANDS[facing])
+	if not seated and frame > 0 and not reduced_motion:
 		hand.y += stride_bounce * 1.4
 	var lamp_frame := 0
 	if rules.flag("lantern"):
@@ -582,10 +614,21 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			lamp_frame = 2 + int(time * 7.0) % 3 if is_echo else 1
 	lamp.texture = lamp_frames[lamp_frame]
 	lamp.position = (hand - Vector2(5,9)).round()
-	lamp.z_index = hero.z_index + (-1 if facing == 3 else 1)
+	lamp.z_index = hero.z_index + (-1 if (not seated and facing == 3) else 1)
 	light.position = (hand - Vector2(52,52)).round()
 	var echo_glow := .42 if reduced_motion else .42 + sin(time * 5) * .035
 	light.self_modulate.a = (echo_glow if is_echo else .16) if rules.flag("lantern") else 0.0
+	for ghost: Sprite2D in ghost_nodes:
+		if not is_instance_valid(ghost):
+			continue
+		var gy: float = float(ghost.get_meta("base_y", ghost.position.y))
+		if reduced_motion:
+			ghost.self_modulate = Color(0.84, 0.93, 1.0, 0.44)
+			ghost.position.y = gy
+		else:
+			var pulse_g := 0.5 + 0.5 * sin(time * 2.15)
+			ghost.self_modulate = Color(0.84, 0.93, 1.0, 0.32 + pulse_g * 0.22)
+			ghost.position.y = roundf(gy + sin(time * 1.35) * 0.8)
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
 		var is_focused: bool = id == focus_id
