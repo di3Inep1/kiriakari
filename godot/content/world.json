@@ -69449,8 +69449,8 @@
           "id": "pro-win-1",
           "art": "pl-pro-window",
           "at": [
-            96,
-            90
+            64,
+            44
           ],
           "extent": [
             64,
@@ -69462,8 +69462,8 @@
           "id": "pro-win-2",
           "art": "pl-pro-window",
           "at": [
-            192,
-            90
+            160,
+            44
           ],
           "extent": [
             64,
@@ -69475,8 +69475,8 @@
           "id": "pro-clock",
           "art": "pl-pro-wall-clock",
           "at": [
-            253,
-            70
+            243,
+            50
           ],
           "extent": [
             20,
@@ -69488,8 +69488,8 @@
           "id": "pro-bb",
           "art": "pl-pro-blackboard",
           "at": [
-            323,
-            92
+            282,
+            39
           ],
           "extent": [
             82,
@@ -69501,8 +69501,8 @@
           "id": "pro-shelf",
           "art": "pl-pro-bookshelf",
           "at": [
-            50,
-            126
+            32,
+            70
           ],
           "extent": [
             35,
@@ -69514,8 +69514,8 @@
           "id": "pro-broom",
           "art": "pl-pro-broom-locker",
           "at": [
-            395,
-            126
+            374,
+            65
           ],
           "extent": [
             42,
@@ -69527,8 +69527,8 @@
           "id": "pro-lockers",
           "art": "pl-pro-lockers",
           "at": [
-            451,
-            126
+            421,
+            67
           ],
           "extent": [
             60,
@@ -69540,8 +69540,8 @@
           "id": "pro-podium",
           "art": "pl-pro-podium",
           "at": [
-            336,
-            158
+            318,
+            120
           ],
           "extent": [
             37,
@@ -69553,8 +69553,8 @@
           "id": "pro-desk-1",
           "art": "pl-pro-desk-bag",
           "at": [
-            112,
-            191
+            92,
+            138
           ],
           "extent": [
             40,
@@ -69566,8 +69566,8 @@
           "id": "pro-desk-2",
           "art": "pl-pro-desk",
           "at": [
-            208,
-            191
+            193,
+            149
           ],
           "extent": [
             31,
@@ -69579,8 +69579,8 @@
           "id": "pro-desk-3",
           "art": "pl-pro-desk-left",
           "at": [
-            112,
-            255
+            91,
+            202
           ],
           "extent": [
             43,
@@ -69592,8 +69592,8 @@
           "id": "pro-desk-4",
           "art": "pl-pro-desk-bag",
           "at": [
-            208,
-            255
+            188,
+            202
           ],
           "extent": [
             40,
@@ -69605,8 +69605,8 @@
           "id": "pro-desk-5",
           "art": "pl-pro-desk",
           "at": [
-            304,
-            255
+            289,
+            213
           ],
           "extent": [
             31,
@@ -69618,8 +69618,8 @@
           "id": "pro-desk-6",
           "art": "pl-pro-desk",
           "at": [
-            112,
-            319
+            97,
+            277
           ],
           "extent": [
             31,
@@ -69631,8 +69631,8 @@
           "id": "pro-desk-7",
           "art": "pl-pro-desk-bag",
           "at": [
-            208,
-            319
+            188,
+            266
           ],
           "extent": [
             40,
@@ -69644,8 +69644,8 @@
           "id": "pro-desk-8",
           "art": "pl-pro-desk",
           "at": [
-            304,
-            319
+            289,
+            277
           ],
           "extent": [
             31,
@@ -69656,30 +69656,21 @@
       ],
       "lights": [
         {
-          "at": [
-            96,
-            144
-          ],
-          "radius": 135,
-          "color": "#f8ad58",
+          "x": 3,
+          "y": 4.5,
+          "radius": 4.22,
           "power": 0.24
         },
         {
-          "at": [
-            192,
-            144
-          ],
-          "radius": 135,
-          "color": "#f8ad58",
+          "x": 6,
+          "y": 4.5,
+          "radius": 4.22,
           "power": 0.22
         },
         {
-          "at": [
-            352,
-            176
-          ],
-          "radius": 120,
-          "color": "#f5be78",
+          "x": 11,
+          "y": 5.5,
+          "radius": 3.75,
           "power": 0.14
         }
       ]
@@ -71026,8 +71017,8 @@
           "id": "trn-win-1",
           "art": "pl-train-window",
           "at": [
-            96,
-            92
+            66,
+            40
           ],
           "extent": [
             61,
@@ -71039,8 +71030,8 @@
           "id": "trn-win-2",
           "art": "pl-train-window",
           "at": [
-            192,
-            92
+            162,
+            40
           ],
           "extent": [
             61,
@@ -71052,8 +71043,8 @@
           "id": "trn-door",
           "art": "pl-train-door",
           "at": [
-            288,
-            97
+            268,
+            43
           ],
           "extent": [
             40,
@@ -71065,8 +71056,8 @@
           "id": "trn-win-3",
           "art": "pl-train-window",
           "at": [
-            384,
-            92
+            354,
+            40
           ],
           "extent": [
             61,
@@ -71078,8 +71069,8 @@
           "id": "trn-win-4",
           "art": "pl-train-window",
           "at": [
-            480,
-            92
+            450,
+            40
           ],
           "extent": [
             61,
@@ -71091,8 +71082,8 @@
           "id": "trn-bench-1",
           "art": "pl-train-bench",
           "at": [
-            96,
-            126
+            68,
+            84
           ],
           "extent": [
             57,
@@ -71104,8 +71095,8 @@
           "id": "trn-bench-2",
           "art": "pl-train-bench",
           "at": [
-            192,
-            126
+            164,
+            84
           ],
           "extent": [
             57,
@@ -71117,8 +71108,8 @@
           "id": "trn-bench-3",
           "art": "pl-train-bench",
           "at": [
-            384,
-            126
+            356,
+            84
           ],
           "extent": [
             57,
@@ -71130,8 +71121,8 @@
           "id": "trn-bench-4",
           "art": "pl-train-bench",
           "at": [
-            480,
-            126
+            452,
+            84
           ],
           "extent": [
             57,
@@ -71142,30 +71133,21 @@
       ],
       "lights": [
         {
-          "at": [
-            160,
-            160
-          ],
-          "radius": 115,
-          "color": "#e9c88c",
+          "x": 5,
+          "y": 5,
+          "radius": 3.59,
           "power": 0.14
         },
         {
-          "at": [
-            288,
-            144
-          ],
-          "radius": 115,
-          "color": "#d8e3f2",
+          "x": 9,
+          "y": 4.5,
+          "radius": 3.59,
           "power": 0.14
         },
         {
-          "at": [
-            416,
-            160
-          ],
-          "radius": 115,
-          "color": "#e9c88c",
+          "x": 13,
+          "y": 5,
+          "radius": 3.59,
           "power": 0.14
         }
       ]
@@ -72976,8 +72958,8 @@
           "id": "cor-cab",
           "art": "pl-arch-filing-cabinet",
           "at": [
-            80,
-            126
+            66,
+            74
           ],
           "extent": [
             28,
@@ -72989,8 +72971,8 @@
           "id": "cor-bull",
           "art": "pl-arch-bulletin",
           "at": [
-            192,
-            90
+            176,
+            60
           ],
           "extent": [
             32,
@@ -73002,8 +72984,8 @@
           "id": "cor-win-1",
           "art": "pl-sch-window",
           "at": [
-            240,
-            93
+            220,
+            37
           ],
           "extent": [
             40,
@@ -73015,8 +72997,8 @@
           "id": "cor-clock",
           "art": "pl-arch-clock",
           "at": [
-            416,
-            90
+            408,
+            53
           ],
           "extent": [
             16,
@@ -73028,8 +73010,8 @@
           "id": "cor-win-2",
           "art": "pl-sch-window",
           "at": [
-            464,
-            93
+            444,
+            37
           ],
           "extent": [
             40,
@@ -73041,8 +73023,8 @@
           "id": "cor-trol1",
           "art": "pl-arch-trolley",
           "at": [
-            304,
-            254
+            293,
+            228
           ],
           "extent": [
             22,
@@ -73054,8 +73036,8 @@
           "id": "cor-chair",
           "art": "pl-arch-chair",
           "at": [
-            496,
-            254
+            489,
+            229
           ],
           "extent": [
             14,
@@ -73067,8 +73049,8 @@
           "id": "cor-broadcast-seal",
           "art": "pl-sch-sealed-door",
           "at": [
-            592,
-            97
+            572,
+            38
           ],
           "extent": [
             40,
@@ -73085,30 +73067,21 @@
       ],
       "lights": [
         {
-          "at": [
-            240,
-            134.4
-          ],
-          "radius": 95,
-          "color": "#8ab0d8",
+          "x": 7.5,
+          "y": 4.2,
+          "radius": 2.97,
           "power": 0.14
         },
         {
-          "at": [
-            464,
-            134.4
-          ],
-          "radius": 95,
-          "color": "#8ab0d8",
+          "x": 14.5,
+          "y": 4.2,
+          "radius": 2.97,
           "power": 0.14
         },
         {
-          "at": [
-            592,
-            128
-          ],
-          "radius": 75,
-          "color": "#c45858",
+          "x": 18.5,
+          "y": 4,
+          "radius": 2.34,
           "power": 0.12
         }
       ]
@@ -74567,8 +74540,8 @@
           "id": "cls-cab",
           "art": "pl-arch-filing-cabinet",
           "at": [
-            50,
-            126
+            36,
+            74
           ],
           "extent": [
             28,
@@ -74580,8 +74553,8 @@
           "id": "cls-win-1",
           "art": "pl-sch-window",
           "at": [
-            96,
-            93
+            76,
+            37
           ],
           "extent": [
             40,
@@ -74593,8 +74566,8 @@
           "id": "cls-bull",
           "art": "pl-arch-bulletin",
           "at": [
-            166,
-            86
+            150,
+            56
           ],
           "extent": [
             32,
@@ -74606,8 +74579,8 @@
           "id": "cls-bb",
           "art": "pl-sch-blackboard",
           "at": [
-            256,
-            92
+            218,
+            45
           ],
           "extent": [
             77,
@@ -74619,8 +74592,8 @@
           "id": "cls-clock",
           "art": "pl-arch-clock",
           "at": [
-            346,
-            86
+            338,
+            49
           ],
           "extent": [
             16,
@@ -74632,8 +74605,8 @@
           "id": "cls-win-2",
           "art": "pl-sch-window",
           "at": [
-            416,
-            93
+            396,
+            37
           ],
           "extent": [
             40,
@@ -74645,8 +74618,8 @@
           "id": "cls-trol",
           "art": "pl-arch-trolley",
           "at": [
-            464,
-            126
+            453,
+            100
           ],
           "extent": [
             22,
@@ -74658,8 +74631,8 @@
           "id": "cls-podium",
           "art": "pl-arch-ledger-desk",
           "at": [
-            256,
-            158
+            229,
+            99
           ],
           "extent": [
             55,
@@ -74671,8 +74644,8 @@
           "id": "cls-desk-1",
           "art": "pl-sch-desk",
           "at": [
-            112,
-            191
+            93,
+            143
           ],
           "extent": [
             38,
@@ -74684,8 +74657,8 @@
           "id": "cls-desk-2",
           "art": "pl-sch-desk-messy",
           "at": [
-            208,
-            191
+            187,
+            148
           ],
           "extent": [
             43,
@@ -74697,8 +74670,8 @@
           "id": "cls-desk-3",
           "art": "pl-sch-desk",
           "at": [
-            304,
-            191
+            285,
+            143
           ],
           "extent": [
             38,
@@ -74710,8 +74683,8 @@
           "id": "cls-desk-4",
           "art": "pl-sch-desk-messy",
           "at": [
-            400,
-            191
+            379,
+            148
           ],
           "extent": [
             43,
@@ -74723,8 +74696,8 @@
           "id": "cls-desk-5",
           "art": "pl-sch-desk-messy",
           "at": [
-            112,
-            255
+            91,
+            212
           ],
           "extent": [
             43,
@@ -74736,8 +74709,8 @@
           "id": "cls-desk-6",
           "art": "pl-sch-desk",
           "at": [
-            208,
-            255
+            189,
+            207
           ],
           "extent": [
             38,
@@ -74749,8 +74722,8 @@
           "id": "cls-desk-7",
           "art": "pl-sch-desk",
           "at": [
-            304,
-            255
+            285,
+            207
           ],
           "extent": [
             38,
@@ -74762,8 +74735,8 @@
           "id": "cls-desk-8",
           "art": "pl-sch-desk",
           "at": [
-            400,
-            255
+            381,
+            207
           ],
           "extent": [
             38,
@@ -74774,21 +74747,15 @@
       ],
       "lights": [
         {
-          "at": [
-            96,
-            144
-          ],
-          "radius": 105,
-          "color": "#8ab0d8",
+          "x": 3,
+          "y": 4.5,
+          "radius": 3.28,
           "power": 0.16
         },
         {
-          "at": [
-            416,
-            144
-          ],
-          "radius": 105,
-          "color": "#8ab0d8",
+          "x": 13,
+          "y": 4.5,
+          "radius": 3.28,
           "power": 0.14
         }
       ]
@@ -75959,8 +75926,8 @@
           "id": "inf-medcab",
           "art": "pl-sch-medcab",
           "at": [
-            112,
-            126
+            95,
+            74
           ],
           "extent": [
             35,
@@ -75972,8 +75939,8 @@
           "id": "inf-win",
           "art": "pl-sch-window",
           "at": [
-            224,
-            93
+            204,
+            37
           ],
           "extent": [
             40,
@@ -75985,8 +75952,8 @@
           "id": "inf-mirror",
           "art": "pl-sch-mirror",
           "at": [
-            336,
-            126
+            322,
+            66
           ],
           "extent": [
             29,
@@ -75998,8 +75965,8 @@
           "id": "inf-desk",
           "art": "pl-arch-ledger-desk",
           "at": [
-            224,
-            190
+            197,
+            131
           ],
           "extent": [
             55,
@@ -76011,8 +75978,8 @@
           "id": "inf-bed-1",
           "art": "pl-sch-bed",
           "at": [
-            128,
-            222
+            106,
+            165
           ],
           "extent": [
             45,
@@ -76024,8 +75991,8 @@
           "id": "inf-bed-2",
           "art": "pl-sch-bed",
           "at": [
-            320,
-            222
+            298,
+            165
           ],
           "extent": [
             45,
@@ -76036,21 +76003,15 @@
       ],
       "lights": [
         {
-          "at": [
-            224,
-            144
-          ],
-          "radius": 110,
-          "color": "#9ab9d8",
+          "x": 7,
+          "y": 4.5,
+          "radius": 3.44,
           "power": 0.16
         },
         {
-          "at": [
-            336,
-            144
-          ],
-          "radius": 75,
-          "color": "#b4cbe4",
+          "x": 10.5,
+          "y": 4.5,
+          "radius": 2.34,
           "power": 0.12
         }
       ]
@@ -77221,8 +77182,8 @@
           "id": "brd-win-1",
           "art": "pl-sch-window",
           "at": [
-            112,
-            93
+            92,
+            37
           ],
           "extent": [
             40,
@@ -77234,8 +77195,8 @@
           "id": "brd-win-2",
           "art": "pl-sch-window",
           "at": [
-            336,
-            93
+            316,
+            37
           ],
           "extent": [
             40,
@@ -77247,8 +77208,8 @@
           "id": "brd-console",
           "art": "pl-sch-console",
           "at": [
-            224,
-            158
+            196,
+            107
           ],
           "extent": [
             56,
@@ -77260,8 +77221,8 @@
           "id": "brd-shelf",
           "art": "pl-arch-filing-cabinet",
           "at": [
-            112,
-            190
+            98,
+            138
           ],
           "extent": [
             28,
@@ -77273,8 +77234,8 @@
           "id": "brd-chair",
           "art": "pl-arch-chair",
           "at": [
-            336,
-            190
+            329,
+            165
           ],
           "extent": [
             14,
@@ -77285,21 +77246,15 @@
       ],
       "lights": [
         {
-          "at": [
-            224,
-            144
-          ],
-          "radius": 95,
-          "color": "#d85a5a",
+          "x": 7,
+          "y": 4.5,
+          "radius": 2.97,
           "power": 0.18
         },
         {
-          "at": [
-            112,
-            144
-          ],
-          "radius": 90,
-          "color": "#8ab0d8",
+          "x": 3.5,
+          "y": 4.5,
+          "radius": 2.81,
           "power": 0.13
         }
       ]
@@ -78758,8 +78713,8 @@
           "id": "sh-altar",
           "art": "pl-shrine-altar",
           "at": [
-            256,
-            126
+            231,
+            66
           ],
           "extent": [
             50,
@@ -78771,8 +78726,8 @@
           "id": "sh-miko",
           "art": "pl-shrine-miko-stand",
           "at": [
-            416,
-            190
+            396,
+            138
           ],
           "extent": [
             40,
@@ -78784,8 +78739,8 @@
           "id": "sh-desk",
           "art": "pl-arch-ledger-desk",
           "at": [
-            128,
-            190
+            101,
+            131
           ],
           "extent": [
             55,
@@ -78796,21 +78751,15 @@
       ],
       "lights": [
         {
-          "at": [
-            256,
-            128
-          ],
-          "radius": 135,
-          "color": "#f3b260",
+          "x": 8,
+          "y": 4,
+          "radius": 4.22,
           "power": 0.22
         },
         {
-          "at": [
-            416,
-            185.6
-          ],
-          "radius": 85,
-          "color": "#df7868",
+          "x": 13,
+          "y": 5.8,
+          "radius": 2.66,
           "power": 0.14
         }
       ]
