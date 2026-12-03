@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 'use strict';
-// 雾灯町 · 第十三次钟声 —— 不依赖引擎的内容校验。
+// 雾灯町：时之茧 —— 不依赖引擎的内容校验。
 // 用法：node godot/tools/verify-content.cjs
 // 覆盖：world.json 结构、地图网格、地面/物件/CG 素材引用、资源 .import 完整性、
 //       未使用素材告警、脚本字面量 res:// 路径、导出预设版本一致、内置字库字形覆盖。

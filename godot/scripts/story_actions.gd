@@ -14,6 +14,44 @@ func _init(host) -> void:
 	game = host
 	rules = game.rules
 
+func has_other_era_secret(object: Dictionary) -> bool:
+	if object.is_empty() or not rules.flag("lantern"):
+		return false
+	var cur := rules.active_era()
+	var unlocked := rules.available_eras()
+	var action := str(object.get("action", ""))
+	if action == "bench" and "0716" in unlocked and cur != "0716" and "photo" not in rules.state.memories:
+		return true
+	if action == "basket" and "0715" in unlocked and cur != "0715" and not rules.flag("threadTaken"):
+		return true
+	if action == "well" and "0715" in unlocked and cur != "0715" and not rules.flag("bucketFound") and not rules.flag("waterDrawn") and not rules.flag("helpedNagi"):
+		return true
+	if action == "well" and rules.has("wellBucket") and cur == "0715":
+		return true
+	if action == "shrine-hokora" and "0712" in unlocked and cur != "0712" and "shrineTaboo" not in rules.state.clues:
+		return true
+	if action == "archive-index" and "0712" in unlocked and cur != "0712" and "archiveTaboo" not in rules.state.clues:
+		return true
+	if action in ["tape", "recorder-check"] and "0717" in unlocked and cur != "0717" and not rules.flag("tapeBHeard"):
+		return true
+	if action == "ren" and "0717" in unlocked and cur != "0717" and not rules.flag("renConfessed"):
+		return true
+	if action == "finale" and "0717" in unlocked and cur != "0717" and rules.can_end("seventeenth"):
+		return true
+	if action == "clockMarks" and rules.can_unlock_0717() and "0717" not in unlocked and cur != "0712":
+		return true
+	var clue_id: String = CLUE_ACTIONS.get(action, action)
+	if game.story.clues.has(clue_id) and clue_id not in rules.state.clues:
+		var data: Dictionary = game.story.clues[clue_id]
+		if data.has("eras"):
+			if cur not in data.eras:
+				for e: String in data.eras:
+					if e in unlocked:
+						return true
+		elif cur == "present" and not data.get("anyPhase", false):
+			return true
+	return false
+
 func display_name(object: Dictionary) -> String:
 	match object.get("id", ""):
 		"old-lantern": return "已经取空的引灯柜" if rules.flag("lampFound") else object.name
@@ -66,10 +104,34 @@ func interact(object: Dictionary) -> void:
 	var action: String = object.action
 	if object.has("character"):
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
-	if action.begins_with("go-"):
+	if action == "go-prologue-train":
+		go_prologue_train()
+	elif action == "go-station-from-train":
+		go_station_from_train()
+	elif action == "go-school-broadcast":
+		go_school_broadcast()
+	elif action.begins_with("go-"):
 		game.change_zone(action.trim_prefix("go-"))
 	elif action.begins_with("puzzle-"):
 		game.puzzles.open(action.trim_prefix("puzzle-"))
+	elif action == "pro-saya":
+		pro_saya()
+	elif action == "pro-riku":
+		pro_riku()
+	elif action == "pro-soma":
+		pro_soma()
+	elif action == "pro-aoi":
+		pro_aoi()
+	elif action == "pro-board":
+		pro_board()
+	elif action == "trn-saya":
+		trn_saya()
+	elif action == "trn-riku":
+		trn_riku()
+	elif action == "trn-aoi":
+		trn_aoi()
+	elif action == "trn-soma":
+		trn_soma()
 	elif action == "shrine-hokora":
 		shrine_hokora()
 	elif action == "archive-index":
@@ -766,3 +828,137 @@ func river_mio_lantern() -> void:
 		], func():
 			rules.add_unique(rules.state.seen, "river-mio-lantern")
 			game.changed())
+
+func pro_saya() -> void:
+	game.talk([
+		["纱夜", "澪，放学铃都响了好久啦，你又对着窗外的山发呆。"],
+		["澪", "嗯……不知道为什么，刚才听葵说起「雾灯町」，胸口突然闷了一下，好像很久以前听过这个名字。"],
+		["纱夜", "七年前大病那场之后，你小时候的记忆本来就断断续续的嘛。葵和陆他们正围着后墙那张旧地图起哄呢——你要是不想去，我替你推掉就好；要是你想去看看，我也一定陪着你。"]
+	], func():
+		rules.state.flags.proTalkedSaya = true
+		rules.add_unique(rules.state.seen, "pro-saya")
+		game.changed())
+
+func pro_aoi() -> void:
+	game.talk([
+		["葵", "哇，澪！你终于走过来啦！快看我翻到的冷门怪谈帖——《雾灯町：时之茧》！"],
+		["葵", "听说离咱们县两小时车程的山里，有座七年前一夜封村的废村。传言只要搭上 23:40 的末班电车穿进浓雾，手表就会永远卡在 23:59，整座村子像被一只看不见的『时之茧』封住一样！"],
+		["澪", "「时之茧」……里面真的有人见过红白衣服的巫女吗？"],
+		["葵", "有照片为证哦！我把资料和手绘旧地图都钉在后边布告栏上了，待会儿咱们五个凑一块儿看！"]
+	], func():
+		rules.state.flags.proTalkedAoi = true
+		rules.add_unique(rules.state.seen, "pro-aoi")
+		game.changed())
+
+func pro_riku() -> void:
+	game.talk([
+		["陆", "嘿嘿，我连老式 DV 机都充满电挂脖子上了！这趟夜探要是拍到点灵异画面，明天在社团绝对封神。"],
+		["陆", "对了澪，你刚才在桌边发呆时，是不是下意识用左手在转笔？我记得你平时写字都是用右手的啊——哈哈，难道是听说要探灵太紧张了？"],
+		["澪", "……咦？我刚才用的是左手吗？我自己都没注意到。"]
+	], func():
+		rules.state.flags.proTalkedRiku = true
+		rules.add_unique(rules.state.seen, "pro-riku")
+		game.changed())
+
+func pro_soma() -> void:
+	game.talk([
+		["苍真", "别听葵渲染得那么吓人。我在县立图书馆查过雾灯町的地方志——七年前七月十六日夜里，那里确实发生过罕见的山洪和祭典中断事故。"],
+		["苍真", "不过民俗志里倒真有一段怪记载：雾灯神社的守灯巫女据说能与时空共鸣，用一盏『引灯』照开不同日期的旧日切片。去拍拍废村夜景无妨，只是进山后千万别单独乱跑。"],
+		["澪", "（……能与时空共鸣的引灯。为什么听到这两个字，脑海里会突然浮出一盏温热发亮的纸灯？）"]
+	], func():
+		rules.state.flags.proTalkedSoma = true
+		rules.add_unique(rules.state.seen, "pro-soma")
+		game.changed())
+
+func pro_board() -> void:
+	if rules.flag("proAgreed"):
+		game.note("布告栏上贴着雾灯町的旧手绘地图与末班车时刻表。大家都已经在收拾书包了，从右下方的教室门出发吧。")
+		return
+	game.talk([
+		["", "后墙布告栏上钉着几张发黄的废村风景照，还有一张被折痕磨毛的雾灯町手绘旧地图——朱红鸟居、灯见街、旧校舍与山顶高塔的位置，竟与你莫名熟悉的梦境分毫不差。"],
+		["葵", "怎么样澪，心动了吧！陆带 DV，苍真当向导，纱夜陪着你，今晚咱们五个人一起搭末班车去雾灯町探险，天亮前搭始发车回来！"],
+		["纱夜", "只要大家都紧跟着不走散，就当是暑假前最后一次试胆大会吧。澪，你愿意一起去吗？"],
+		["澪", "……嗯。总觉得如果不亲自去一趟雾灯町，我心里那块空掉的拼图就永远补不上了。我跟你们一起去！"]
+	], func():
+		rules.state.flags.proAgreed = true
+		rules.add_unique(rules.state.seen, "pro-board")
+		game.changed()
+		game.show_cg("prologueClassroom", func():
+			game.note("五个人在橘红色的夕阳下击掌约好：今晚十一点半在山线站台集合，搭末班电车前往雾灯町。\n从右下方的教室门离开，前往车站吧。")))
+
+func go_prologue_train() -> void:
+	if not rules.flag("proAgreed"):
+		var talked := 0
+		for k: String in ["proTalkedSaya", "proTalkedAoi", "proTalkedRiku", "proTalkedSoma"]:
+			if rules.flag(k):
+				talked += 1
+		if talked >= 1:
+			pro_board()
+		else:
+			game.note("同学们还在教室里聊得正热闹。先和旁边的纱夜、葵他们聊一聊，再看看后墙布告栏上的雾灯町旧地图吧。")
+		return
+	game.change_zone("prologue-train")
+
+func trn_saya() -> void:
+	game.talk([
+		["纱夜", "山里的夜风真凉呀……澪，你的手好冰，怎么还微微发抖？"],
+		["纱夜", "对了，你左手腕上那条编织表带系得好紧呀，勒不勒？小时候好像没见过你戴这个。"],
+		["澪", "……大概只是习惯遮着点什么吧。别担心，纱夜，下车后咱们走在一块儿。"],
+		["纱夜", "嗯！无论雾灯町里有什么，我都紧紧牵着你。"]
+	], func():
+		rules.state.flags.trnTalkedSaya = true
+		rules.add_unique(rules.state.seen, "trn-saya")
+		game.changed())
+
+func trn_riku() -> void:
+	game.talk([
+		["陆", "开机测试，时间 23:56！整节复古车厢只有咱们五个活人，这氛围简直满分！"],
+		["陆", "来来来，澪，对着镜头比个耶——等咱们拍完『雾灯町实录』平安回去，这盘磁带我一定刻一份送你当纪念！"],
+		["", "他晃了晃挂在脖颈上的老式 DV 相机，金属挂饰在昏黄顶灯下叮当轻响。"]
+	], func():
+		rules.state.flags.trnTalkedRiku = true
+		rules.add_unique(rules.state.seen, "trn-riku")
+		game.changed())
+
+func trn_aoi() -> void:
+	game.talk([
+		["葵", "快看窗外！！雾气一下子压下来了，连山影都看不见了！"],
+		["葵", "哇，我手机最后一格信号也彻底消失了——真的像帖子说的那样，要钻进『时之茧』了哎！待会儿下车我一定要第一个冲去神社拍照！"]
+	], func():
+		rules.state.flags.trnTalkedAoi = true
+		rules.add_unique(rules.state.seen, "trn-aoi")
+		game.changed())
+
+func trn_soma() -> void:
+	game.talk([
+		["苍真", "23:58……奇怪。按国铁旧图，这段山谷隧道最多一分钟就该穿过去了，可我们已经开了快三分钟。"],
+		["苍真", "大家抓紧扶手，车速在降了——如果车门打开后外头真的是雾灯站，千万记住，别离开彼此的视线。"]
+	], func():
+		rules.state.flags.trnTalkedSoma = true
+		rules.add_unique(rules.state.seen, "trn-soma")
+		game.changed())
+
+func go_station_from_train() -> void:
+	game.dread_pulse(0.45, 1.0, 1.4, true)
+	game.talk([
+		["", "轰隆——列车一头扎进漆黑绵长的山间隧道。头顶昏黄的日光灯剧烈闪烁了两下，车厢骤然陷入死寂的暗蓝阴影。"],
+		["苍真", "等等……我的表停在 23:59 不走了！"],
+		["葵", "我手机时间也卡在 23:59 了！快看前面，车门外有昏黄的灯光——"],
+		["", "刺耳的电流声后，车厢老旧广播里幽幽响起一个失真的女声：\n「下一站，雾灯站。请各位乘客，不要遗落自己的名字。」"]
+	], func():
+		game.show_cg("prologueTrain", func():
+			rules.state.flags.prologueDone = true
+			game.change_zone("station")
+			game.talk([
+				["", "车门嘶声滑开，冰冷雨雾瞬间灌满胸腔。还没等你们回头，末班电车便无声无息地滑进黑雾深处，连一盏尾灯都没留下。"],
+				["陆", "喂、喂！电车怎么不开灯就走了？！而且这雨大得离谱，大家先分散到站房棚下躲躲雨，一会儿在检票口碰头！"],
+				["纱夜", "澪，你先去站台前面看看那个穿旧制服的人是不是这里的站务员——我和大家去候车棚确认有没有退路，马上回来找你！"],
+				["", "铁架钟死死停在 23:59。远处，一个穿旧铁路制服的身影正一眨不眨地望着你——而某种深藏在血脉里的熟悉悸动，正从站房深处悄悄呼唤着你。"]
+			], func(): game.hud.show_notice(rules.objective(), 6.5))))
+
+func go_school_broadcast() -> void:
+	if rules.active_era() != "0712":
+		game.dread_pulse(0.42, 0.9, 0.8, true)
+		game.note("广播室的铁木门从外部被两根粗木条交错钉死，沉重的生锈铁锁扣在门环上，门缝贴满七年前台风警戒时的发黄封条——从现世或 07·15、07·16 的外部，绝对不可能推开这扇门。\n……若是回到尚未钉封的「07·12」，门外或许还是开着的。")
+		return
+	game.change_zone("school-broadcast")

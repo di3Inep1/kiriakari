@@ -2,20 +2,22 @@ class_name StoryRules
 extends RefCounted
 
 const PUZZLES := ["station", "shrine", "archive", "tower"]
-const ERAS := ["present", "0716", "0715", "0712"]
+const ERAS := ["present", "0716", "0715", "0712", "0717"]
 const ERA_INFO := {
 	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的雾夜。一切归于沉寂，南巷已被当年的山石封死。"},
 	"0716": {"short": "07·16", "label": "07·16 · 祭典暴雨夜", "desc": "七月十六日暴雨倾盆的祭典之夜。山石滚落截断南巷，残影与旧字在雨雾中浮现。"},
 	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日，灯见祭的前一晚。风还是暖的，雨还没有下。"},
-	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日，暴雨前第四晚。月色清透、夜樱飘落，一切异变与约定最初的源头。"}
+	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日，暴雨前第四晚。月色清透、夜樱飘落，旧闸异变最初的源头。"},
+	"0717": {"short": "07·17", "label": "07·17 · 被抹去的凌晨", "desc": "七月十七日凌晨 00:15。暴雨骤歇、绯雾停滞，怪谈表象褪尽后露出的人为真相。"}
 }
 const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
 	"archive": ["letter", "lantern", "gate", "bell"], "tower": [3, 1, 2]
 }
-const PARTS := {"town": 1, "shrine": 1, "town-workshop": 1,
+const PARTS := {"town": 1, "shrine": 1, "shrine-hall": 1, "town-workshop": 1,
 	"town-east-home": 1, "town-sw-home": 1, "town-se-shop": 1,
-	"archive": 2, "tower": 3, "tower-trail": 3, "river": 4}
+	"archive": 2, "school-corridor": 2, "school-classroom": 2, "school-infirmary": 2, "school-broadcast": 2,
+	"tower": 3, "tower-trail": 3, "river": 4}
 const DIRECTIONS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const ITEMS := {
 	"guideLamp": "引灯", "lockerKey": "维修箱黄铜钥匙", "dryMatches": "防潮火柴",
@@ -30,7 +32,7 @@ const PICKUPS := {
 const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "tape": "书库的录音", "names": "河畔的姓名"}
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
 	"heardShiori": "在钟楼的回忆里听完栞的话"}
-const ENDINGS := ["departure", "keeper", "nameless", "dawn"]
+const ENDINGS := ["departure", "keeper", "nameless", "dawn", "seventeenth"]
 
 var state := {}
 var maps: Dictionary
@@ -43,7 +45,8 @@ static func cell(pair: Array) -> Vector2i:
 	return Vector2i(int(pair[0]), int(pair[1]))
 
 func reset() -> void:
-	state = {"version": 1, "zone": "station", "player": maps.station.spawn.duplicate(),
+	var start_zone := "prologue-school" if maps.has("prologue-school") else "station"
+	state = {"version": 1, "zone": start_zone, "player": maps[start_zone].spawn.duplicate(),
 		"phase": "present", "era": "present", "unlocked_eras": ["0716"], "facing": 2,
 		"flags": {}, "items": [], "clues": [], "memories": [],
 		"solved": [], "seen": [], "ending": ""}
@@ -205,10 +208,37 @@ func missing_for_dawn() -> Array[String]:
 			missing.append(DAWN_FLAGS[key])
 	return missing
 
+func can_unlock_0717() -> bool:
+	return ("tower" in state.solved
+		and "shrineTaboo" in state.clues
+		and "archiveTaboo" in state.clues)
+
+func missing_for_seventeenth() -> Array[String]:
+	var missing: Array[String] = []
+	if "0717" not in available_eras():
+		missing.append("在钟楼解开隐藏的 07·17 刻度")
+	if not flag("tapeBHeard"):
+		missing.append("在 07·17 的旧校书库收听磁带 B 面")
+	if not flag("renConfessed"):
+		missing.append("在 07·17 的雾灯车站向莲当面对质")
+	return missing
+
 func can_end(id: String) -> bool:
-	return "tower" in state.solved and id in ENDINGS and (id != "dawn" or missing_for_dawn().is_empty())
+	if "tower" not in state.solved or id not in ENDINGS:
+		return false
+	if id == "dawn":
+		return missing_for_dawn().is_empty()
+	if id == "seventeenth":
+		return missing_for_seventeenth().is_empty()
+	return true
 
 func objective() -> String:
+	if state.zone == "prologue-school":
+		if flag("proAgreed"):
+			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
+		return "和教室里的同学们聊一聊，顺便看看后方布告栏上的「雾灯町」旧地图。"
+	if state.zone == "prologue-train":
+		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
 	if not flag("lampFound"):
 		return "找一找姐姐留在车站的东西。"
 	if not flag("lantern"):
@@ -301,6 +331,8 @@ func restore(raw: Variant) -> bool:
 		unlocked.append("0715")
 	if ("shrineTaboo" in state.clues or "shrine-hokora-0712" in state.seen or "lanternOrder" in state.clues) and "0712" not in unlocked:
 		unlocked.append("0712")
+	if ("towerLockEvidence" in state.clues or flag("seventeenthUnlocked")) and "0717" not in unlocked:
+		unlocked.append("0717")
 	state.unlocked_eras = unlocked
 	var loaded_era := str(raw.get("era", ""))
 	if state.phase == "present":

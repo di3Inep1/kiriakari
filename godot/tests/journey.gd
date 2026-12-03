@@ -40,6 +40,25 @@ func run() -> void:
 	require(game.dialogue_at == before_idx + 1, "Pressing Space advances PC dialogue cleanly")
 	drain()
 	await process_frame
+	# Verify full playable Prologue: sunset classroom -> midnight commuter train -> misty Kiriakari station!
+	require(rules.state.zone == "prologue-school" and game.map.actors.size() == 4,
+		"New game starts in prologue-school with all 4 classmates visible")
+	inspect("pro-saya")
+	inspect("pro-aoi")
+	inspect("pro-riku")
+	inspect("pro-soma")
+	inspect("pro-board")
+	require(rules.flag("proAgreed") and "cg-prologueClassroom" in rules.state.seen,
+		"Classroom noticeboard plays sunset CG and unlocks departure to the midnight train")
+	inspect("go-prologue-train")
+	require(rules.state.zone == "prologue-train" and game.map.actors.size() == 4,
+		"Entering prologue-train spawns all 4 classmates inside the commuter car")
+	inspect("trn-saya")
+	inspect("trn-riku")
+	inspect("go-station-from-train")
+	require(rules.state.zone == "station" and rules.flag("prologueDone") and "cg-prologueTrain" in rules.state.seen,
+		"Midnight tunnel anomaly plays train CG and arrives seamlessly on Kiriakari station")
+	await process_frame
 	game.hud.set_desktop_mode(false)
 	await process_frame
 	require(game.hud.stick.visible and not game.hud.inspect_badge.visible,
@@ -436,6 +455,10 @@ func run() -> void:
 	await screenshot("shrine-mechanism")
 	press("确认")
 	drain()
+	inspect("go-shrine-hall")
+	require(rules.state.zone == "shrine-hall", "Can enter the new Moonview Shrine inner hall")
+	inspect("sh-miko-stand")
+	inspect("go-shrine")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
 		"Returning from shrine arrives at the north Torii entrance [18,4]")
@@ -444,6 +467,24 @@ func run() -> void:
 		"Chapter 4 archive renders via native Godot 4.7 TileMapLayer nodes")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor Chapter 4 archive disables outdoor rain shader")
+	# Verify expanded 4-room abandoned old school wing (corridor, 1-A classroom, infirmary, 07·12-only broadcast room)
+	inspect("go-school-corridor")
+	require(rules.state.zone == "school-corridor", "Can step west from archive into the abandoned school corridor")
+	inspect("go-school-classroom")
+	inspect("cls-shiori-desk")
+	inspect("go-school-corridor")
+	inspect("go-school-infirmary")
+	inspect("inf-records")
+	inspect("go-school-corridor")
+	game.select_era("present")
+	inspect("go-school-broadcast")
+	require(rules.state.zone == "school-corridor", "Broadcast room stays nailed shut with 7-year seals in Present")
+	game.select_era("0712")
+	inspect("go-school-broadcast")
+	require(rules.state.zone == "school-broadcast", "Switching to 07·12 opens the unsealed school broadcast room")
+	inspect("brd-console")
+	inspect("go-school-corridor")
+	inspect("go-archive")
 	# In 07·12 archive, north index board reveals Shiori's 4-day-early taboo borrowing card!
 	inspect("archive-index")
 	require("archiveTaboo" in rules.state.clues, "Inspecting archive index in 07·12 reveals Shiori's July 12 borrowing card")
@@ -535,8 +576,8 @@ func run() -> void:
 
 func verify_rules_boundaries() -> void:
 	var check := StoryRules.new(rules.maps)
-	require(check.state.zone == "station" and not check.can_visit("town") and not check.can_visit("river"),
-		"New game starts at station and locks later zones")
+	require(check.state.zone == "prologue-school" and not check.can_visit("town") and not check.can_visit("river"),
+		"New game starts in prologue-school and locks later village zones")
 	require(not check.solve("station", StoryRules.ANSWERS.station),
 		"Cannot solve station puzzle before lighting the lantern")
 	require(not check.can_end("departure") and not check.can_end("dawn"),

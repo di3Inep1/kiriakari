@@ -6,10 +6,12 @@ const GALLERY_PATH := "user://endings.json"
 const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
-const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄"]
+const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", "纱夜", "葵", "「栞」"]
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
+	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在雾灯町的旧地图上，谁也没想到，那会是五个人最后的黄昏。"],
+	"prologueTrain": ["23:59 的山间隧道", "cg-prologue-train", "电车驶入浓雾的那一秒，所有人的手表一起停住了。"],
 	"ignition": ["第一簇火", "cg-first-flame", "这一次，是你亲手护住了灯火。"],
 	"photo": ["长椅上的约定", "cg-sisters-platform", "如果迷了路，就在原地等我。"],
 	"crane": ["纸鹤的愿望", "cg-crane-wish", "那时，她说的以后，也包括她自己。"],
@@ -33,9 +35,15 @@ const BAG_DESCRIPTIONS := {
 }
 const BAG_CAPTIONS := ["引灯", "黄铜钥匙", "防潮火柴", "红线", "清水", "米糊", "旧包裹", "路线图", "0716车票", "旧木桶"]
 const ARRIVAL_STORIES := {
+	"prologue-train": "深夜 23:55，山间小雨斜斜打在复古车厢的玻璃上。车灯偶尔轻微发颤，整节车厢只有你们五个人——车窗外黑压压的杉林正一点点被白雾吞没。",
 	"town": "雾气低低贴着青石板。明明是荒废了七年的街巷，屋檐下却像是刚才还有人提着灯走过——西侧灯铺里亮着一星微火，北边通往神社的参道淹在暗雾里。",
 	"shrine": "鸟居后的四盏祭灯全都黑着。石狐在雾里静静盯着参道，左侧绘马架被雨打得发暗，隐约透出一片刺眼的红墨。\n空气冷得不像七月。总觉得有什么声音，正隔着杉树林在叫我的名字。",
-	"archive": "书库里的旧灯明明没人开关，却自己亮着。桌上的簿册被人拆散在各处——邮局转交簿、借灯簿、旧闸报告，全停在七年前那个暴雨夜。\n翻开记录前，先留意一下北墙的索引柜吧。",
+	"shrine-hall": "推开厚重的木门，拜殿里弥漫着陈年香火与冷杉的气味。正中神镜在微弱烛光里泛着冷泽，右侧漆木衣桁上静静挂着一套红白巫女服——看着那抹朱红，后颈骤然生出一阵说不出的寒意。",
+	"archive": "书库里的旧灯明明没人开关，却自己亮着。桌上的簿册被人拆散在各处——邮局转交簿、借灯簿、旧闸报告，全停在七年前那个暴雨夜。\n西侧新露出一道通往荒废校舍长廊的暗门，翻开记录前也可以去旧校舍看看。",
+	"school-corridor": "脚下的旧木地板发出细碎呻吟。长廊一侧的高窗被夜雨冲刷得一片青白，三扇旧教室门依次排开——最东侧广播室的木门外，竟被人用粗木条、锈铁锁与发黄封条死死钉封着。",
+	"school-classroom": "积灰的木桌整整齐齐排在冷寂的雨夜里。靠窗那张旧桌泛着淡淡月光，黑板上被人用红粉笔疯狂划过的痕迹在暗处显得格外刺眼。",
+	"school-infirmary": "消毒水与发霉布帘的气息扑面而来。两张白铁病床静静立在阴影里，北墙的裂纹全身镜正对着门口，仿佛随时会映出另一个人的脸。",
+	"school-broadcast": "穿过 07·12 尚未封锁的木门，老旧的校园广播总控台静静立在窗下。明明整栋校舍早已断电，录音键旁的红色指示灯却像是还留着一点微弱余温。",
 	"tower-trail": "林间石阶湿滑得发青。雾气越往高处越浓，风里混着一阵极轻、却始终没有停下的金属摩擦声——像是高塔里有什么东西，一直卡在最后一秒。",
 	"tower": "哥特石壁把外头的雨声隔成沉闷的回响。正中央的巨大钟芯死死停在 23:59，链条和配重在暗处悬着，仿佛只要轻轻碰一下，七年前那一夜就会重新砸下来。",
 	"river": "浓雾终于散开。漆黑的河面上浮满幽幽微光的纸灯，桥的另一端，姐姐像七年前那样提着一盏灯，静静望着这边。\n我知道，这一次她等的，不再是一句「救救我」。"
@@ -91,6 +99,7 @@ func _ready() -> void:
 		score.apply_preferences(preferences)
 		reduced_motion = preferences.get("reduced_motion", false) == true
 	map.set_reduced_motion(reduced_motion)
+	hud.reduced_motion = reduced_motion
 	var collected: Variant = load_json(GALLERY_PATH)
 	if collected is Array:
 		for id: String in StoryRules.ENDINGS:
@@ -230,13 +239,20 @@ func begin_play(prologue: bool) -> void:
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
 	elif prologue:
-		var move_tip := "按 WASD 或方向键移动。面向人或物件，按 E 调查。引灯点亮后，可按 Q 切换日期。" if hud.desktop_mode else "拖动摇杆移动。面向人或物件，按「调查」。引灯点亮后，可用「引灯」切换日期。"
-		talk([
-			["澪", "七年前的七月十六日，姐姐在灯见祭的暴雨里失踪了。外头所有人都说，雾灯町早在那场山洪里变成了废墟。"],
-			["澪", "可昨天深夜，门缝底下却静静塞进一封沾着湿泥的旧信。邮戳模糊得只认得出「雾灯」二字，信纸里只有姐姐的一句话——\n「澪，钟响十三次以前，别忘了回家的路。」"],
-			["", "末班车将你放进一座没有声音的雨夜站台。列车没有鸣笛，无声滑进浓雾深处。铁架钟停在 23:59，秒针像被人死死按住般一动不动。远处，一个穿旧制服的站务员正一眨不眨地望着你。"],
-			["", move_tip]
-		], func(): hud.show_notice(rules.objective(), 6.5))
+		var move_tip := "按 WASD 或方向键移动。面向人或物件，按 E 对话/调查。引灯点亮后，可按 Q 切换日期。" if hud.desktop_mode else "拖动摇杆移动。面向人或物件，按「调查」。引灯点亮后，可用「引灯」切换日期。"
+		if rules.state.zone == "prologue-school":
+			talk([
+				["", "七月中旬的傍晚，橘红色夕阳斜斜照进雾灯高校的旧教室。放学铃早就响过了，可教室里还留着五道不肯散去的身影。"],
+				["澪", "（我叫「澪」，只是个普普通通的高中生……七年前那场大病之后，小时候的记忆一直模糊得像隔着一层白雾。）"],
+				["澪", "（可刚才听见葵、陆和苍真围在后排说起山里那座废村「雾灯町」和『时之茧』的怪谈时，左手腕表带底下竟莫名一阵发烫……）"],
+				["纱夜", "澪？发什么呆呀，大家都围过去看那张旧地图了，快过来一起听听吧。"],
+				["", move_tip]
+			], func(): hud.show_notice(rules.objective(), 6.5))
+		else:
+			talk([
+				["", "末班车将你放进一座没有声音的雨夜站台。铁架钟停在 23:59，远处，一个穿旧制服的站务员正一眨不眨地望着你。"],
+				["", move_tip]
+			], func(): hud.show_notice(rules.objective(), 6.5))
 
 func instant_cinematics() -> bool:
 	return reduced_motion or DisplayServer.get_name() == "headless" or not is_processing()
@@ -340,6 +356,7 @@ func update_focus() -> void:
 	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
 	var action_label := "进入" if focused.get("mark") == "exit" else ("坐下" if focused.get("action") == "bench" else ("对话" if focused.has("character") else "调查"))
 	hud.set_inspect_visual(not focused.is_empty(), action_label)
+	hud.set_lantern_resonance(not focused.is_empty() and actions.has_other_era_secret(focused))
 	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
 
 func doorway_slide(axis: Vector2i) -> Vector2i:
@@ -516,7 +533,9 @@ func on_action(name: String) -> void:
 		hud.close()
 		return
 	if name == "inspect" and hud.dialog and not active_dialogue.is_empty():
-		if active_dialogue[dialogue_at].size() < 3:
+		if hud.typing:
+			hud.finish_typing()
+		elif active_dialogue[dialogue_at].size() < 3:
 			next_line()
 		return
 	if hud.panel_open or not playing or app_paused or in_cutscene:
@@ -652,7 +671,7 @@ func render_line() -> void:
 	var frame := SPEAKERS.find(line[0])
 	var portrait: Texture2D
 	if frame >= 0:
-		portrait = MapView.cropped(PORTRAITS, 3, 2, frame % 3, floori(frame / 3.0))
+		portrait = MapView.cropped(PORTRAITS, 3, 4, frame % 3, floori(frame / 3.0))
 	var heading := str(line[0]) if not str(line[0]).is_empty() else ("" if cinematic_dialogue else str(current_zone().name))
 	hud.panel(heading, true, false, false, portrait, line.size() > 2, cinematic_dialogue)
 	hud.paragraph(line[1])

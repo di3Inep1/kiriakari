@@ -85,6 +85,13 @@ var panel_open := false
 var on_back := Callable()
 var opening: OpeningVeil
 var overlay_tween: Tween
+var reduced_motion := false
+var typing := false
+var type_label: Label = null
+var type_full := ""
+var type_pos := 0
+var type_timer := 0.0
+var lantern_resonance := false
 
 static func is_desktop_platform() -> bool:
 	return not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("mobile")
@@ -519,7 +526,41 @@ func fade_out_overlay(duration := 0.28, after := Callable()) -> void:
 		if after.is_valid():
 			after.call())
 
+func _process(delta: float) -> void:
+	if typing and is_instance_valid(type_label):
+		type_timer -= delta
+		while typing and type_timer <= 0.0:
+			type_pos += 1
+			if type_pos >= type_full.length():
+				finish_typing()
+			else:
+				type_label.visible_characters = type_pos
+				var ch := type_full.substr(type_pos - 1, 1)
+				if ch in ["。", "！", "？", "…", "\n"]:
+					type_timer += 0.14
+				elif ch in ["，", "、", "：", "；", "—"]:
+					type_timer += 0.07
+				else:
+					type_timer += 0.024
+	if lantern_resonance and is_instance_valid(phase) and not phase.disabled and not reduced_motion:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.0065)
+		phase.modulate = Color(1.0 + 0.24 * pulse, 1.0 + 0.18 * pulse, 0.96 + 0.14 * pulse, 1.0)
+
+func finish_typing() -> void:
+	typing = false
+	if is_instance_valid(type_label):
+		type_label.visible_characters = -1
+	type_label = null
+	type_full = ""
+	type_pos = 0
+
+func set_lantern_resonance(active: bool) -> void:
+	lantern_resonance = active
+	if not active and is_instance_valid(phase):
+		phase.modulate = phase.get_meta("base_modulate", Color.WHITE)
+
 func close() -> void:
+	finish_typing()
 	if overlay_tween and overlay_tween.is_valid():
 		overlay_tween.kill()
 	overlay.modulate.a = 1.0
@@ -580,7 +621,7 @@ func title_screen() -> void:
 	title_lbl.add_theme_color_override("font_shadow_color", Color("#03080de0"))
 	title_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	menu.add_child(title_lbl)
-	menu.add_child(text_label("第十三次钟声", 19, IVORY))
+	menu.add_child(text_label("时之茧", 19, IVORY))
 	var rule := ColorRect.new()
 	rule.color = Color("#cfa96894")
 	rule.custom_minimum_size = Vector2(96, 2)
@@ -752,6 +793,13 @@ func paragraph(content: String, color := IVORY, host: Container = null) -> void:
 	lbl.custom_minimum_size.x = 1
 	lbl.add_theme_constant_override("line_spacing", 2 if dialog else 3)
 	(body if host == null else host).add_child(lbl)
+	if dialog and host == null and not reduced_motion and DisplayServer.get_name() != "headless" and content.length() > 1:
+		type_label = lbl
+		type_full = content
+		type_pos = 1
+		type_timer = 0.024
+		typing = true
+		lbl.visible_characters = 1
 
 func option(caption: String, on_press: Callable, disabled := false, host: Container = null) -> Button:
 	var destination: Container = body if host == null else host

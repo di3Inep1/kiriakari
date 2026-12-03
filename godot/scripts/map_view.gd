@@ -3,7 +3,7 @@ extends Node2D
 
 const TILE := 32.0
 const ACTOR_HEIGHT := 56.0
-const ACTOR_COLS := 5
+const ACTOR_COLS := 9
 const HERO_COLS := 9
 const BASE_ZOOM := Vector2(1.18, 1.18)
 const DOCK_RATIO := 112.0 / 416.0
@@ -17,7 +17,10 @@ const PRESENT := Color("#ccd6df")
 const ECHO_0716 := Color("#e2c69b")
 const ECHO_0715 := Color("#f7dfb3")
 const ECHO_0712 := Color("#dce6f8")
-const INDOOR_ZONES := ["station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "archive", "tower"]
+const ECHO_0717 := Color("#e4ccd4")
+const PROLOGUE_SUNSET := Color("#f6dec0")
+const PROLOGUE_TRAIN := Color("#c4ceda")
+const INDOOR_ZONES := ["prologue-school", "prologue-train", "station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "shrine-hall", "archive", "school-corridor", "school-classroom", "school-infirmary", "school-broadcast", "tower"]
 const HANDS := [Vector2(8,-12), Vector2(-9,-12), Vector2(9,-12), Vector2(-7,-13)]
 var world := Node2D.new()
 var camera := Camera2D.new()
@@ -827,6 +830,14 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var target_storm := 0.72
 	var target_veil := Vector3(0.18, 0.123, 0.066)
 	var target_wave := Vector3(0.48, 0.82, 0.94)
+	if current_zone_id == "prologue-school":
+		target_tint = PROLOGUE_SUNSET
+		target_storm = 0.0
+		target_veil = Vector3(0.28, 0.16, 0.06)
+	elif current_zone_id == "prologue-train":
+		target_tint = PROLOGUE_TRAIN
+		target_storm = 0.0
+		target_veil = Vector3(0.12, 0.135, 0.19)
 	match cur_era:
 		"0716":
 			target_tint = ECHO_0716
@@ -843,6 +854,11 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			target_storm = 0.0
 			target_veil = Vector3(0.13, 0.145, 0.22)
 			target_wave = Vector3(0.86, 0.84, 1.0)
+		"0717":
+			target_tint = ECHO_0717
+			target_storm = 0.0
+			target_veil = Vector3(0.24, 0.092, 0.122)
+			target_wave = Vector3(0.96, 0.50, 0.58)
 	if reduced_motion:
 		memory_mix = float(is_echo)
 		storm_mix = target_storm

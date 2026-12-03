@@ -6,12 +6,13 @@ const COLS := 8
 const ROWS := 4
 const ROW_MAP := {"ripple": 0, "flame": 1, "ring": 2, "sparkle": 3}
 const FPS_MAP := {"ripple": 14.0, "flame": 16.0, "ring": 15.0, "sparkle": 15.0}
-const MOTE_COUNT := 14
+const MOTE_COUNT := 16
 
 var frames: Array[AtlasTexture] = []
 var active: Array[Dictionary] = []
 var motes: Array[Dictionary] = []
 var mote_texture: ImageTexture
+var petal_texture: ImageTexture
 var add_mat := CanvasItemMaterial.new()
 var map_extent := Vector2(1024.0, 704.0)
 var rain_timer := 0.25
@@ -35,6 +36,18 @@ func _ready() -> void:
 		img.set_pixel(int(p[0]), int(p[1]), c_mid)
 	img.set_pixel(2, 2, c_core)
 	mote_texture = ImageTexture.create_from_image(img)
+	# Crisp 6x5 diagonal sakura petal texture for 07·12 moonlit sakura night!
+	var pimg := Image.create_empty(6, 5, false, Image.FORMAT_RGBA8)
+	var p_out := Color(0.92, 0.64, 0.76, 0.58)
+	var p_mid := Color(1.0, 0.82, 0.90, 0.92)
+	var p_hi := Color(1.0, 0.95, 0.98, 1.0)
+	for pt: Array in [[1, 0], [2, 0], [0, 1], [4, 1], [1, 3], [4, 3], [3, 4]]:
+		pimg.set_pixel(int(pt[0]), int(pt[1]), p_out)
+	for pt: Array in [[1, 1], [2, 1], [3, 1], [1, 2], [3, 2], [4, 2], [2, 3], [3, 3]]:
+		pimg.set_pixel(int(pt[0]), int(pt[1]), p_mid)
+	for pt: Array in [[2, 2]]:
+		pimg.set_pixel(int(pt[0]), int(pt[1]), p_hi)
+	petal_texture = ImageTexture.create_from_image(pimg)
 
 func configure(extent: Vector2) -> void:
 	map_extent = extent
@@ -121,10 +134,18 @@ func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
 			var rip_col := Color(0.86, 0.80, 0.68, 0.58) if is_storm else Color(0.76, 0.90, 1.0, 0.62)
 			burst("ripple", Vector2(rx, ry), rng.randf_range(0.55, 0.90), rip_col, -1, false)
 
-	# Era-tinted floating memory motes (0716 = subdued cool-amber dust, 0715 = warm bright festival fireflies, 0712 = moonlit sakura tint)
+	# Era-specific ambient particles:
+	# - 0712: true downward-drifting sakura petals with flutter rotation!
+	# - 0717: eerie near-stationary suspended pale-crimson ash motes!
+	# - 0715: warm upward-drifting festival fireflies
+	# - 0716: subdued cool-amber storm dust
 	var show_motes := not reduced_motion and memory_mix > 0.02
-	var mote_tint := Color(1.0, 0.88, 0.50) if era == "0715" else (Color(0.95, 0.82, 0.92) if era == "0712" else Color(0.90, 0.78, 0.58))
-	var mote_strength := 0.95 if era == "0715" else 0.58
+	var is_sakura := era == "0712"
+	var is_0717 := era == "0717"
+	var mote_tint := Color(1.0, 0.88, 0.50) if era == "0715" else (Color(1.0, 0.88, 0.94) if is_sakura else (Color(0.98, 0.64, 0.70) if is_0717 else Color(0.90, 0.78, 0.58)))
+	var mote_strength := 0.95 if (era == "0715" or is_sakura) else (0.82 if is_0717 else 0.58)
+	var span_x := maxf(160.0, map_extent.x)
+	var span_y := maxf(120.0, map_extent.y)
 	for m: Dictionary in motes:
 		var sp: Sprite2D = m.sprite
 		if not is_instance_valid(sp):
@@ -134,9 +155,33 @@ func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
 			continue
 		var base: Vector2 = m.base
 		var ph: float = float(m.phase)
-		var drift_y := fposmod(base.y - time * float(m.speed), maxf(120.0, map_extent.y))
-		var drift_x := base.x + sin(time * 0.9 + ph) * float(m.sway)
-		sp.position = Vector2(drift_x, drift_y).round()
-		var twinkle := 0.48 + 0.52 * sin(time * 3.2 + ph * 1.7)
-		sp.scale = Vector2.ONE * (float(m.scale) * (0.85 + 0.25 * twinkle))
-		sp.self_modulate = Color(mote_tint.r, mote_tint.g, mote_tint.b, memory_mix * mote_strength * (0.35 + 0.55 * twinkle))
+		if is_sakura and petal_texture != null:
+			sp.texture = petal_texture
+			sp.material = null
+			var drift_y := fposmod(base.y + time * (float(m.speed) * 1.45), span_y)
+			var drift_x := fposmod(base.x + time * 11.5 + sin(time * 1.6 + ph) * (float(m.sway) * 1.35), span_x)
+			sp.position = Vector2(drift_x, drift_y).round()
+			sp.rotation = sin(time * 2.1 + ph) * 0.65
+			var flutter := 0.75 + 0.25 * sin(time * 3.0 + ph)
+			sp.scale = Vector2(float(m.scale) * flutter, float(m.scale) * 0.95)
+			sp.self_modulate = Color(mote_tint.r, mote_tint.g, mote_tint.b, memory_mix * mote_strength * 0.85)
+		elif is_0717:
+			sp.texture = mote_texture
+			sp.material = add_mat
+			sp.rotation = 0.0
+			var drift_y := fposmod(base.y - time * (float(m.speed) * 0.14), span_y)
+			var drift_x := base.x + sin(time * 0.45 + ph) * (float(m.sway) * 0.35)
+			sp.position = Vector2(drift_x, drift_y).round()
+			var pulse := 0.45 + 0.55 * sin(time * 1.5 + ph * 1.3)
+			sp.scale = Vector2.ONE * (float(m.scale) * (0.8 + 0.25 * pulse))
+			sp.self_modulate = Color(mote_tint.r, mote_tint.g, mote_tint.b, memory_mix * mote_strength * (0.30 + 0.55 * pulse))
+		else:
+			sp.texture = mote_texture
+			sp.material = add_mat
+			sp.rotation = 0.0
+			var drift_y := fposmod(base.y - time * float(m.speed), span_y)
+			var drift_x := base.x + sin(time * 0.9 + ph) * float(m.sway)
+			sp.position = Vector2(drift_x, drift_y).round()
+			var twinkle := 0.48 + 0.52 * sin(time * 3.2 + ph * 1.7)
+			sp.scale = Vector2.ONE * (float(m.scale) * (0.85 + 0.25 * twinkle))
+			sp.self_modulate = Color(mote_tint.r, mote_tint.g, mote_tint.b, memory_mix * mote_strength * (0.35 + 0.55 * twinkle))
