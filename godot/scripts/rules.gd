@@ -268,8 +268,8 @@ static func trace_archive_beam(mirrors: Array) -> Dictionary:
 	var mirror_index := {}
 	for i: int in range(ARCHIVE_MIRRORS.size()):
 		mirror_index[ARCHIVE_MIRRORS[i]] = i
-	const DIR_VEC := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
-	const REFLECT := [[3, 2, 1, 0], [1, 0, 3, 2]]
+	var dir_vec: Array[Vector2i] = [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+	var reflect := [[3, 2, 1, 0], [1, 0, 3, 2]]
 	var points: Array[Vector2] = [Vector2(0.0, float(ARCHIVE_START_ROW) + 0.5)]
 	var beads: Array[Vector2i] = []
 	var lit_mirrors: Array[int] = []
@@ -283,17 +283,18 @@ static func trace_archive_beam(mirrors: Array) -> Dictionary:
 				result.hit_lock = true
 				points.append(Vector2(5.0, float(ARCHIVE_EXIT_ROW) + 0.5))
 			else:
-				var prev := Vector2i(x, y) - DIR_VEC[dir]
-				points.append(Vector2(prev.x + 0.5, prev.y + 0.5) + Vector2(DIR_VEC[dir]) * 0.5)
+				var step_v: Vector2i = dir_vec[dir]
+				var prev: Vector2i = Vector2i(x, y) - step_v
+				points.append(Vector2(prev.x + 0.5, prev.y + 0.5) + Vector2(step_v) * 0.5)
 			break
 		var key := "%d,%d,%d" % [x, y, dir]
 		if visited.has(key):
 			break
 		visited[key] = true
-		var ch := ARCHIVE_GRID[y].substr(x, 1)
+		var ch: String = str(ARCHIVE_GRID[y]).substr(x, 1)
 		var center := Vector2(x + 0.5, y + 0.5)
 		if ch == "B":
-			points.append(center - Vector2(DIR_VEC[dir]) * 0.42)
+			points.append(center - Vector2(dir_vec[dir]) * 0.42)
 			break
 		if ch == "T":
 			points.append(center)
@@ -305,13 +306,15 @@ static func trace_archive_beam(mirrors: Array) -> Dictionary:
 		if ch == "P" and pos not in beads:
 			beads.append(pos)
 		elif ch == "M":
-			var mi: int = mirror_index[pos]
+			var mi: int = int(mirror_index[pos])
 			if mi not in lit_mirrors:
 				lit_mirrors.append(mi)
 			var ori := 1 if int(mirrors[mi]) != 0 else 0
-			dir = REFLECT[ori][dir]
-		x += DIR_VEC[dir].x
-		y += DIR_VEC[dir].y
+			var row_ref: Array = reflect[ori]
+			dir = int(row_ref[dir])
+		var next_v: Vector2i = dir_vec[dir]
+		x += next_v.x
+		y += next_v.y
 	result.points = points
 	result.beads = beads
 	result.lit_mirrors = lit_mirrors

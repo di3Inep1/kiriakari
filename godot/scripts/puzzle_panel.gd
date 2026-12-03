@@ -2,7 +2,7 @@ class_name PuzzlePanel
 extends RefCounted
 
 const INITIAL := {"station": [0,0,0,0], "shrine": [],
-	"archive": StoryRules.ARCHIVE_INITIAL, "tower": [0,0,0]}
+	"archive": [1, 0, 0, 1, 1, 0, 1, 0], "tower": [0,0,0]}
 const CLUE := {"station": "date", "shrine": "lanternOrder", "archive": "chronology", "tower": "clockMarks"}
 const SYMBOLS := {"moon": "月", "mountain": "山", "river": "川", "boat": "舟"}
 const LAMP_ORDER := ["boat", "moon", "river", "mountain"]

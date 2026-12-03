@@ -3,7 +3,7 @@ extends Control
 
 signal mirror_toggled(index: int)
 
-var states: Array = StoryRules.ARCHIVE_INITIAL.duplicate()
+var states: Array = []
 var angles: Array[float] = []
 var trace: Dictionary = {}
 var reduced_motion := false
@@ -15,6 +15,8 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(320, 268)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if states.is_empty():
+		states = StoryRules.ARCHIVE_INITIAL.duplicate()
 	angles.clear()
 	for v: Variant in states:
 		angles.append(_target_angle(int(v)))
@@ -45,11 +47,13 @@ func set_states(next_states: Array, animate := true) -> void:
 		elif not is_equal_approx(angles[i], target):
 			if tweens.has(i) and is_instance_valid(tweens[i]):
 				(tweens[i] as Tween).kill()
+			var idx := i
 			var tw := create_tween()
 			tw.tween_method(func(a: float):
-				angles[i] = a
-				queue_redraw(), angles[i], target, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tweens[i] = tw
+				if idx < angles.size():
+					angles[idx] = a
+					queue_redraw(), angles[idx], target, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tweens[idx] = tw
 	trace = StoryRules.trace_archive_beam(states)
 	queue_redraw()
 
@@ -164,7 +168,7 @@ func _draw() -> void:
 		for x: int in range(5):
 			var rect := Rect2(origin + Vector2(x * cell_px, y * cell_px), Vector2(cell_px, cell_px))
 			var inner := rect.grow(-1.5)
-			var ch := StoryRules.ARCHIVE_GRID[y].substr(x, 1)
+			var ch: String = str(StoryRules.ARCHIVE_GRID[y]).substr(x, 1)
 			var bg := Color("#13161b") if (x + y) % 2 == 0 else Color("#101318")
 			draw_rect(inner, bg, true)
 			draw_rect(inner, Color("#352c22"), false, 1.0)
@@ -179,19 +183,19 @@ func _draw() -> void:
 	# Twin Glass Beads (琉璃珠) & Rotatable Copper Mirrors (铜镜) on top of beam
 	for y: int in range(5):
 		for x: int in range(5):
-			var ch := StoryRules.ARCHIVE_GRID[y].substr(x, 1)
+			var ch: String = str(StoryRules.ARCHIVE_GRID[y]).substr(x, 1)
 			var center := origin + Vector2((x + 0.5) * cell_px, (y + 0.5) * cell_px)
 			if ch == "P":
 				_draw_twin_bead(center, cell_px, Vector2i(x, y) in lit_beads, hit_taboo, shimmer)
 			elif ch == "M":
 				var mi := StoryRules.ARCHIVE_MIRRORS.find(Vector2i(x, y))
-				if mi >= 0:
+				if mi >= 0 and mi < angles.size():
 					_draw_mirror(center, cell_px, angles[mi], mi == hover_index, mi in lit_mirrors, hit_taboo)
 
 func _draw_book_stack(rect: Rect2) -> void:
 	var pad := rect.grow(-4.0)
 	var h := pad.size.y / 3.0
-	var cols := [Color("#4a2622"), Color("#273545"), Color("#5d4425")]
+	var cols: Array[Color] = [Color("#4a2622"), Color("#273545"), Color("#5d4425")]
 	for i: int in range(3):
 		var inset := float(i % 2) * 2.0
 		var b_rect := Rect2(pad.position.x + inset, pad.position.y + i * h + 1.0, pad.size.x - inset * 2.0, maxf(4.0, h - 2.0))
