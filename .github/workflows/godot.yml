@@ -187,11 +187,11 @@ jobs:
           ~/godot-bin/godot --headless --path godot --import
           ~/godot-bin/godot --headless --path godot --export-release "Windows Desktop" build/windows/Kiriakari.exe
           cat > godot/build/windows/操作说明.txt <<'EOF'
-          《雾灯町：第十三次钟声》PC 端操作说明
+          《雾灯町：时之茧》PC 端操作说明
           ========================================
           移动：WASD 或 方向键
           调查 / 对话 / 进入 / 继续：E、空格 或 回车（也可鼠标点击）
-          切换引灯（现世 / 回忆）：Q 或 F
+          切换引灯日期：Q / F 轮换，或按数字键 1~5 直接切换已解锁日期
           打开背包：B
           打开手记：J
           暂停 / 返回：Esc
