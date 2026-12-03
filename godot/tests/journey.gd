@@ -597,7 +597,7 @@ func run() -> void:
 	require(game.map.world.has_node("WaterShimmer"), "River loads the tile-masked water effect")
 	game._process(.35)
 	await screenshot("river")
-	inspect("river-saya", false)
+	inspect("river-saya")
 	press("先去桥头看看栞")
 	drain()
 	inspect("river-white-lamp")
