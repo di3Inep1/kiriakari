@@ -28,6 +28,12 @@ func has_other_era_secret(object: Dictionary) -> bool:
 		return true
 	if action == "well" and rules.has("wellBucket") and cur == "0715":
 		return true
+	if action == "well" and rules.flag("rikuMissing") and not rules.flag("rikuFound") and cur != "present":
+		return true
+	if action == "sw-rockslide" and rules.flag("aoiMissing") and not rules.flag("aoiFound") and cur != "present":
+		return true
+	if action == "go-school-broadcast" and "0712" in unlocked and cur != "0712" and rules.flag("somaMissing") and not rules.flag("somaFound"):
+		return true
 	if action == "shrine-hokora" and "0712" in unlocked and cur != "0712" and "shrineTaboo" not in rules.state.clues:
 		return true
 	if action == "archive-index" and "0712" in unlocked and cur != "0712" and "archiveTaboo" not in rules.state.clues:
@@ -38,7 +44,7 @@ func has_other_era_secret(object: Dictionary) -> bool:
 		return true
 	if action == "finale" and "0717" in unlocked and cur != "0717" and rules.can_end("seventeenth"):
 		return true
-	if action == "clockMarks" and rules.can_unlock_0717() and "0717" not in unlocked and cur != "0712":
+	if action == "clockMarks" and rules.can_unlock_0717() and "0717" not in unlocked:
 		return true
 	var clue_id: String = CLUE_ACTIONS.get(action, action)
 	if game.story.clues.has(clue_id) and clue_id not in rules.state.clues:
@@ -68,10 +74,28 @@ func display_name(object: Dictionary) -> String:
 			return object.name
 		"ticket-0716": return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
 		"well":
+			if rules.flag("rikuMissing") and rules.active_era() == "present":
+				return "散发腐臭的现世石井"
 			if rules.active_era() == "0715":
 				return "干涸的石井"
 			if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn"):
 				return "搁着木桶的石井"
+			return object.name
+		"sw-rockslide":
+			if rules.flag("aoiMissing") and rules.active_era() == "present":
+				return "缝底泛着蓝光的落石堆"
+			return object.name
+		"cor-speaker":
+			if rules.flag("somaMissing"):
+				return "滋滋作响的断电广播"
+			return object.name
+		"marks":
+			if "tower" in rules.state.solved and rules.can_unlock_0717() and "0717" not in rules.available_eras():
+				return "藏着夹层残页的守钟讲台"
+			return object.name
+		"tape":
+			if rules.active_era() == "0717":
+				return "倒转的磁带 B 面"
 			return object.name
 		"waiting-bench":
 			if rules.active_era() == "0716" and "photo" not in rules.state.memories:
@@ -93,11 +117,44 @@ func completed(object: Dictionary) -> bool:
 		return "0712" in rules.available_eras() and "shrineTaboo" in rules.state.clues
 	if action == "archive-index":
 		return "archiveTaboo" in rules.state.clues if rules.active_era() == "0712" else (action in rules.state.seen)
+	if action == "well":
+		if rules.flag("rikuMissing") and not rules.flag("rikuFound"):
+			return false
+		return rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn")
+	if action == "sw-rockslide":
+		if rules.flag("aoiMissing") and not rules.flag("aoiFound"):
+			return false
+		return action in rules.state.seen
+	if action == "cor-speaker":
+		if rules.flag("somaMissing") and not rules.flag("somaBroadcastHeard"):
+			return false
+		return action in rules.state.seen
+	if action == "brd-console":
+		if rules.flag("somaMissing") and not rules.flag("somaFound"):
+			return false
+		return action in rules.state.seen
+	if action == "clockMarks":
+		if "tower" in rules.state.solved and rules.can_unlock_0717() and "0717" not in rules.available_eras():
+			return false
+		return "clockMarks" in rules.state.clues
+	if action == "tape":
+		if rules.active_era() == "0717":
+			return rules.flag("tapeBHeard")
+		return "tape" in rules.state.memories
+	if action == "ren":
+		if rules.active_era() == "0717":
+			return rules.flag("renConfessed")
+		return false
+	if action == "inf-records":
+		return "twinMedical" in rules.state.clues
+	if action == "inf-medcab":
+		return rules.flag("tookScissors")
+	if action == "sh-miko-stand":
+		return "shrineRobe" in rules.state.clues
 	return (action in rules.state.memories or action in rules.state.clues
 		or CLUE_ACTIONS.get(action, action) in rules.state.clues or action in rules.state.seen
 		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
 		or rules.flag(COLLECTED.get(action, ""))
-		or (action == "well" and (rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi")))
 		or (action == "paste-table" and (rules.has("ricePaste") or rules.flag("helpedNagi"))))
 
 func interact(object: Dictionary) -> void:
@@ -132,6 +189,48 @@ func interact(object: Dictionary) -> void:
 		trn_aoi()
 	elif action == "trn-soma":
 		trn_soma()
+	elif action == "st-saya":
+		st_saya()
+	elif action == "st-riku":
+		st_riku()
+	elif action == "st-aoi":
+		st_aoi()
+	elif action == "st-soma":
+		st_soma()
+	elif action == "town-saya":
+		town_saya()
+	elif action == "town-riku":
+		town_riku()
+	elif action == "town-aoi":
+		town_aoi()
+	elif action == "town-soma":
+		town_soma()
+	elif action == "shrine-saya":
+		shrine_saya()
+	elif action == "shrine-aoi":
+		shrine_aoi()
+	elif action == "shrine-soma":
+		shrine_soma()
+	elif action == "cor-saya":
+		cor_saya()
+	elif action == "cor-soma":
+		cor_soma()
+	elif action == "river-saya":
+		river_saya()
+	elif action == "sw-rockslide":
+		sw_rockslide(object)
+	elif action == "sh-miko-stand":
+		sh_miko_stand()
+	elif action == "inf-records":
+		inf_records()
+	elif action == "inf-medcab":
+		inf_medcab()
+	elif action == "cor-speaker":
+		cor_speaker()
+	elif action == "brd-console":
+		brd_console()
+	elif action == "clockMarks":
+		clock_marks()
 	elif action == "shrine-hokora":
 		shrine_hokora()
 	elif action == "archive-index":
@@ -350,6 +449,9 @@ func memory(id: String) -> void:
 	if id == "tape" and "archive" not in rules.state.solved:
 		game.note("磁带只传出模糊的雨声。先把散落的记录排回原位，弄清姐姐那一夜去了哪里。")
 		return
+	if id == "tape" and rules.active_era() == "0717":
+		tape_b_0717()
+		return
 	var data: Dictionary = game.story.memories[id]
 	var fresh: bool = id not in rules.state.memories
 	game.talk([["栞" if id == "tape" else "", data.text]], func():
@@ -392,7 +494,12 @@ func ignite() -> void:
 	if result.is_empty():
 		game.map.play_vfx("flame", Vector2(game.from), 1.25)
 		game.map.play_vfx("ring", Vector2(game.from), 1.35, Color(1.0, 0.82, 0.42, 1.0))
-		game.show_cg("ignition")
+		game.show_cg("ignition", func():
+			game.dread_pulse(0.38, 0.85, 0.8, true)
+			game.talk([
+				["", "灯芯轰然燃起的那一刹那，橙红火光倒映在你骤然收缩的瞳孔里——脑海最深处仿佛有一道尘封了七年的门闩，「咔嗒」一声彻底弹开。"],
+				["澪", "……奇怪，刚才那一瞬间，我好像想起了什么很冷的事……不，大概只是火光太刺眼了吧。"]
+			]))
 	else:
 		game.note(result)
 
@@ -466,6 +573,9 @@ func punch_ticket() -> void:
 		game.map.play_vfx("sparkle", Vector2(game.from), 1.25))
 
 func ren() -> void:
+	if rules.active_era() == "0717":
+		ren_0717()
+		return
 	if not rules.flag("lampFound"):
 		if not rules.flag("renMet"):
 			game.talk([
@@ -586,6 +696,29 @@ func basket() -> void:
 func well() -> void:
 	var cur_era := rules.active_era()
 	var is_dry := cur_era == "0715"
+	if rules.flag("rikuMissing"):
+		if cur_era == "present":
+			if not rules.flag("rikuFound"):
+				game.dread_pulse(0.72, 1.35, 1.8, true)
+				game.talk([
+					["", "刚一俯身靠近现世溢满黑水的石井，一阵浓烈刺鼻的腐臭便猛地扑面而来，令人胃里一阵剧烈翻涌。"],
+					["", "漆黑微晃的水面边缘，赫然卡着半截早已被井水泡得发烂的黑色编织带——你强忍恶心将它捞起，带尾系着一枚锈迹斑驳的复古铜质相机挂饰。"],
+					["澪", "……这是陆挂在 DV 机上的相机挂饰！！可他几分钟前还活生生站在这里……为什么这枚铜挂饰上面，会结着泡了整整七年水一样的厚重绿锈？！"]
+				], func():
+					rules.state.flags.rikuFound = true
+					rules.add_unique(rules.state.clues, "paradoxWell")
+					game.changed("线索已记入手记 · 井中七年锈蚀的挂饰")
+					game.show_cg("wellDiscovery"))
+			else:
+				game.note("现世石井里依旧弥漫着挥之不去的腐臭。陆那条泡得发烂、锈迹斑驳的 DV 相机挂饰，怎么也不可能属于今晚刚走散的活人。")
+		elif is_dry:
+			game.dread_pulse(0.52, 1.1, 1.2, true)
+			game.note("七月十五日干涸的枯井深不见底。井口干裂的红泥边缘新添了两道凌乱的拖拽刮痕，俯身朝幽黑的井底张望时，最深处仿佛沉沉压着什么静止不动的重物……")
+		elif cur_era == "0716":
+			game.note("暴雨灌满的石井水面翻涌着暗色涟漪，井水冷得发沉，隐约混着一丝说不清的铁锈味。")
+		else:
+			game.note("七月十二日的石井清澈见底，冷月静静映在水面。那时，这口井里还没有埋进任何秘密。")
+		return
 	if rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn"):
 		game.note("干井底只剩一圈木桶压过的印子。" if is_dry else "旧木桶搁在湿润的井沿上，桶底还在滴水。")
 		return
@@ -958,7 +1091,437 @@ func go_station_from_train() -> void:
 
 func go_school_broadcast() -> void:
 	if rules.active_era() != "0712":
+		if rules.flag("somaMissing") and not rules.flag("somaBroadcastHeard"):
+			play_soma_pa_scare()
+			return
 		game.dread_pulse(0.42, 0.9, 0.8, true)
 		game.note("广播室的铁木门从外部被两根粗木条交错钉死，沉重的生锈铁锁扣在门环上，门缝贴满七年前台风警戒时的发黄封条——从现世或 07·15、07·16 的外部，绝对不可能推开这扇门。\n……若是回到尚未钉封的「07·12」，门外或许还是开着的。")
 		return
 	game.change_zone("school-broadcast")
+
+func st_saya() -> void:
+	if not rules.flag("lantern"):
+		game.talk([
+			["纱夜", "澪，这雨实在太冷了……末班电车竟然连灯都不开就开走了，我们暂时只能先在站台避雨。"],
+			["纱夜", "那个穿旧制服的站务员一直盯着这边，好像认得你似的。你先去西边站房看看有没有线索，我就在这儿看着大家。"]
+		], func():
+			rules.add_unique(rules.state.seen, "st-saya")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "哇，你手里这盏纸灯的光好暖和……可不知为什么，灯火一亮起来，四周的雾气好像变了个样子。"],
+			["纱夜", "等南边检票闸门一开，我们就一起进灯见街看看吧——千万别走散哦。"]
+		], func():
+			rules.add_unique(rules.state.seen, "st-saya")
+			game.changed())
+
+func st_riku() -> void:
+	game.talk([
+		["陆", "镜头特写——停死在 23:59 的老铁钟！这素材剪进灵异合集绝对爆火！"],
+		["陆", "嘿，澪，你别说，我脖子上这枚复古铜相机挂饰刚才进站时一直冰得发凉，估计是山里湿气太重了吧。等出站进村后，我第一个去拍那口老石井！"]
+	], func():
+		rules.add_unique(rules.state.seen, "st-riku")
+		game.changed())
+
+func st_aoi() -> void:
+	game.talk([
+		["葵", "喂喂澪，刚才一瞬间你看见没？！西边候车长椅那边，好像闪过一道穿红白衣服的影子！"],
+		["葵", "跟帖子上说的雾灯神社守灯巫女一模一样哎！等进了村子，我一定要一路拍到山上的月见神社去！"]
+	], func():
+		rules.add_unique(rules.state.seen, "st-aoi")
+		game.changed())
+
+func st_soma() -> void:
+	game.talk([
+		["苍真", "我刚检查过南侧检票闸门和站台时刻表——上面的油墨停在七年前的七月十六日，连铁锁上的锈迹都像是整整七年没动过。"],
+		["苍真", "站务员莲的态度很古怪，而且他刚才叫了你的名字。澪，如果找到办法出站，进去后一定要随时保持联系。"]
+	], func():
+		rules.add_unique(rules.state.seen, "st-soma")
+		game.changed())
+
+func town_saya() -> void:
+	if rules.flag("rikuFound"):
+		game.talk([
+			["纱夜", "陆……陆真的出事了吗？！明明几分钟前他还举着 DV 机跟我们说话，为什么他的挂饰会像泡了七年水一样锈烂在井里……"],
+			["纱夜", "澪，我好怕……我们快点往北边神社去找大家汇合吧，千万别再丢下任何人了。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "整条灯见街空荡荡的，屋檐下的纸灯却像是刚被人点亮过一样……陆跑去南边老石井那边拍素材了，澪，你忙完灯铺的事记得去叫他一声呀。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya")
+			game.changed())
+
+func town_aoi() -> void:
+	if rules.flag("rikuFound"):
+		game.talk([
+			["葵", "开什么玩笑……陆只是去拍一口井怎么就不见了？！一定是那道红白巫女的影子干的！"],
+			["葵", "不行，我得去北边月见神社看看那座怪谈的源头——澪，待会儿神社见！"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-aoi")
+			game.changed())
+	else:
+		game.talk([
+			["葵", "你看北边那条石阶参道，雾气全是从月见神社的方向往下压的！等会儿修好灯铺这边，我就先冲去鸟居那边探路！"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-aoi")
+			game.changed())
+
+func town_soma() -> void:
+	if rules.flag("rikuFound"):
+		game.talk([
+			["苍真", "我刚才仔细看过陆的铜质相机挂饰——那种暗绿色的深层铜锈，就算浸在酸雨里也要整整几年才会长出来。"],
+			["苍真", "一个几分钟前还活着的人，遗物却带着七年的腐朽痕迹……澪，这根本不像普通的灵异事件，倒像是有人在利用『时间差』处理现场。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma")
+			game.changed())
+	else:
+		game.talk([
+			["苍真", "南边两条通往民居的石板巷都被塌方巨石彻底堵死了，石头上的青苔厚得像长了七年。普通人根本不可能绕进去——真不知道这座村子当年到底塌成了什么样。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma")
+			game.changed())
+
+func town_riku() -> void:
+	if not rules.flag("waterDrawn"):
+		game.talk([
+			["陆", "哟，澪！你看这口老石井邪门不邪门——现世里井水漫得黑漆漆一片，我拿 DV 对着井口拍，取景器居然自己闪雪花！"],
+			["陆", "你要是得用这口井打水，可得小心点别滑下去。我先在附近转转，顺便拍拍东边那几间老屋子的窗缝！"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-riku")
+			game.changed())
+		return
+	game.dread_pulse(0.76, 1.35, 2.0, true)
+	var lines := [
+		["陆", "喂、澪，你总算回井边了！你快看我刚才在东屋窗缝里拍到的那张老照片回放——"],
+		["陆", "照片背面明明写着『七年前失踪的姐姐叫栞』，可我把画面放大后怎么觉得不对劲……那个戴着红发卡、动作习惯跟你一模一样的双胞胎姐姐，怎么——"],
+		["", "话音未落，你手中的引灯骤然剧烈明灭！浓雾深处猛地闪过一道惨白的红白巫女残影，朝陆疯狂挥手嘶喊：\n「……别靠近她……快逃……！」"],
+		["", "刺耳的耳鸣瞬间吞没了整条雨巷。视野像被一只冰冷的手猛然掐断，一切声音与画面坠入漆黑的空白——"],
+		["", "……不知过了几秒，冰冷的雨点重新砸在额头上。你喘息着睁开眼，发现自己正独自站在现世的石井旁，陆的身影已经彻底消失在浓雾里。"],
+		["澪", "陆？！……陆你在哪儿？刚才我怎么突然断片了……"],
+		["", "你低头看向湿漉漉的青石板，却愕然发现自己的帆布鞋尖竟沾着一圈干燥发红的裂土泥灰——仿佛方才曾站在干涸裂开的枯井边缘。空气里，隐约飘来一阵从现世井口散出的刺鼻腐臭。"]
+	]
+	var on_line := func(idx: int) -> void:
+		if idx == 2:
+			game.score.play_sfx("whisper")
+			game.map.pulse_shake(2.2)
+		elif idx == 3:
+			game.map.set_dread(0.95, game.instant_cinematics())
+			game.score.set_duck(0.9)
+		elif idx == 4:
+			game.map.set_dread(0.35, game.instant_cinematics())
+			game.score.set_duck(0.25)
+	game.talk(lines, func():
+		game.map.set_dread(0.0, game.instant_cinematics())
+		game.score.set_duck(0.0)
+		rules.state.flags.rikuMissing = true
+		rules.add_unique(rules.state.seen, "town-riku-vanished")
+		game.changed("陆突然失去了踪影……切换回「现世」调查石井看看吧。"), on_line, true)
+
+func shrine_saya() -> void:
+	if rules.flag("aoiFound"):
+		game.talk([
+			["纱夜", "葵也被压在七年前的塌方石头底下了……怎么会这样……陆、葵，一个接一个全都没了……"],
+			["纱夜", "澪，东边那座旧校书库听说还连着废弃校舍，苍真已经往那边去了。求求你，我们快跟过去吧，我不敢一个人待在这里。"]
+		], func():
+			rules.add_unique(rules.state.seen, "shrine-saya")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "神社里的风好冷……石狐的眼睛像一直在跟着我们转一样。葵刚跑去北边拜殿和灯台那边拍视频了，澪，你一定要小心啊。"]
+		], func():
+			rules.add_unique(rules.state.seen, "shrine-saya")
+			game.changed())
+
+func shrine_soma() -> void:
+	if rules.flag("aoiFound"):
+		game.talk([
+			["苍真", "先是陆的挂饰在现世石井里提前锈烂七年，现在葵的手机又被压在七年前长满青苔的塌方巨石底……"],
+			["苍真", "我已经基本确定了，这不是什么诅咒。去东边的旧校书库和荒废校舍吧——那里一定藏着七年前真正发生了什么的原始档案。"]
+		], func():
+			rules.add_unique(rules.state.seen, "shrine-soma")
+			game.changed())
+	else:
+		game.talk([
+			["苍真", "月见神社的绘马在暴雨夜被人恶意改写过。澪，你手里的引灯既然能切回风还没起的日期，就去林边小祠找找没被篡改的记录吧。"]
+		], func():
+			rules.add_unique(rules.state.seen, "shrine-soma")
+			game.changed())
+
+func shrine_aoi() -> void:
+	if "shrine" not in rules.state.solved and not rules.flag("rikuMissing"):
+		game.talk([
+			["葵", "哇，这四盏古旧祭灯台超有氛围！澪，等你把祭灯解开、推开北边拜殿的门，我一定要进去拍个够！"]
+		], func():
+			rules.add_unique(rules.state.seen, "shrine-aoi")
+			game.changed())
+		return
+	game.dread_pulse(0.80, 1.4, 2.2, true)
+	var lines := [
+		["葵", "澪、澪！！你终于过来了！我刚才举着手机拍到那道红白巫女的脸了——你快看这段录像！！"],
+		["葵", "她根本不是来害我们的！录像里她哭着一直冲我摆手，嘴型明明是在说……『快逃，她不是澪』……"],
+		["", "惊慌失措的葵一把攥住你的左手腕。剧烈拉扯下，腕上那条深色编织表带微微滑开半寸，露出一道淡白色的月牙形旧疤。"],
+		["葵", "咦……澪？你左手腕上怎么有疤……等等，你的眼神怎么突然那么冷？！刚才在石井那边，我隐约看见你拉着陆往……"],
+		["", "轰隆——一道刺目的闷雷劈落杉林。眼前的火光与人影瞬间扭曲崩塌，意识再一次被强行拽进毫无声息的漆黑断层——"],
+		["", "……再回过神来时，冷雨依旧哗哗打在神社青苔上。葵已经不见踪影。你低头看去，左手腕的编织表带已被重新系得严丝合缝，唯独指缝间沾着一点潮湿的新鲜碎石粉与青苔。"],
+		["澪", "葵？！……为什么连葵也不见了？我指尖上的泥石粉是从哪儿沾来的……刚才耳边好像听见灯见街南巷那头传来了塌方的闷响……"]
+	]
+	var on_line := func(idx: int) -> void:
+		if idx == 3:
+			game.score.play_sfx("tick")
+			game.map.pulse_shake(1.8)
+		elif idx == 4:
+			game.score.play_sfx("whisper")
+			game.map.set_dread(0.95, game.instant_cinematics())
+			game.score.set_duck(0.92)
+			game.map.pulse_shake(2.6)
+		elif idx == 5:
+			game.map.set_dread(0.32, game.instant_cinematics())
+			game.score.set_duck(0.25)
+	game.talk(lines, func():
+		game.map.set_dread(0.0, game.instant_cinematics())
+		game.score.set_duck(0.0)
+		rules.state.flags.aoiMissing = true
+		rules.add_unique(rules.state.seen, "shrine-aoi-vanished")
+		game.changed("葵失去了踪影……回灯见街切回「现世」检查南巷落石堆吧。"), on_line, true)
+
+func sw_rockslide(object: Dictionary) -> void:
+	var cur_era := rules.active_era()
+	if rules.flag("aoiMissing") and cur_era == "present":
+		if not rules.flag("aoiFound"):
+			game.dread_pulse(0.78, 1.4, 2.0, true)
+			game.talk([
+				["", "你蹲下身贴近那堆覆满七年厚厚青苔的南巷塌方巨石。几吨重的青石最底部的缝隙里，竟透出一抹刺眼的明黄与一束诡异的惨白蓝光。"],
+				["", "指尖颤抖着拨开冰冷的石缝——那是葵发间系着的明黄色缎带，以及她屏幕蛛网般碎裂、仍在微弱发光的智能手机。"],
+				["", "碎裂的屏幕正停在未发送的语音备忘录界面。你按下播放键，电流杂音中爆出山石倾泻的轰鸣，夹杂着葵戛然而止的凄厉尖叫：\n「不要推我——为什么雨突然——！」"],
+				["澪", "……怎么可能？！这堆石头上全都是长了七年的青苔，连人影都塞不进去……除非有人在七年前塌方前的 07·15 把葵留在这条空巷里，让七月十六日的山洪把她永远埋在了七年前！"]
+			], func():
+				rules.state.flags.aoiFound = true
+				rules.add_unique(rules.state.clues, "paradoxRockslide")
+				rules.add_unique(rules.state.seen, "sw-rockslide")
+				game.changed("线索已记入手记 · 七年苔石下的亮屏手机")
+				game.show_cg("rockslideRibbon"))
+		else:
+			game.note("七年前塌方封死的巨石底部，死死压着葵的明黄缎带与碎屏手机。唯有在 07·15 塌方前夕将活人留在这里，才会在现世造出这般不可能的现场。")
+		return
+	var text: String = str(object.get("sceneText", ""))
+	if object.has("eraText") and object.eraText.has(cur_era):
+		text = str(object.eraText[cur_era])
+	game.note(text, func():
+		rules.add_unique(rules.state.seen, "sw-rockslide")
+		game.changed())
+
+func sh_miko_stand() -> void:
+	var fresh: bool = "shrineRobe" not in rules.state.clues
+	if fresh:
+		game.dread_pulse(0.42, 0.9, 0.8, true)
+	game.talk([
+		["", "深漆衣桁上静静挂着一套备用红白巫女服。翻开雪白的领口内衬，用朱红丝线细细绣着一个字——「栞」。"],
+		["澪", "……奇怪，我明明一直以为自己只是普通高中生，可手指触到宽大衣袖的一瞬间，脑海里却把繁复的巫女腰带结法记得一清二楚。"]
+	], func():
+		rules.add_unique(rules.state.clues, "shrineRobe")
+		rules.add_unique(rules.state.seen, "sh-miko-stand")
+		game.changed("线索已记入手记 · 绣着「栞」字的备用巫女服" if fresh else ""))
+
+func inf_records() -> void:
+	var fresh: bool = "twinMedical" not in rules.state.clues
+	game.dread_pulse(0.62, 1.25, 1.4, true)
+	game.talk([
+		["", "翻开七年前旧校保健室泛黄的体检登记簿，两张并排贴在一起的双胞胎建档表赫然映入眼帘：\n「长女 · 栞：左利手，左手腕内侧有一道儿时跌伤的月牙形旧疤。」\n「次女 · 澪：右利手，无外伤疤痕。」"],
+		["澪", "……等等。为什么档案上写着，左腕内侧有月牙旧疤、惯用左手的人，是姐姐「栞」……？"],
+		["", "你下意识按住自己左手腕——深色编织表带严严实实压在皮肤上，底下藏着的那道淡白月牙旧疤，此刻冷得像一块寒冰。"]
+	], func():
+		rules.add_unique(rules.state.clues, "twinMedical")
+		rules.add_unique(rules.state.seen, "inf-records")
+		game.changed("线索已记入手记 · 双子体检登记簿" if fresh else "")
+		game.map.play_vfx("sparkle", Vector2(game.from), 1.15))
+
+func inf_medcab() -> void:
+	if rules.flag("tookScissors"):
+		game.note("玻璃药柜下层的金属托盘空了一格，器械清单上的「医用长剪 ×1」不知所踪。左手衣袖里，隐约传来一阵说不清的冰凉垂坠感。")
+		return
+	game.dread_pulse(0.45, 0.95, 0.9, true)
+	game.talk([
+		["", "发黄的铁皮玻璃药柜微微敞开。上层整齐摆着褐色药瓶与旧绷带，下层金属托盘里却空出一格——器械清点单上写着「医用长剪 ×1」，托盘里只剩一道像是刚被取走不久的干净灰印。"],
+		["", "恍惚间，脑海最深处掠过半句冷得发麻的念头：「夜里太黑了……袖口里藏一把防身的东西，才安心。」等你回过神，指尖却早已缩回了宽大的校服袖口里。"]
+	], func():
+		rules.state.flags.tookScissors = true
+		rules.add_unique(rules.state.seen, "inf-medcab")
+		game.changed())
+
+func cor_saya() -> void:
+	if rules.flag("somaFound"):
+		game.talk([
+			["纱夜", "连苍真也……明明走廊里的广播线早就被剪断了，刚才喇叭里怎么会传出苍真拍门求救的声音……"],
+			["纱夜", "澪，我们别再待在阴森森的校舍里了！去钟楼把停住的钟修好，快点离开雾灯町吧……"]
+		], func():
+			rules.add_unique(rules.state.seen, "cor-saya")
+			game.changed())
+	elif rules.flag("somaMissing"):
+		game.talk([
+			["纱夜", "咦？苍真刚才明明就站在广播室门口呀，怎么一眨眼就不见了？澪，你有没有听见走廊头顶的广播喇叭在滋滋响？"]
+		], func():
+			rules.add_unique(rules.state.seen, "cor-saya")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "废弃校舍里又冷又暗……苍真正在前面检查那扇被木条钉死的广播室大门。澪，你先进教室和保健室看看有没有七年前的记录，我就在走廊等你。"]
+		], func():
+			rules.add_unique(rules.state.seen, "cor-saya")
+			game.changed())
+
+func cor_soma() -> void:
+	if "twinMedical" not in rules.state.clues and "archive" not in rules.state.solved:
+		game.talk([
+			["苍真", "你看东头那扇广播室门——粗木条和生锈大锁全是从外面钉死的，封条日期停在七年前的台风警戒日。"],
+			["苍真", "我总觉得七年前的双子失踪案有巨大隐情。澪，你先进 1-A 旧教室和中间的保健室翻翻原始资料，拿到线索后我们在这里核对。"]
+		], func():
+			rules.add_unique(rules.state.seen, "cor-soma")
+			game.changed())
+		return
+	game.dread_pulse(0.86, 1.5, 2.4, true)
+	var lines := [
+		["苍真", "……你把保健室的双子体检登记簿拿出来了。让我看看——「长女 · 栞：左利手，左腕内侧月牙旧疤；次女 · 澪：右利手，无疤」。"],
+		["苍真", "原来如此……一切全都对上了。枯井里七年锈蚀的相机挂饰、七年苔石底亮屏的手机……没有任何鬼怪能把活人塞进七年前的泥土与巨石底下。"],
+		["苍真", "唯一能带着活人跨越七年日期、制造出完美不在场证明的人，只有提着那盏引灯的你——"],
+		["苍真", "……栞。你根本没有失忆，对吧？从你在站房里用左手点亮引灯的那一刻起，你就全都想起来了！"],
+		["", "啪！！头顶的老旧白炽灯骤然炸裂成一片刺耳电花，整条废弃长廊瞬间坠入伸手不见五指的死寂黑暗——"],
+		["", "……短暂而沉重的空白过后，清冷的雨雾重新浮现。走廊里空荡荡的，苍真消失得无影无踪，只剩东侧被木条死死钉封的广播室门外，飘着一丝仿佛刚散去的铁锈尘味。"]
+	]
+	var on_line := func(idx: int) -> void:
+		if idx == 3:
+			game.score.play_sfx("tick")
+			game.map.pulse_shake(2.0)
+		elif idx == 4:
+			game.score.play_sfx("whisper")
+			game.map.set_dread(0.98, game.instant_cinematics())
+			game.score.set_duck(0.95)
+			game.map.pulse_shake(2.8)
+		elif idx == 5:
+			game.map.set_dread(0.35, game.instant_cinematics())
+			game.score.set_duck(0.25)
+	game.talk(lines, func():
+		game.map.set_dread(0.0, game.instant_cinematics())
+		game.score.set_duck(0.0)
+		rules.state.flags.somaMissing = true
+		rules.add_unique(rules.state.seen, "cor-soma-vanished")
+		game.changed("苍真突然消失了……头顶早已被剪断电源的走廊广播喇叭竟发出了刺耳电流声！"), on_line, true)
+
+func play_soma_pa_scare() -> void:
+	game.dread_pulse(0.88, 1.5, 2.4, true)
+	game.talk([
+		["", "滋——！！早已被剪断电源线的走廊广播喇叭骤然爆出一声刺破耳膜的啸叫！紧接着，厚重铁木门后传出疯狂捶打木板的闷响——"],
+		["苍真", "「咳、外面被钉死了！！木条全是从外面钉死的……纱夜快跑！！千万别相信『澪』——她才是……！！」"],
+		["", "咔哒一声，失真的惨叫与拍门声戛然而止，走廊重新落回死一般的寂静。"],
+		["澪", "……苍真被关在广播室里面？！可现世、07·15 和 07·16 的木门全都是从外面钉死的——只有切回尚未封门的「07·12」，才能推开那扇门！"]
+	], func():
+		rules.state.flags.somaBroadcastHeard = true
+		rules.add_unique(rules.state.seen, "cor-speaker")
+		game.changed("切回「07·12」推开东侧广播室木门看看吧。"))
+
+func cor_speaker() -> void:
+	if rules.flag("somaMissing"):
+		play_soma_pa_scare()
+		return
+	game.note("墙上的老式摆钟早已停在 23:59。旁边的校园广播喇叭积满厚灰，电源线早就被剪断了——可贴近时，听筒深处仿佛还在极轻地滋滋作响。", func():
+		rules.add_unique(rules.state.seen, "cor-speaker")
+		game.changed())
+
+func brd_console() -> void:
+	if rules.flag("somaMissing"):
+		if not rules.flag("somaFound"):
+			game.dread_pulse(0.76, 1.35, 1.8, true)
+			game.talk([
+				["", "推开 07·12 尚未钉封的广播室大门，老旧的校园总控台静静立在窗下。那盏鲜红的 ON-AIR 录音灯仍在微弱发烫。"],
+				["", "卡座调音台旁，竟孤零零躺着苍真摔碎镜片的细框眼镜，以及他那本边角沾满木屑的袖珍笔记——最后一页字迹潦草得近乎绝望：\n「门外听见钉木条的声音了……凶手不是鬼，只有提着引灯的人能把活人关进七年前。如果有人在 07·12 推开这扇门，去钟楼讲台查 07·17——」"],
+				["澪", "……苍真的眼镜和笔记，为什么会留在七年前七月十二日的广播室里……？"]
+			], func():
+				rules.state.flags.somaFound = true
+				rules.add_unique(rules.state.clues, "paradoxBroadcast")
+				rules.add_unique(rules.state.seen, "brd-console")
+				game.changed("线索已记入手记 · 红灯密室的碎眼镜")
+				game.show_cg("broadcastSeal"))
+		else:
+			game.note("07·12 广播室总控台的红灯依旧微亮。苍真碎裂的细框眼镜与那句「去钟楼讲台查 07·17」的绝笔，像一把冰冷的钥匙插进了所有谜团的正中央。")
+		return
+	game.note("老式卡座调音台上落满薄灰，鹅颈话筒旁的录音红灯在暗处幽幽亮着一点微光。若不是在 07·12 尚未封门的时刻推开这扇门，门外那道七年前的木条与锈锁根本不可能从外部打开。", func():
+		rules.add_unique(rules.state.seen, "brd-console")
+		game.changed())
+
+func clock_marks() -> void:
+	if "clockMarks" not in rules.state.clues:
+		clue("clockMarks")
+		return
+	if "tower" not in rules.state.solved:
+		clue("clockMarks")
+		return
+	if "0717" in rules.available_eras():
+		game.note("夹层中的七月十七日残页已记入手记，引灯已铭刻隐藏的第五道绯红刻度「07·17 · 被抹去的凌晨」。\n试着切至 07·17，前往旧校书库收听磁带 B 面，再回雾灯车站向莲当面对质吧。")
+		return
+	var missing := rules.missing_for_0717()
+	if not missing.is_empty():
+		game.note("钟楼重新转动后，守钟讲台羊皮封底的暗格微微松动，仿佛还压着一页被撕去的秘密记录。\n似乎还差几块拼图才能看穿那道被抹去的刻度：\n· " + "\n· ".join(missing))
+		return
+	game.dread_pulse(0.84, 1.45, 2.0, true)
+	game.talk([
+		["", "随着十三刻钟楼重新转动，守钟讲台羊皮手记封底的暗格悄然弹开——里面藏着一张被刻意撕下、边缘浸着暗红水渍的记录残页。"],
+		["", "残页顶端清晰写着被整个雾灯町抹去的日期：「七月十七日 · 凌晨 00:15」——\n「山洪退去，十岁双生女童仅余便服一人独自走出站台，左手紧攥引灯。红白巫女服失于钟楼与书库之间；南巷与旧校广播室已封。」"],
+		["", "指尖触碰残页的瞬间，怀中的引灯发出一声低沉颤栗的嗡鸣——灯芯最内侧竟缓缓渗出一道殷红如血的第五刻度：「07·17 · 被抹去的凌晨」。"],
+		["澪", "七月十七日凌晨……怪谈表象背后的所有答案，都藏在那个被抹去的凌晨里。去 07·17 的旧校书库翻出磁带 B 面，再回雾灯车站找莲问清楚！"]
+	], func():
+		rules.unlock_era("0717")
+		rules.state.flags.seventeenthUnlocked = true
+		rules.add_unique(rules.state.clues, "towerLockEvidence")
+		game.score.play_sfx("era")
+		game.changed("引灯铭刻隐藏刻度 · 07·17 被抹去的凌晨")
+		game.map.play_vfx("ring", Vector2(game.from), 1.75, Color(0.96, 0.40, 0.48, 1.0))
+		game.map.play_vfx("sparkle", Vector2(game.from), 1.35, Color(1.0, 0.62, 0.68, 1.0)))
+
+func tape_b_0717() -> void:
+	var fresh: bool = not rules.flag("tapeBHeard")
+	game.dread_pulse(0.82, 1.4, 2.0, true)
+	game.talk([
+		["", "绯雾停滞的 07·17 凌晨，你将旧录音机里的磁带翻至从未播放过的 B 面，按下倒带与播放键。"],
+		["", "沙沙雨声里，传出一个十岁女孩温柔却略显急促的哄劝声——那是长女「栞」的声音：\n「妹妹乖，姐姐肚子突然好痛，你先穿上这套红白巫女服替我留在钟楼敲最后一声好不好？我就去去就回……」"],
+		["", "紧接着，「哐当」一声沉重的铁栓自门外死死扣上！随后爆出另一名十岁女孩惊恐拍门、几乎撕裂嗓音的哭喊——那是真正的妹妹「澪」：\n「姐姐？门怎么从外面锁上了！水涨进来了——栞！！不要把我一个人关在里面！！救命——！！」"],
+		["", "漫长而冰冷的雨声淹没了最后一声抽泣。磁带转到尽头，「咔嗒」弹起。真正死在七年前红白巫女服里的，从来都不是姐姐「栞」。"]
+	], func():
+		rules.state.flags.tapeBHeard = true
+		rules.add_unique(rules.state.clues, "tapeBTruth")
+		game.changed("线索已记入手记 · 磁带 B 面 · 门外的插销" if fresh else "")
+		game.map.play_vfx("ring", Vector2(game.from), 1.5, Color(0.96, 0.42, 0.50, 1.0)))
+
+func ren_0717() -> void:
+	var fresh: bool = not rules.flag("renConfessed")
+	game.dread_pulse(0.75, 1.35, 1.8, true)
+	game.talk([
+		["莲", "……别再演了，栞。七月十七日凌晨 00:15，雾气退开的时候，我就在这座站台上。"],
+		["莲", "山洪退去后第一个走上站台的女孩穿着妹妹的便服，左手紧紧攥着这盏引灯，神情冷静得可怕——你伸手接热茶时，我清清楚楚看见了你左手腕内侧那道月牙形旧疤。"],
+		["莲", "那时我就已经认出，活着逃出来的人不是澪，而是本该穿着红白巫女服留在钟楼里的长女「栞」。可你哭着说妹妹落了水、自己吓得什么都记不清了，我因为怯懦，竟替你瞒了整整七年……"],
+		["莲", "我以为你会替妹妹好好活下去……可今晚，为了保住这个谎言，你连自己的同学都没放过吗？！去渡灯桥吧，纱夜还在桥上等你。"]
+	], func():
+		rules.state.flags.renConfessed = true
+		rules.add_unique(rules.state.clues, "renTruth")
+		game.changed("线索已记入手记 · 站务员的七年缄默" if fresh else "")
+		game.map.play_vfx("ring", Vector2(game.from), 1.5, Color(0.96, 0.42, 0.50, 1.0)))
+
+func river_saya() -> void:
+	if rules.can_end("seventeenth"):
+		game.talk([
+			["纱夜", "澪！你总算过来了……我刚才把一路捡到的碎纸和苍真留下的线索全都对了一遍，手一直在抖……"],
+			["纱夜", "井里的锈挂饰、石底的手机、钉死的广播室……我终于想明白了！澪，你要听我说吗？", [
+				["听纱夜说完（触发真结局 · 破茧）", func(): game.play_true_ending_cutscene()],
+				["先去桥头看看栞", func(): pass]
+			]]
+		], func():
+			rules.add_unique(rules.state.seen, "river-saya")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "陆、葵、苍真全都不见了……澪，这座村子一定是被诅咒了。雾终于散开了，求求你快点结束这一切，牵着我坐上始发列车逃出去吧……"],
+			["纱夜", "只要我们俩能平安离开这里，不管别人问什么，我都会替你作证这里有多可怕……"]
+		], func():
+			rules.add_unique(rules.state.seen, "river-saya")
+			game.changed())

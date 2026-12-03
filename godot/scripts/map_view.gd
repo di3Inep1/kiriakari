@@ -576,6 +576,8 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			continue
 		if asset.has("hideWhenFlag") and rules.flag(str(asset.hideWhenFlag)):
 			continue
+		if asset.has("showWhenFlag") and not rules.flag(str(asset.showWhenFlag)):
+			continue
 		if asset.has("hideWhenMemory") and str(asset.hideWhenMemory) in state.memories:
 			continue
 		var variant: bool = (rules.flag(asset.get("clearFlag", "")) or asset.get("solved", "") in state.solved

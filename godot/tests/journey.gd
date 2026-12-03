@@ -408,6 +408,15 @@ func run() -> void:
 	inspect("well")
 	require(rules.has("waterJar") and not rules.has("wellBucket") and rules.flag("waterDrawn"),
 		"Using the 07·15 wooden bucket in 07·16 draws rainwater into waterJar and sets the bucket on the rim")
+	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku beside the well -> blackout -> inspect Present well!
+	inspect("town-riku")
+	require(rules.flag("rikuMissing") and not rules.visible_object(object("town-riku")),
+		"Talking to Riku after drawing water triggers Murder 1 blackout and removes Riku from town")
+	game.select_era("present")
+	inspect("well")
+	require(rules.flag("rikuFound") and "paradoxWell" in rules.state.clues and "cg-wellDiscovery" in rules.state.seen,
+		"Inspecting the brimming Present well reveals Riku's 7-year rusted camera strap and plays cg-well-discovery")
+	game.select_era("0716")
 	inspect("go-town-workshop")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 2 town-workshop renders via native Godot 4.7 TileMapLayer nodes")
@@ -458,16 +467,26 @@ func run() -> void:
 	inspect("go-shrine-hall")
 	require(rules.state.zone == "shrine-hall", "Can enter the new Moonview Shrine inner hall")
 	inspect("sh-miko-stand")
+	require("shrineRobe" in rules.state.clues, "Inspecting inner shrine miko robe records Shiori embroidered clue")
 	inspect("go-shrine")
+	# Stage 2 Murder 2 (Aoi): talk to Aoi after solving shrine -> blackout -> inspect Present town sw-rockslide!
+	inspect("shrine-aoi")
+	require(rules.flag("aoiMissing") and not rules.visible_object(object("shrine-aoi")),
+		"Talking to Aoi at shrine triggers Murder 2 blackout and removes Aoi")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
 		"Returning from shrine arrives at the north Torii entrance [18,4]")
+	game.select_era("present")
+	inspect("sw-rockslide")
+	require(rules.flag("aoiFound") and "paradoxRockslide" in rules.state.clues and "cg-rockslideRibbon" in rules.state.seen,
+		"Inspecting Present sw-rockslide uncovers Aoi's ribbon & glowing phone under 7-year mossy boulders")
+	game.select_era("0712")
 	inspect("go-archive")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 4 archive renders via native Godot 4.7 TileMapLayer nodes")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor Chapter 4 archive disables outdoor rain shader")
-	# Verify expanded 4-room abandoned old school wing (corridor, 1-A classroom, infirmary, 07·12-only broadcast room)
+	# Verify expanded 4-room abandoned old school wing + Murder 3 (Soma) + missing medical scissors!
 	inspect("go-school-corridor")
 	require(rules.state.zone == "school-corridor", "Can step west from archive into the abandoned school corridor")
 	inspect("go-school-classroom")
@@ -475,14 +494,24 @@ func run() -> void:
 	inspect("go-school-corridor")
 	inspect("go-school-infirmary")
 	inspect("inf-records")
+	require("twinMedical" in rules.state.clues, "Infirmary twin medical chart records Shiori's left-handed crescent scar")
+	inspect("inf-medcab")
+	require(rules.flag("tookScissors"), "Inspecting infirmary medicine cabinet quietly triggers tookScissors")
 	inspect("go-school-corridor")
+	inspect("cor-soma")
+	require(rules.flag("somaMissing") and not rules.visible_object(object("cor-soma")),
+		"Confronting Soma with twin medical chart triggers Murder 3 blackout and removes Soma")
 	game.select_era("present")
+	inspect("cor-speaker")
+	require(rules.flag("somaBroadcastHeard"), "Dead hallway PA speaker blasts Soma's frantic plea from inside sealed broadcast room")
 	inspect("go-school-broadcast")
 	require(rules.state.zone == "school-corridor", "Broadcast room stays nailed shut with 7-year seals in Present")
 	game.select_era("0712")
 	inspect("go-school-broadcast")
 	require(rules.state.zone == "school-broadcast", "Switching to 07·12 opens the unsealed school broadcast room")
 	inspect("brd-console")
+	require(rules.flag("somaFound") and "paradoxBroadcast" in rules.state.clues and "cg-broadcastSeal" in rules.state.seen,
+		"Inspecting 07·12 broadcast console uncovers Soma's cracked glasses & notebook and plays cg-broadcast-seal")
 	inspect("go-school-corridor")
 	inspect("go-archive")
 	# In 07·12 archive, north index board reveals Shiori's 4-day-early taboo borrowing card!
@@ -542,25 +571,52 @@ func run() -> void:
 	await screenshot("tower-mechanism")
 	press("确认")
 	drain()
+	# Stage 3 Hidden 07·17 Era Unlock at clocktower lectern!
+	require(rules.can_unlock_0717(), "All Stage 2 paradox clues & medical records satisfy 07·17 unlock criteria")
+	inspect("clockMarks")
+	require("0717" in rules.available_eras() and game.hud.era_row.get_child_count() == 5
+		and "towerLockEvidence" in rules.state.clues,
+		"Re-inspecting tower lectern after solving clockwork unlocks hidden 5th era (07·17)")
+	game.select_era_index(4)
+	require(rules.active_era() == "0717", "Selecting era index 4 tunes Guide Lantern straight to hidden 07·17 crimson dawn")
+	# Investigate 07·17 Archive Side-B recording & 07·17 Station Ren confession!
+	inspect("go-tower-trail")
+	inspect("go-archive")
+	inspect("tape")
+	require(rules.flag("tapeBHeard") and "tapeBTruth" in rules.state.clues,
+		"Playing Archive tape in 07·17 reveals Side-B twin-swap recording")
+	inspect("go-town")
+	inspect("go-station")
+	inspect("ren")
+	require(rules.flag("renConfessed") and "renTruth" in rules.state.clues,
+		"Confronting Ren in 07·17 triggers his 7-year confession")
+	inspect("go-town")
 	inspect("go-river")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 6 river finale renders via native Godot 4.7 TileMapLayer nodes")
 	require(game.map.world.has_node("WaterShimmer"), "River loads the tile-masked water effect")
 	game._process(.35)
 	await screenshot("river")
+	inspect("river-saya", false)
+	press("先去桥头看看栞")
+	drain()
 	inspect("river-white-lamp")
 	inspect("river-mio-lantern")
 	inspect("names")
 	inspect("river-mio-lantern")
 	inspect("finale")
-	require(rules.missing_for_dawn().is_empty(), "All four memories and three promises are reachable")
+	require(rules.missing_for_dawn().is_empty() and rules.can_end("seventeenth"),
+		"All four memories, three promises, and hidden 07·17 true ending are reachable")
 	for choice: String in [
-		"带着信，登上始发列车", "接过引灯，留下来守住今夜",
-		"打碎钟芯，结束被困住的时间", "叫出她的名字，让所有灯一起渡河"
+		"牵起纱夜的手，登上始发列车", "接过引灯，留下来守住今夜",
+		"打碎钟芯，结束被困住的时间", "叫出她的名字，让所有灯一起渡河",
+		"撕开时之茧，面对 07·17 的真相"
 	]:
 		press(choice)
+		drain()
 		press("回到最后的选择")
-	require(game.gallery.size() == 4, "All four endings can be collected and rewound")
+	require(game.gallery.size() == 5 and "cg-escapeWitness" in rules.state.seen and "cg-trueEnding" in rules.state.seen,
+		"All five endings (including True Ending V cutscene + CGs) can be collected and rewound")
 	var saved: Variant = game.load_json(game.SAVE_PATH)
 	var reloaded := StoryRules.new(rules.maps)
 	require(reloaded.restore(saved) and reloaded.state.solved == StoryRules.PUZZLES, "Autosave restores chapter progression")
@@ -632,16 +688,17 @@ func verify_all_zones_reachability() -> void:
 	probe.state.flags.lantern = true
 	probe.unlock_era("0715")
 	probe.unlock_era("0712")
+	probe.unlock_era("0717")
 	probe.state.solved = StoryRules.PUZZLES.duplicate()
 	var checked := 0
-	var all_eras := ["present", "0716", "0715", "0712"]
+	var all_eras := ["present", "0716", "0715", "0712", "0717"]
 	for zone_id: String in game.story.zones:
 		probe.state.zone = zone_id
 		probe.state.player = rules.maps[zone_id].spawn.duplicate()
 		require(probe.is_open(zone_id, StoryRules.cell(probe.state.player)),
 			"Spawn tile is walkable in " + zone_id)
 		for obj: Dictionary in game.story.zones[zone_id].objects:
-			var eras_to_check: Array = obj.eras if obj.has("eras") else ([str(obj.phase)] if obj.get("phase", "") == "present" else (["0716", "0715", "0712"] if obj.get("phase", "") == "echo" else all_eras))
+			var eras_to_check: Array = obj.eras if obj.has("eras") else ([str(obj.phase)] if obj.get("phase", "") == "present" else (["0716", "0715", "0712", "0717"] if obj.get("phase", "") == "echo" else all_eras))
 			var any_visible := false
 			var reachable := false
 			for era_name: String in eras_to_check:
@@ -776,8 +833,8 @@ func verify_backup(saved: Dictionary) -> void:
 	var incoming: Dictionary = game.profile.parse_text(text)
 	var serialized_save: Variant = JSON.parse_string(JSON.stringify(saved))
 	require(not incoming.is_empty() and incoming.journey == serialized_save
-		and incoming.bookmark == serialized_save and incoming.endings.size() == 4,
-		"Portable backup contains both saves and all four endings")
+		and incoming.bookmark == serialized_save and incoming.endings.size() == 5,
+		"Portable backup contains both saves and all five endings")
 	if incoming.is_empty():
 		return
 	require(game.profile.parse_text('{"format":"something-else"}').is_empty(), "Rejects unrelated clipboard content")
@@ -787,7 +844,7 @@ func verify_backup(saved: Dictionary) -> void:
 	game.confirm_backup_import(incoming)
 	press("确认恢复")
 	var restarted := PlayerProfile.new(rules.maps)
-	require(restarted.data.journey.zone == "station-office" and restarted.data.endings.size() == 4,
+	require(restarted.data.journey.zone == "station-office" and restarted.data.endings.size() == 5,
 		"Restoring a backup replaces progress and keeps collected endings")
 
 func touch(at: Vector2, index: int, down: bool) -> void:

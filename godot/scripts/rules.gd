@@ -114,6 +114,8 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 			blocked = check_phase == str(gate.phase)
 		elif gate.has("puzzle"):
 			blocked = gate.puzzle not in state.solved
+		elif gate.has("untilFlag"):
+			blocked = not flag(str(gate.untilFlag))
 		if blocked:
 			for pair: Array in gate.cells:
 				if tile == cell(pair):
@@ -128,7 +130,9 @@ func visible_object(object: Dictionary) -> bool:
 		return false
 	return ((not object.has("requiresSolved") or object.requiresSolved in state.solved)
 		and (not object.has("hideWhenSolved") or object.hideWhenSolved not in state.solved)
-		and (not object.has("hideWhenMemory") or object.hideWhenMemory not in state.memories))
+		and (not object.has("hideWhenMemory") or object.hideWhenMemory not in state.memories)
+		and (not object.has("hideWhenFlag") or not flag(str(object.hideWhenFlag)))
+		and (not object.has("showWhenFlag") or flag(str(object.showWhenFlag))))
 
 func front_cell() -> Vector2i:
 	return cell(state.player) + DIRECTIONS[int(state.facing)]
@@ -208,15 +212,31 @@ func missing_for_dawn() -> Array[String]:
 			missing.append(DAWN_FLAGS[key])
 	return missing
 
+func missing_for_0717() -> Array[String]:
+	var missing: Array[String] = []
+	if "tower" not in state.solved:
+		missing.append("让十三刻钟楼重新转动")
+	if "paradoxWell" not in state.clues:
+		missing.append("调查灯见街石井里的异常挂饰")
+	if "paradoxRockslide" not in state.clues:
+		missing.append("调查南巷七年苔石下的亮屏手机")
+	if "paradoxBroadcast" not in state.clues:
+		missing.append("在 07·12 推开旧校广播室寻找苍真的遗物")
+	if "twinMedical" not in state.clues:
+		missing.append("在旧校保健室翻阅双子体检登记簿")
+	if "shrineTaboo" not in state.clues:
+		missing.append("在 07·12 神社林边小祠找到旧忌记录")
+	if "archiveTaboo" not in state.clues:
+		missing.append("在 07·12 旧校书库索引柜找到借阅卡")
+	return missing
+
 func can_unlock_0717() -> bool:
-	return ("tower" in state.solved
-		and "shrineTaboo" in state.clues
-		and "archiveTaboo" in state.clues)
+	return missing_for_0717().is_empty()
 
 func missing_for_seventeenth() -> Array[String]:
 	var missing: Array[String] = []
 	if "0717" not in available_eras():
-		missing.append("在钟楼解开隐藏的 07·17 刻度")
+		missing.append("查明三起跨时空异常与双子体检档后，在钟楼讲台解开 07·17 刻度")
 	if not flag("tapeBHeard"):
 		missing.append("在 07·17 的旧校书库收听磁带 B 面")
 	if not flag("renConfessed"):
@@ -248,10 +268,14 @@ func objective() -> String:
 	match state.solved.size():
 		0:
 			return "想办法通过南侧检票闸门。"
-		1: return "灯见街北面是月见神社。去看看那里的祭灯台与旧物吧。"
-		2: return "灯见街东面是旧校书库。那一夜的记录，也许还留在里面。"
+		1: return "灯见街北面是月见神社。去看看那里的祭灯台、石井与同伴吧。"
+		2: return "灯见街东面是旧校书库与荒废校舍。那一夜的记录，也许还留在里面。"
 		3: return "书库东侧有通往十三刻钟楼的小径。去看看停摆的钟芯吧。"
-	return "雾正在散去。沿渡灯桥去见栞——作出选择前，还可以回去补齐旧事。"
+	if "0717" in available_eras():
+		if not flag("tapeBHeard") or not flag("renConfessed"):
+			return "已铭刻隐藏刻度 07·17。去 07·17 的旧校书库听磁带 B 面，并回雾灯车站向莲对质。"
+		return "07·17 的全部真相已浮现。前往渡灯桥，与纱夜和桥头的影子了结一切。"
+	return "雾正在散去。沿渡灯桥去见纱夜与栞——作出选择前，也可以回钟楼讲台追查隐藏的 07·17 刻度。"
 
 func restore(raw: Variant) -> bool:
 	if not raw is Dictionary or raw.get("version") != 1:

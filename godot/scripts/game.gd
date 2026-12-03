@@ -16,7 +16,12 @@ const CG := {
 	"photo": ["长椅上的约定", "cg-sisters-platform", "如果迷了路，就在原地等我。"],
 	"crane": ["纸鹤的愿望", "cg-crane-wish", "那时，她说的以后，也包括她自己。"],
 	"shrine": ["归舟之歌", "cg-shrine-promise", "不着急，先护住这一点火。"],
-	"tape": ["没说完的春天", "cg-archive-confession", "我不是不怕。我也想活着看你长大。"]
+	"tape": ["没说完的春天", "cg-archive-confession", "我不是不怕。我也想活着看你长大。"],
+	"wellDiscovery": ["溢满水井的异物", "cg-well-discovery", "明明只是刚走散不久的同伴，挂饰却像已在冷井深处泡了整整七年。"],
+	"rockslideRibbon": ["七年苔石下的缎带", "cg-rockslide-ribbon", "七年前塌方封死的巨石缝底，亮着一束不该属于过去的手机蓝光。"],
+	"broadcastSeal": ["红灯未熄的密室", "cg-broadcast-seal", "七年前便从外面钉死的广播室里，留着今晚刚碎裂的眼镜与未写完的笔记。"],
+	"escapeWitness": ["幸存者的证词", "cg-escape-witness", "晨雾散去，瑟瑟发抖的幸存者紧紧挽着你的手臂——再也不会有人怀疑这个结局了。"],
+	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "「别回头，纱夜。这一晚的秘密，就永远留在这里吧。」"]
 }
 const LOCKS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const KEYS := [KEY_S, KEY_A, KEY_D, KEY_W]
@@ -487,6 +492,7 @@ func _input(event: InputEvent) -> void:
 		KEY_2: select_era_index(1)
 		KEY_3: select_era_index(2)
 		KEY_4: select_era_index(3)
+		KEY_5: select_era_index(4)
 		KEY_B: on_action("bag")
 		KEY_J: on_action("journal")
 
@@ -583,7 +589,14 @@ func change_zone(id: String) -> void:
 		rules.state.player = arriving.spawn.duplicate()
 	var default_facing := 3 if arriving.has("parent") else 0
 	rules.state.facing = int(arrival_facing.get(previous_id, default_facing))
-	if id == "tower":
+	if id == "town":
+		rules.state.flags.townReached = true
+	elif id == "shrine":
+		rules.state.flags.shrineReached = true
+	elif id == "archive":
+		rules.state.flags.archiveReached = true
+	elif id == "tower":
+		rules.state.flags.towerReached = true
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()
 	hud.close()
@@ -637,6 +650,9 @@ func select_era(target_era: String) -> void:
 		elif cur_era == "0712":
 			ring_col = Color(0.88, 0.86, 1.0, 1.0)
 			spark_col = Color(0.96, 0.86, 0.94, 1.0)
+		elif cur_era == "0717":
+			ring_col = Color(0.96, 0.44, 0.52, 1.0)
+			spark_col = Color(1.0, 0.62, 0.68, 1.0)
 		map.play_vfx("ring", Vector2(from), 1.55, ring_col)
 		map.play_vfx("sparkle", Vector2(from), 1.15, spark_col)
 		if sitting and rules.state.zone == "station":
@@ -864,19 +880,71 @@ func show_pause() -> void:
 	hud.option("返回标题", show_home)
 
 func finale() -> void:
-	talk([["栞", "第十三声钟响起的时候，这个夜晚就要结束了。\n澪，你想把明天，留成什么样子？"]], show_choices)
+	if rules.can_end("seventeenth"):
+		talk([
+			["栞", "第十三声钟响了。可你手里握着的，早已不再是当年那个妹妹的秘密了。"],
+			["", "绯红晨雾在桥面缓缓停滞。身后传来纱夜急促而发颤的脚步声——这一晚的「时之茧」，该在天亮前收口了。"]
+		], show_choices)
+	else:
+		talk([["栞", "第十三声钟响起的时候，这个夜晚就要结束了。\n澪，你想把明天，留成什么样子？"]], show_choices)
 
 func show_choices() -> void:
 	hud.panel("天亮以前的选择")
 	for pair: Array in [
-		["departure", "带着信，登上始发列车"], ["keeper", "接过引灯，留下来守住今夜"],
-		["nameless", "打碎钟芯，结束被困住的时间"], ["dawn", "叫出她的名字，让所有灯一起渡河"]
+		["departure", "牵起纱夜的手，登上始发列车"],
+		["keeper", "接过引灯，留下来守住今夜"],
+		["nameless", "打碎钟芯，结束被困住的时间"],
+		["dawn", "叫出她的名字，让所有灯一起渡河"],
+		["seventeenth", "撕开时之茧，面对 07·17 的真相"]
 	]:
 		var id: String = pair[0]
-		hud.option(pair[1], func(): show_ending(id), not rules.can_end(id))
-	var missing := rules.missing_for_dawn()
-	if not missing.is_empty():
-		hud.paragraph("最后一条路还在等你。\n" + "\n".join(missing), GameHUD.GOLD)
+		hud.option(pair[1], func():
+			if id == "departure":
+				show_cg("escapeWitness", func(): show_ending("departure"))
+			elif id == "seventeenth":
+				play_true_ending_cutscene()
+			else:
+				show_ending(id), not rules.can_end(id))
+	var missing_dawn := rules.missing_for_dawn()
+	if not missing_dawn.is_empty():
+		hud.paragraph("表层真结局「雾中双影」尚待补齐：\n" + "\n".join(missing_dawn), GameHUD.GOLD)
+	var missing_17 := rules.missing_for_seventeenth()
+	if not missing_17.is_empty():
+		hud.paragraph("隐藏真结局「时之茧 · 破茧」尚待补齐：\n" + "\n".join(missing_17), Color("#e59aa2"))
+
+func play_true_ending_cutscene() -> void:
+	var scissors_line := "左手衣袖轻轻一沉，一柄冰凉锋利的医用长剪无声滑入掌心——保健室药柜托盘里「不知何时不见了」的那把长剪，原来一直安静地躺在我自己的袖口里。" if rules.flag("tookScissors") else "左手衣袖轻轻一沉，一柄早已从旧校保健室取出的医用长剪无声滑入掌心，泛起一抹冷白寒光。"
+	var lines := [
+		["纱夜", "澪！我一直在整理刚才捡到的碎纸和苍真留下的线索……你听我说，这里根本没有什么吃人的红白巫女！"],
+		["纱夜", "井里七年锈蚀的相机挂饰、七年苔石底还亮着屏的手机、从外面钉死的广播室……红白残影每次出现都是在拼命叫我们快跑。"],
+		["纱夜", "澪，这一切好像都是人为，我们快离开这里报警吧！"],
+		["", "纱夜红着眼眶朝你露出一抹如释重负的微笑，转身迈出一步，毫无防备地把背影留给了你，伸手指向薄雾尽头透出天光的桥头。"],
+		["", "……风声、水声、远处残余的钟鸣，在这一秒骤然死寂。"],
+		["", "记忆如倒转的胶片轰然倒卷——站房里左手划燃火柴的瞬间，七年前被哄骗换上巫女服、在铁栓外绝望拍门的妹妹，还有今晚枯井、南巷与广播室里一次次清醒而冰冷的转身。"],
+		["「栞」", "……真是的，纱夜。明明只要像以前一样乖乖相信鬼怪传说，你就能作为最完美的幸存者证人，陪我一起走出这座山村了。"],
+		["「栞」", "可惜啊——你太聪明了，也靠得太近了。七年前好不容易才替自己织好的这只「时之茧」，怎么能让你带去警局拆穿呢？"],
+		["", scissors_line],
+		["「栞」", "别回头，纱夜。这一晚的秘密，就和真正死在七年前的「澪」一起，永远留在雾灯町吧。"]
+	]
+	var on_line := func(idx: int) -> void:
+		if idx == 4:
+			score.set_duck(1.0)
+			score.play_sfx("whisper")
+			map.set_dread(0.88, instant_cinematics())
+			map.pulse_shake(2.2)
+		elif idx == 5:
+			score.play_sfx("era")
+			map.play_vfx("ring", Vector2(from), 1.85, Color(0.96, 0.36, 0.44, 1.0))
+		elif idx == 6:
+			score.play_sfx("tick")
+			map.set_dread(0.95, instant_cinematics())
+		elif idx == 8:
+			score.play_sfx("whisper")
+			map.pulse_shake(1.8)
+	talk(lines, func():
+		score.set_duck(0.0)
+		map.set_dread(0.0, instant_cinematics())
+		show_cg("trueEnding", func(): show_ending("seventeenth")), on_line, true)
 
 func show_ending(id: String) -> void:
 	if not rules.can_end(id):
