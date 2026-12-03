@@ -31,9 +31,23 @@ const PICKUPS := {
 }
 const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "tape": "书库的录音", "names": "河畔的姓名"}
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
-	"heardShiori": "在钟楼的回忆里听完栞的话"}
+	"heardShiori": "在钟楼听完风里残存的旧声"}
 const ENDINGS := ["departure", "keeper", "nameless", "dawn", "seventeenth"]
 const CLASSMATES := {"proTalkedSaya": "纱夜", "proTalkedAoi": "葵", "proTalkedRiku": "陆", "proTalkedSoma": "苍真"}
+const FOG_TARGETS := {
+	"riku": [
+		{"action": "town-saya", "flag": "fogFoundSaya1", "name": "纱夜"},
+		{"action": "town-aoi", "flag": "fogFoundAoi1", "name": "葵"},
+		{"action": "town-soma", "flag": "fogFoundSoma1", "name": "苍真"}
+	],
+	"aoi": [
+		{"action": "town-saya-ch3", "flag": "fogFoundSaya2", "name": "纱夜"},
+		{"action": "town-soma-ch3", "flag": "fogFoundSoma2", "name": "苍真"}
+	],
+	"soma": [
+		{"action": "cor-saya", "flag": "fogFoundSaya3", "name": "纱夜"}
+	]
+}
 
 var state := {}
 var maps: Dictionary
@@ -115,6 +129,10 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 			blocked = check_phase == str(gate.phase)
 		elif gate.has("puzzle"):
 			blocked = gate.puzzle not in state.solved
+		elif gate.has("showWhenFlag") and gate.has("untilFlag"):
+			blocked = flag(str(gate.showWhenFlag)) and not flag(str(gate.untilFlag))
+		elif gate.has("showWhenFlag"):
+			blocked = flag(str(gate.showWhenFlag))
 		elif gate.has("untilFlag"):
 			blocked = not flag(str(gate.untilFlag))
 		if blocked:
@@ -122,6 +140,37 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 				if tile == cell(pair):
 					return false
 	return true
+
+func active_fog_hunt() -> String:
+	if flag("fogTownRiku") and state.zone == "town":
+		return "riku"
+	if flag("fogTownAoi") and state.zone == "town":
+		return "aoi"
+	if flag("fogCorridorSoma") and state.zone == "school-corridor":
+		return "soma"
+	return ""
+
+func in_fog_hunt() -> bool:
+	return not active_fog_hunt().is_empty()
+
+func fog_remaining() -> PackedStringArray:
+	var remaining := PackedStringArray()
+	var hunt := active_fog_hunt()
+	if hunt.is_empty():
+		return remaining
+	for entry: Dictionary in FOG_TARGETS[hunt]:
+		if not flag(str(entry.flag)):
+			remaining.append(str(entry.name))
+	return remaining
+
+func is_fog_target(action: String) -> bool:
+	var hunt := active_fog_hunt()
+	if hunt.is_empty():
+		return false
+	for entry: Dictionary in FOG_TARGETS[hunt]:
+		if str(entry.action) == action and not flag(str(entry.flag)):
+			return true
+	return false
 
 func visible_object(object: Dictionary) -> bool:
 	if object.has("eras"):
@@ -157,7 +206,7 @@ func next_era_id() -> String:
 	return list[(idx + 1) % list.size()]
 
 func can_switch_era(target_era: String) -> bool:
-	if not flag("lantern"):
+	if not flag("lantern") or in_fog_hunt():
 		return false
 	if target_era not in available_eras():
 		return false
@@ -261,6 +310,10 @@ func classmates_to_talk_to() -> PackedStringArray:
 	return remaining
 
 func objective() -> String:
+	if in_fog_hunt():
+		var left := fog_remaining()
+		if not left.is_empty():
+			return "浓雾吞没了四周，先在雾里找到同伴。还没找到：" + "、".join(left) + "。"
 	if state.zone == "prologue-school":
 		if flag("proAgreed"):
 			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
@@ -280,7 +333,12 @@ func objective() -> String:
 		0:
 			return "想办法通过南侧检票闸门。"
 		1: return "灯见街北面是月见神社。去看看那里的祭灯台、石井与同伴吧。"
-		2: return "灯见街东面是旧校书库与荒废校舍。那一夜的记录，也许还留在里面。"
+		2:
+			if flag("aoiFledToTown") and not flag("aoiFound"):
+				return "葵、纱夜和苍真都折回了灯见街南侧。回灯见街找他们汇合。"
+			if not flag("somaFound"):
+				return "东面旧校书库西侧连着荒废校舍。先和苍真、纱夜一起查清旧校舍里的记录。"
+			return "旧校舍的线索已经找齐。回旧校书库查看记录柜吧。"
 		3: return "书库东侧有通往十三刻钟楼的小径。去看看停摆的钟芯吧。"
 	if "0717" in available_eras():
 		if not flag("tapeBHeard") or not flag("renConfessed"):

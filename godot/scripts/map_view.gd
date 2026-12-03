@@ -51,6 +51,10 @@ var dread_target := 0.0
 var dread_mix := 0.0
 var curtain_target := 0.0
 var curtain_mix := 0.0
+var fog_hunt_target := 0.0
+var fog_hunt_mix := 0.0
+var blackout_target := 0.0
+var blackout_mix := 0.0
 var current_zone_id := ""
 var is_outdoor := true
 var markers := {}
@@ -602,21 +606,30 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		if object.has("character"):
 			var anchor := feet(Vector2(object.x, object.y))
 			var char_index := int(object.character)
+			var is_ghost_actor: bool = object.get("ghostActor", false) == true
 			var dir: int = int(actor_facings.get(object.id, object.get("facing", 0)))
 			actor_facings[object.id] = dir
 			var frame := cropped(ACTORS, ACTOR_COLS, 4, char_index, clampi(dir, 0, 3))
 			var frame_size := frame.get_size()
 			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
 			var npc_reflect: Sprite2D = null
-			if is_outdoor:
+			if is_outdoor and not is_ghost_actor:
 				npc_reflect = sprite(frame, anchor - Vector2(extent.x * .5, -2.0), anchor.y - 2.0, extent)
 				npc_reflect.flip_v = true
 				npc_reflect.scale.y *= 0.48
 				npc_reflect.self_modulate = Color(0.74, 0.84, 0.96, 0.17)
-			sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
+			if not is_ghost_actor:
+				sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
 			var npc := sprite(frame, anchor - Vector2(extent.x * .5, extent.y), anchor.y, extent)
-			actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "character": char_index, "anchor": anchor}
-		if not completed.call(object) and object.get("mark", "") != "scenery":
+			if is_ghost_actor:
+				npc.self_modulate = Color(0.84, 0.93, 1.0, 0.44)
+				npc.set_meta("base_x", npc.position.x)
+				npc.set_meta("base_y", npc.position.y)
+				ghost_nodes.append(npc)
+			else:
+				actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "character": char_index, "anchor": anchor}
+		var hide_marker_in_fog := rules.in_fog_hunt() and not rules.is_fog_target(str(object.get("action", "")))
+		if not hide_marker_in_fog and not completed.call(object) and object.get("mark", "") != "scenery":
 			var anchor := point(object.focusAt)
 			if object.has("character"):
 				anchor.y -= ACTOR_HEIGHT
@@ -745,6 +758,18 @@ func set_curtain(amount: float, instant := false) -> void:
 		curtain_mix = curtain_target
 		atmosphere.set_shader_parameter("curtain", curtain_mix)
 
+func set_fog_hunt(active: bool, instant := false) -> void:
+	fog_hunt_target = 1.0 if active else 0.0
+	if instant or reduced_motion:
+		fog_hunt_mix = fog_hunt_target
+		atmosphere.set_shader_parameter("fog_hunt", fog_hunt_mix)
+
+func set_blackout(amount: float, instant := false) -> void:
+	blackout_target = clampf(amount, 0.0, 1.0)
+	if instant or reduced_motion:
+		blackout_mix = blackout_target
+		atmosphere.set_shader_parameter("blackout", blackout_mix)
+
 func pulse_shake(amount := 2.0) -> void:
 	if not reduced_motion:
 		cam_shake = maxf(cam_shake, amount)
@@ -770,11 +795,14 @@ func reset_cinematics() -> void:
 	dread_mix = 0.0
 	curtain_target = 0.0
 	curtain_mix = 0.0
+	blackout_target = 0.0
+	blackout_mix = 0.0
 	ghost_agitated = 0.0
 	ghost_fading = false
 	ghost_fade = 1.0
 	atmosphere.set_shader_parameter("dread", 0.0)
 	atmosphere.set_shader_parameter("curtain", 0.0)
+	atmosphere.set_shader_parameter("blackout", 0.0)
 
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
@@ -861,6 +889,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			target_storm = 0.0
 			target_veil = Vector3(0.24, 0.092, 0.122)
 			target_wave = Vector3(0.96, 0.50, 0.58)
+	fog_hunt_target = 1.0 if rules.in_fog_hunt() else 0.0
 	if reduced_motion:
 		memory_mix = float(is_echo)
 		storm_mix = target_storm
@@ -869,6 +898,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		arrival = 0.0
 		dread_mix = dread_target
 		curtain_mix = curtain_target
+		fog_hunt_mix = fog_hunt_target
+		blackout_mix = blackout_target
 		cam_shake = 0.0
 		camera.zoom = Vector2.ONE * BASE_ZOOM.x
 		tint = target_tint
@@ -880,6 +911,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		arrival = move_toward(arrival, 0.0, dt * 3.5)
 		dread_mix = move_toward(dread_mix, dread_target, dt * 1.65)
 		curtain_mix = move_toward(curtain_mix, curtain_target, dt * 2.8)
+		fog_hunt_mix = move_toward(fog_hunt_mix, fog_hunt_target, dt * 1.25)
+		blackout_mix = move_toward(blackout_mix, blackout_target, dt * 4.8)
 		cam_shake = move_toward(cam_shake, 0.0, dt * 7.5)
 		var next_zoom := lerpf(camera.zoom.x, target_zoom, minf(1.0, dt * 4.2))
 		camera.zoom = Vector2(next_zoom, next_zoom)
@@ -892,6 +925,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	atmosphere.set_shader_parameter("arrival", arrival)
 	atmosphere.set_shader_parameter("dread", dread_mix)
 	atmosphere.set_shader_parameter("curtain", curtain_mix)
+	atmosphere.set_shader_parameter("fog_hunt", fog_hunt_mix)
+	atmosphere.set_shader_parameter("blackout", blackout_mix)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
 	var frame := 0
@@ -1064,6 +1099,10 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		shake_ofs = Vector2(sin(time * 53.0) * cam_shake, cos(time * 41.0) * cam_shake * 0.65)
 	camera.position = (focus + shake_ofs).round()
 	camera.offset = Vector2(0.0, (dock_h * 0.5) / camera.zoom.y)
+	var hero_screen := (anchor - Vector2(0.0, 18.0) - camera.position) * camera.zoom + Vector2(view_size.x * 0.5, stage_h * 0.5)
+	var hero_uv := Vector2(clampf(hero_screen.x / maxf(1.0, view_size.x), 0.0, 1.0), clampf(hero_screen.y / maxf(1.0, view_size.y), 0.0, 1.0))
+	atmosphere.set_shader_parameter("hero_uv", hero_uv)
+	atmosphere.set_shader_parameter("aspect", maxf(1.0, view_size.x) / maxf(1.0, view_size.y))
 	atmosphere.set_shader_parameter("stage_bottom", 1.0 - DOCK_RATIO)
 	if is_instance_valid(vfx):
 		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)

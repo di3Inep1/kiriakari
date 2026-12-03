@@ -290,6 +290,30 @@ func dread_pulse(amount := 0.55, hold := 1.1, shake := 1.4, play_whisper := true
 			map.set_dread(0.0)
 			score.set_duck(0.0))
 
+func flash_blackout(hold := 0.72, on_dark := Callable(), on_done := Callable()) -> void:
+	score.play_sfx("whisper")
+	if instant_cinematics():
+		if on_dark.is_valid():
+			on_dark.call()
+		if on_done.is_valid():
+			on_done.call()
+		return
+	in_cutscene = true
+	clear_input()
+	map.pulse_shake(2.6)
+	score.set_duck(0.95)
+	map.set_blackout(1.0, false)
+	wait_beat(0.24, func():
+		if on_dark.is_valid():
+			on_dark.call()
+		wait_beat(hold, func():
+			map.set_blackout(0.0, false)
+			score.set_duck(0.0)
+			wait_beat(0.28, func():
+				in_cutscene = false
+				if on_done.is_valid():
+					on_done.call())))
+
 func reposition() -> void:
 	cutscene_token += 1
 	in_cutscene = false
@@ -449,6 +473,11 @@ func land_step() -> void:
 		score.cue(true)
 		changed("第十二声钟响了。桥栏上的灯沿水面亮起。")
 		map.play_vfx("ring", Vector2(from), 1.9, Color(1.0, 0.86, 0.48, 1.0))
+	if rules.active_era() == "0716" and not rules.in_fog_hunt():
+		if rules.state.zone == "shrine" and not rules.flag("shrineApparitionSeen") and absi(from.x - 19) + absi(from.y - 15) <= 3:
+			actions.trigger_shrine_apparition()
+		elif rules.state.zone == "school-corridor" and not rules.flag("corridorApparitionSeen") and absi(from.x - 9) + absi(from.y - 5) <= 3:
+			actions.trigger_corridor_apparition()
 	var expected := queued_inspection
 	queued_inspection = ""
 	if not expected.is_empty() and focused.get("id", "") == expected:
@@ -570,6 +599,9 @@ func on_action(name: String) -> void:
 		"pause": show_pause()
 
 func change_zone(id: String) -> void:
+	if rules.in_fog_hunt():
+		hud.show_notice("浓雾把出口彻底吞没了。先在雾里找到大家。")
+		return
 	if not rules.can_visit(id):
 		hud.show_notice({
 			"town": "先解开车站南侧的检票闸门。",
@@ -629,6 +661,9 @@ func select_era_index(index: int) -> void:
 
 func select_era(target_era: String) -> void:
 	if hud.panel_open or not playing or app_paused or in_cutscene:
+		return
+	if rules.in_fog_hunt():
+		hud.show_notice("雾太厚了，引灯的光晕散不开。先在雾里找到同伴。")
 		return
 	if not rules.flag("lantern"):
 		if not rules.flag("lampFound"):

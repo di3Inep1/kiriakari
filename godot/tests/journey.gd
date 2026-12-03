@@ -415,15 +415,27 @@ func run() -> void:
 	inspect("well")
 	require(rules.has("waterJar") and not rules.has("wellBucket") and rules.flag("waterDrawn"),
 		"Using the 07·15 wooden bucket in 07·16 draws rainwater into waterJar and sets the bucket on the rim")
-	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku beside the well -> blackout -> inspect Present well!
+	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku -> blackout -> swirling Fog Hunt -> find companions -> collective Present well discovery!
 	inspect("town-riku")
-	require(rules.flag("rikuMissing") and not rules.visible_object(object("town-riku"))
+	require(rules.flag("rikuMissing") and rules.flag("fogTownRiku") and rules.in_fog_hunt()
+		and not rules.visible_object(object("town-riku"))
 		and "cg-rikuDvGlitch" in rules.state.seen,
-		"Talking to Riku after drawing water plays Riku DV CG, triggers Murder 1 blackout, and removes Riku")
+		"Talking to Riku after drawing water plays Riku DV CG, triggers blackout + Fog Hunt, and removes Riku")
+	game.select_era("present")
+	require(rules.active_era() == "0716", "Era switching is blocked during the dense Fog Hunt")
+	inspect("well")
+	require(not rules.flag("rikuFound"), "Inspecting well during Fog Hunt prompts finding companions first")
+	inspect("town-saya")
+	inspect("town-aoi")
+	require(rules.in_fog_hunt() and rules.fog_remaining() == PackedStringArray(["苍真"]),
+		"Fog persists until all remaining companions are located")
+	inspect("town-soma")
+	require(not rules.in_fog_hunt() and rules.flag("rikuRollcallDone"),
+		"Finding the last companion lifts the dense fog and triggers the headcount realization")
 	game.select_era("present")
 	inspect("well")
 	require(rules.flag("rikuFound") and "paradoxWell" in rules.state.clues and "cg-wellDiscovery" in rules.state.seen,
-		"Inspecting the brimming Present well reveals Riku's 7-year rusted camera strap and plays cg-well-discovery")
+		"Inspecting the brimming Present well reveals Riku's 7-year rusted camera strap with companions reacting together")
 	game.select_era("0716")
 	inspect("go-town-workshop")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
@@ -477,29 +489,52 @@ func run() -> void:
 	inspect("sh-miko-stand")
 	require("shrineRobe" in rules.state.clues, "Inspecting inner shrine miko robe records Shiori embroidered clue")
 	inspect("go-shrine")
-	# Stage 2 Murder 2 (Aoi): talk to Aoi after solving shrine -> blackout -> inspect Present town sw-rockslide!
+	# Stage 2 Murder 2 (Aoi): at shrine Aoi films miko and flees with Saya & Soma to town south alley -> Fog Hunt -> collective sw-rockslide discovery!
+	require(game.map.ghost_nodes.is_empty(), "No static friendly Shiori ghost stands at the shrine in 07·12")
 	inspect("shrine-aoi")
-	require(rules.flag("aoiMissing") and not rules.visible_object(object("shrine-aoi"))
+	require(rules.flag("aoiFledToTown") and not rules.flag("aoiMissing")
+		and not rules.visible_object(object("shrine-aoi"))
+		and not rules.visible_object(object("shrine-saya"))
+		and not rules.visible_object(object("shrine-soma"))
 		and "cg-aoiWarningVideo" in rules.state.seen,
-		"Talking to Aoi at shrine plays Aoi warning video CG, triggers Murder 2 blackout, and removes Aoi")
+		"Talking to Aoi at shrine plays warning video CG and sends Aoi, Saya, and Soma down to town south alley")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
 		"Returning from shrine arrives at the north Torii entrance [18,4]")
+	require(rules.visible_object(object("town-aoi-ch3"))
+		and rules.visible_object(object("town-saya-ch3"))
+		and rules.visible_object(object("town-soma-ch3")),
+		"Aoi, Saya, and Soma regroup in town south alley beside the rockslide")
+	inspect("town-aoi-ch3")
+	require(rules.flag("aoiMissing") and rules.flag("fogTownAoi") and rules.in_fog_hunt()
+		and not rules.visible_object(object("town-aoi-ch3")),
+		"Talking to Aoi in town south alley triggers blackout + second Fog Hunt and removes Aoi")
+	inspect("town-saya-ch3")
+	require(rules.in_fog_hunt() and rules.fog_remaining() == PackedStringArray(["苍真"]),
+		"Second Fog Hunt remains active until Soma is also located")
+	inspect("town-soma-ch3")
+	require(not rules.in_fog_hunt() and rules.flag("aoiRollcallDone"),
+		"Finding Saya and Soma clears the south alley fog and reveals Aoi is missing")
 	game.select_era("present")
 	inspect("sw-rockslide")
 	require(rules.flag("aoiFound") and "paradoxRockslide" in rules.state.clues and "cg-rockslideRibbon" in rules.state.seen,
-		"Inspecting Present sw-rockslide uncovers Aoi's ribbon & glowing phone under 7-year mossy boulders")
+		"Inspecting Present sw-rockslide uncovers Aoi's ribbon & glowing phone with Saya and Soma witnessing together")
 	game.select_era("0712")
 	inspect("go-archive")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
 		"Chapter 4 archive renders via native Godot 4.7 TileMapLayer nodes")
 	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("rain")), 0.0),
 		"Indoor Chapter 4 archive disables outdoor rain shader")
-	# Verify expanded 4-room abandoned old school wing + Murder 3 (Soma) + missing medical scissors!
+	# Archive puzzle must stay locked until the 4-room Old School Wing & Soma investigation completes!
+	inspect("puzzle-archive")
+	require("archive" not in rules.state.solved and not game.hud.panel_open,
+		"Archive puzzle stays locked until the mandatory Old School Wing investigation is completed")
+	# Verify expanded 4-room abandoned old school wing + Murder 3 (Soma) + Fog Hunt + missing medical scissors!
 	inspect("go-school-corridor")
 	require(rules.state.zone == "school-corridor", "Can step west from archive into the abandoned school corridor")
 	inspect("go-school-classroom")
 	inspect("cls-shiori-desk")
+	require(rules.flag("checkedClassroom"), "Inspecting Shiori's desk records the mandatory classroom check")
 	inspect("go-school-corridor")
 	inspect("go-school-infirmary")
 	inspect("inf-records")
@@ -508,13 +543,18 @@ func run() -> void:
 	require(rules.flag("tookScissors"), "Inspecting infirmary medicine cabinet quietly triggers tookScissors")
 	inspect("go-school-corridor")
 	inspect("cor-soma")
-	require(rules.flag("somaMissing") and not rules.visible_object(object("cor-soma"))
+	require(rules.flag("somaMissing") and rules.flag("fogCorridorSoma") and rules.in_fog_hunt()
+		and not rules.visible_object(object("cor-soma"))
 		and "cg-somaDeduction" in rules.state.seen,
-		"Confronting Soma plays Soma deduction CG, triggers Murder 3 blackout, and removes Soma")
+		"Confronting Soma plays Soma deduction CG, triggers blackout + corridor Fog Hunt, and removes Soma")
+	inspect("cor-saya")
+	require(not rules.in_fog_hunt() and rules.flag("somaRollcallDone")
+		and rules.flag("somaBroadcastHeard") and "cg-corridorSpeaker" in rules.state.seen,
+		"Finding Saya at the west end lifts the corridor fog and immediately triggers the dead PA speaker scare + CG")
+	game.select_era("0716")
+	require(game.map.ghost_nodes.size() == 1 and not rules.flag("corridorApparitionSeen"),
+		"Tuning to 07·16 in the school corridor spawns the shadowless ghostly miko apparition")
 	game.select_era("present")
-	inspect("cor-speaker")
-	require(rules.flag("somaBroadcastHeard") and "cg-corridorSpeaker" in rules.state.seen,
-		"Dead hallway PA speaker plays Saya horror CG and blasts Soma's frantic plea")
 	inspect("go-school-broadcast")
 	require(rules.state.zone == "school-corridor", "Broadcast room stays nailed shut with 7-year seals in Present")
 	game.select_era("0712")
@@ -522,7 +562,7 @@ func run() -> void:
 	require(rules.state.zone == "school-broadcast", "Switching to 07·12 opens the unsealed school broadcast room")
 	inspect("brd-console")
 	require(rules.flag("somaFound") and "paradoxBroadcast" in rules.state.clues and "cg-broadcastSeal" in rules.state.seen,
-		"Inspecting 07·12 broadcast console uncovers Soma's cracked glasses & notebook and plays cg-broadcast-seal")
+		"Inspecting 07·12 broadcast console uncovers Soma's cracked glasses & handover slip and plays cg-broadcast-seal")
 	inspect("go-school-corridor")
 	inspect("go-archive")
 	# In 07·12 archive, north index board reveals Shiori's 4-day-early taboo borrowing card!
@@ -567,7 +607,9 @@ func run() -> void:
 	game.select_era("0716")
 	inspect("clockMarks")
 	require("clockMarks" in rules.state.clues, "Inspecting keeper lectern records lower-dial 6 o'clock and gear linkage")
-	inspect("tower-shiori")
+	require(game.map.ghost_nodes.is_empty(), "No static friendly Shiori ghost stands inside the clock tower")
+	inspect("tower-scratches")
+	require(rules.flag("heardShiori"), "Inspecting clock tower wall scratches plays the wind-borne echo and sets heardShiori")
 	inspect("puzzle-tower", false)
 	var upper: ClockDial = game.puzzles.dials[0]
 	game.puzzles.dials[0].pressed.emit()

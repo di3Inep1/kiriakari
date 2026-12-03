@@ -9,6 +9,10 @@ uniform float rain : hint_range(0.0, 1.0) = 0.0;
 uniform float storm : hint_range(0.0, 1.5) = 0.72;
 uniform float dread : hint_range(0.0, 1.0) = 0.0;
 uniform float curtain : hint_range(0.0, 1.0) = 0.0;
+uniform float fog_hunt : hint_range(0.0, 1.0) = 0.0;
+uniform float blackout : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 hero_uv = vec2(0.5, 0.365);
+uniform float aspect = 1.7778;
 uniform float stage_bottom : hint_range(0.5, 1.0) = 0.7308;
 uniform vec3 era_tint = vec3(0.18, 0.123, 0.066);
 uniform vec3 wave_color = vec3(1.0, 0.80, 0.42);
@@ -62,7 +66,27 @@ void fragment() {
 	alpha += dread * (edge * .42 + dust * .045 + dread_pulse * .055);
 	vec3 final_rgb = mix(color, vec3(.024, .046, .056), arrival);
 	float final_a = mix(clamp(alpha, 0.0, .86), .9, arrival);
+	if (fog_hunt > 0.001) {
+		float in_stage = 1.0 - smoothstep(stage_bottom - 0.015, stage_bottom + 0.005, uv.y);
+		vec2 d_hero = (uv - hero_uv) * vec2(aspect, 1.0);
+		float h_dist = length(d_hero);
+		float flicker = sin(TIME * 4.3) * 0.008 * motion;
+		float w1 = sin(uv.x * 13.0 + uv.y * 7.0 + TIME * 0.55) * 0.5 + 0.5;
+		float w2 = cos(uv.x * 21.0 - uv.y * 15.0 - TIME * 0.38) * 0.5 + 0.5;
+		float swirl = (w1 * 0.6 + w2 * 0.4) * motion;
+		float clear_r = 0.145 + flicker;
+		float dense_r = 0.305 + swirl * 0.045;
+		float fog_ring = smoothstep(clear_r, dense_r, h_dist);
+		vec3 fog_rgb = mix(vec3(0.068, 0.102, 0.132), vec3(0.165, 0.215, 0.250), swirl * 0.72 + (1.0 - fog_ring) * 0.22);
+		float fog_a = clamp(0.24 + fog_ring * 0.73 + dust * 0.03, 0.0, 0.965) * fog_hunt * in_stage;
+		final_rgb = mix(final_rgb, fog_rgb, fog_a);
+		final_a = max(final_a, fog_a);
+	}
 	final_rgb = mix(final_rgb, vec3(.015, .025, .042), curtain);
 	final_a = mix(final_a, .96, curtain);
+	if (blackout > 0.001) {
+		final_rgb = mix(final_rgb, vec3(0.006, 0.010, 0.016), blackout);
+		final_a = mix(final_a, 0.992, blackout);
+	}
 	COLOR = vec4(final_rgb, final_a);
 }

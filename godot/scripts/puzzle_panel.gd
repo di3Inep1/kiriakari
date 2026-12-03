@@ -63,6 +63,8 @@ func open(lock_id: String) -> void:
 			game.note("铁栏上的四个数字轮停在 0000，雾把旧字遮得看不清。先去站房找到引灯，点亮后再回来。")
 		else:
 			hud.show_notice("先点亮引灯，才能读懂这处机关。")
+	elif lock_id == "archive" and not rules.flag("somaFound"):
+		game.note("记录柜的暗格扣着，里面缺了旧校舍当夜的几页交接记录。西侧半掩的门后通往旧校舍，苍真和纱夜已经先过去了。")
 	else:
 		id = lock_id
 		hints = 0

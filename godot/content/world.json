@@ -12407,6 +12407,36 @@
               15
             ]
           ]
+        },
+        {
+          "showWhenFlag": "aoiFledToTown",
+          "untilFlag": "aoiMissing",
+          "cells": [
+            [
+              14,
+              22
+            ]
+          ]
+        },
+        {
+          "showWhenFlag": "aoiFledToTown",
+          "untilFlag": "archiveReached",
+          "cells": [
+            [
+              15,
+              21
+            ]
+          ]
+        },
+        {
+          "showWhenFlag": "aoiFledToTown",
+          "untilFlag": "archiveReached",
+          "cells": [
+            [
+              20,
+              18
+            ]
+          ]
         }
       ],
       "lights": [
@@ -26196,7 +26226,7 @@
       ],
       "gates": [
         {
-          "untilFlag": "aoiMissing",
+          "untilFlag": "aoiFledToTown",
           "cells": [
             [
               17,
@@ -26205,7 +26235,7 @@
           ]
         },
         {
-          "untilFlag": "archiveReached",
+          "untilFlag": "aoiFledToTown",
           "cells": [
             [
               11,
@@ -26214,7 +26244,7 @@
           ]
         },
         {
-          "untilFlag": "archiveReached",
+          "untilFlag": "aoiFledToTown",
           "cells": [
             [
               17,
@@ -71537,7 +71567,7 @@
           "untilFlag": "towerReached",
           "cells": [
             [
-              17,
+              6,
               5
             ]
           ]
@@ -79734,6 +79764,72 @@
               508
             ],
             "hideWhenFlag": "shrineReached"
+          },
+          {
+            "id": "town-aoi-ch3",
+            "name": "葵",
+            "x": 14,
+            "y": 22,
+            "facing": 0,
+            "character": 8,
+            "action": "town-aoi-ch3",
+            "mark": "talk",
+            "cells": [
+              [
+                14,
+                22
+              ]
+            ],
+            "focusAt": [
+              464,
+              732
+            ],
+            "showWhenFlag": "aoiFledToTown",
+            "hideWhenFlag": "aoiMissing"
+          },
+          {
+            "id": "town-saya-ch3",
+            "name": "纱夜",
+            "x": 15,
+            "y": 21,
+            "facing": 0,
+            "character": 7,
+            "action": "town-saya-ch3",
+            "mark": "talk",
+            "cells": [
+              [
+                15,
+                21
+              ]
+            ],
+            "focusAt": [
+              496,
+              700
+            ],
+            "showWhenFlag": "aoiFledToTown",
+            "hideWhenFlag": "archiveReached"
+          },
+          {
+            "id": "town-soma-ch3",
+            "name": "苍真",
+            "x": 20,
+            "y": 18,
+            "facing": 1,
+            "character": 6,
+            "action": "town-soma-ch3",
+            "mark": "talk",
+            "cells": [
+              [
+                20,
+                18
+              ]
+            ],
+            "focusAt": [
+              656,
+              604
+            ],
+            "showWhenFlag": "aoiFledToTown",
+            "hideWhenFlag": "archiveReached"
           }
         ],
         "arrivalFrom": {
@@ -79959,14 +80055,19 @@
             ]
           },
           {
-            "id": "shrine-shiori",
-            "name": "栞的身影",
-            "label": "回声",
+            "id": "shrine-apparition",
+            "name": "雨中的红白身影",
             "x": 19,
             "y": 15,
-            "phase": "echo",
+            "facing": 0,
             "character": 1,
-            "action": "shrine-shiori",
+            "ghostActor": true,
+            "eras": [
+              "0716"
+            ],
+            "hideWhenFlag": "shrineApparitionSeen",
+            "action": "shrine-apparition",
+            "mark": "scenery",
             "cells": [
               [
                 19,
@@ -79975,7 +80076,7 @@
             ],
             "focusAt": [
               624,
-              509.44
+              508
             ]
           },
           {
@@ -80033,7 +80134,7 @@
               560,
               476
             ],
-            "hideWhenFlag": "aoiMissing"
+            "hideWhenFlag": "aoiFledToTown"
           },
           {
             "id": "shrine-saya",
@@ -80054,7 +80155,7 @@
               368,
               604
             ],
-            "hideWhenFlag": "archiveReached"
+            "hideWhenFlag": "aoiFledToTown"
           },
           {
             "id": "shrine-soma",
@@ -80075,7 +80176,7 @@
               560,
               604
             ],
-            "hideWhenFlag": "archiveReached"
+            "hideWhenFlag": "aoiFledToTown"
           }
         ],
         "arrivalFrom": {
@@ -80652,14 +80753,13 @@
             ]
           },
           {
-            "id": "tower-shiori",
-            "name": "栞",
-            "label": "守钟人",
+            "id": "tower-scratches",
+            "name": "石壁上的抓痕",
             "x": 13,
             "y": 9,
             "phase": "echo",
-            "character": 1,
-            "action": "tower-shiori",
+            "action": "tower-scratches",
+            "mark": "inspect",
             "cells": [
               [
                 13,
@@ -80668,7 +80768,7 @@
             ],
             "focusAt": [
               432,
-              317.44
+              316
             ]
           },
           {
@@ -82532,23 +82632,48 @@
           {
             "id": "cor-saya",
             "name": "纱夜",
-            "x": 17,
+            "x": 6,
             "y": 5,
-            "facing": 1,
+            "facing": 2,
             "character": 7,
             "action": "cor-saya",
             "mark": "talk",
             "cells": [
               [
-                17,
+                6,
                 5
               ]
             ],
             "focusAt": [
-              560,
+              208,
               188
             ],
             "hideWhenFlag": "towerReached"
+          },
+          {
+            "id": "corridor-apparition",
+            "name": "长廊里的红白身影",
+            "x": 9,
+            "y": 5,
+            "facing": 2,
+            "character": 1,
+            "ghostActor": true,
+            "eras": [
+              "0716"
+            ],
+            "hideWhenFlag": "corridorApparitionSeen",
+            "action": "corridor-apparition",
+            "mark": "scenery",
+            "cells": [
+              [
+                9,
+                5
+              ]
+            ],
+            "focusAt": [
+              304,
+              188
+            ]
           }
         ]
       },

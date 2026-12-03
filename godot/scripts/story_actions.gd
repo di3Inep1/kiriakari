@@ -151,6 +151,10 @@ func completed(object: Dictionary) -> bool:
 		return rules.flag("tookScissors")
 	if action == "sh-miko-stand":
 		return "shrineRobe" in rules.state.clues
+	if action == "tower-scratches":
+		return rules.flag("heardShiori")
+	if rules.in_fog_hunt() and rules.is_fog_target(action):
+		return false
 	return (action in rules.state.memories or action in rules.state.clues
 		or CLUE_ACTIONS.get(action, action) in rules.state.clues or action in rules.state.seen
 		or (action.begins_with("puzzle-") and action.trim_prefix("puzzle-") in rules.state.solved)
@@ -159,7 +163,7 @@ func completed(object: Dictionary) -> bool:
 
 func interact(object: Dictionary) -> void:
 	var action: String = object.action
-	if object.has("character"):
+	if object.has("character") and not object.get("ghostActor", false):
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
 	if action == "go-prologue-train":
 		go_prologue_train()
@@ -205,12 +209,24 @@ func interact(object: Dictionary) -> void:
 		town_aoi()
 	elif action == "town-soma":
 		town_soma()
+	elif action == "town-aoi-ch3":
+		town_aoi_ch3()
+	elif action == "town-saya-ch3":
+		town_saya_ch3()
+	elif action == "town-soma-ch3":
+		town_soma_ch3()
 	elif action == "shrine-saya":
 		shrine_saya()
 	elif action == "shrine-aoi":
 		shrine_aoi()
 	elif action == "shrine-soma":
 		shrine_soma()
+	elif action == "shrine-apparition":
+		trigger_shrine_apparition()
+	elif action == "corridor-apparition":
+		trigger_corridor_apparition()
+	elif action == "tower-scratches":
+		tower_scratches()
 	elif action == "cor-saya":
 		cor_saya()
 	elif action == "cor-soma":
@@ -251,6 +267,8 @@ func interact(object: Dictionary) -> void:
 		elif rules.state.phase == "echo":
 			text = game.story.sceneryEcho.get(action, text)
 		game.note(text, func():
+			if action in ["cls-shiori-desk", "cls-mio-desk", "cls-blackboard"]:
+				rules.state.flags.checkedClassroom = true
 			rules.add_unique(rules.state.seen, action)
 			game.changed())
 	elif game.story.clues.has(action) or CLUE_ACTIONS.has(action):
@@ -276,8 +294,6 @@ func interact(object: Dictionary) -> void:
 			"well": well()
 			"paste-table": paste()
 			"workbench": repair()
-			"shrine-shiori": shrine_echo()
-			"tower-shiori": tower_echo()
 			"finale": game.finale()
 
 func use_item(id: String) -> void:
@@ -407,9 +423,9 @@ func bench_echo_encounter(already_seated := false) -> void:
 			var data: Dictionary = game.story.memories["photo"]
 			var lines := [
 				["", "你在湿冷的长椅左侧缓缓坐下。肩头几乎要触到身旁那道红白衣袖——可落下的雨点径直穿过她的肩背，敲在木板上，没有发出半点衣料浸湿的声响。"],
-				["", "她始终垂着头。乌黑的长发遮住整张脸，嘴唇一动未动，耳畔却忽地贴近一声冷得像隔着七年雾水的低语：\n「……还记得回来的路吗？如果迷了路，就在原地等我。姐姐永远会回来接你。」"],
-				["澪", "……姐姐？\n你屏住呼吸转过头。那道看不清面容的影子在引灯微光里微微一顿，像一张慢慢显影的旧相纸，朝你轻轻弯起了眼角。"],
-				["", data.text + "\n话音落进雨幕的瞬间，寒意倏地散开。身旁的红白残影化作一缕暖金微光向上浮散，右座空出的木板上，静静留着一张还带着微温的旧合照。"]
+				["", "她始终垂着头。乌黑的长发遮住整张脸，嘴唇一动未动，耳畔却忽地贴近一声冷得像隔着厚雾的低语：\n「……如果迷了路，别再往前走……就在原地等我……」"],
+				["澪", "……是谁？\n你屏住呼吸转过头。那道看不清面容的红白影子猛地抬起一只惨白的手，仿佛要按住你的肩膀——"],
+				["", "引灯骤然剧烈一晃！红白身影在刺骨的雨风里瞬间碎作一缕冷雾散去，右座空出的湿木板上，只静静留下一张被雨水打湿边角的旧合照。"]
 			]
 			var on_line := func(idx: int) -> void:
 				match idx:
@@ -693,6 +709,9 @@ func basket() -> void:
 			func(): obtain("threadTaken"))
 
 func well() -> void:
+	if rules.in_fog_hunt():
+		game.note("雾太厚了，井口什么也看不清。先在雾里找到大家。")
+		return
 	var cur_era := rules.active_era()
 	var is_dry := cur_era == "0715"
 	if rules.flag("rikuMissing"):
@@ -700,9 +719,12 @@ func well() -> void:
 			if not rules.flag("rikuFound"):
 				game.dread_pulse(0.72, 1.35, 1.8, true)
 				game.talk([
-					["", "刚一俯身靠近现世溢满黑水的石井，一阵浓烈刺鼻的腐臭便猛地扑面而来，令人胃里一阵剧烈翻涌。"],
-					["", "漆黑微晃的水面边缘，赫然卡着半截早已被井水泡得发烂的黑色编织带——你强忍恶心将它捞起，带尾系着一枚锈迹斑驳的复古铜质相机挂饰。"],
-					["澪", "这是陆的挂饰。他刚才还拿给我看，上面一点锈都没有。"]
+					["", "刚一俯身靠近现世溢满黑水的石井，一阵刺鼻的腐臭便扑面而来。"],
+					["", "漆黑微晃的水面边缘卡着半截泡烂的黑色编织带——你把它捞起来，带尾系着一枚结满绿锈的复古铜相机挂饰。"],
+					["澪", "这是陆的挂饰。他刚才还拿给我看，上面一点锈都没有。"],
+					["纱夜", "……怎么可能？！陆刚才还举着相机跟我们说话，为什么他的东西会泡成这样……"],
+					["葵", "一定是刚才雾里那道红白影子！不行，我想去北边月见神社看看那座怪谈的源头——"],
+					["苍真", "带子一碰就散了，铜上的锈也擦不掉，像是在水里泡了很久。先别单独行动，要往神社走的话大家一起。"]
 				], func():
 					rules.state.flags.rikuFound = true
 					rules.add_unique(rules.state.clues, "paradoxWell")
@@ -783,45 +805,44 @@ func repair() -> void:
 			["稍后再修", func(): game.hud.show_notice("材料会留在背包里。")]
 		]]])
 
-func shrine_echo() -> void:
-	if "shrine" in rules.state.solved:
-		game.talk([
-			["栞", "我在旧校书库留过几页记录，还有一句一直没能亲口告诉你的话。"],
-			["栞", "别只记得别人说我勇敢的样子……书库北墙的索引柜里，还夹着一张旧借阅卡。"]
-		])
-	elif rules.active_era() == "0712":
-		game.talk([
-			["栞", "十二日夜里，风里还有晚樱的味道。我们曾对着手水舍数过倒影——先仰首看天上最亮的那一轮，再望远山，再听石阶下的暗流。"],
-			["澪", "……姐姐。四天前你就已经知道暴雨会来了，对不对？"]
-		])
-	else:
-		game.dread_pulse(0.45, 1.0, 0.9, true)
-		game.talk([
-			["栞", "别照暴雨夜里被划乱的绘马点灯……雨太急了，把不愿离开的人的执念也冲进了木头里。"],
-			["栞", "去东侧的林边小祠看看吧。风还没起的那一晚，我把没被改写过的旧字压在樱花下面了。"],
-			["澪", "姐姐？等一下——为什么灯火照着你，石板上却没有你的影子？"]
-		])
+func trigger_shrine_apparition() -> void:
+	if rules.flag("shrineApparitionSeen"):
+		return
+	rules.state.flags.shrineApparitionSeen = true
+	rules.add_unique(rules.state.seen, "shrine-apparition")
+	game.dread_pulse(0.75, 1.35, 1.8, true)
+	game.map.agitate_ghosts(1.0)
+	game.map.dissolve_ghosts()
+	game.map.play_vfx("ring", Vector2(19, 15), 1.4, Color(0.68, 0.88, 1.0, 0.85))
+	game.hud.show_notice("雨雾里那道长发遮脸的红白身影抬起手，风里漏出半句低语：「……别往前走……」——灯火一晃，石阶上只剩冷雨。", 6.0)
+	game.save()
 
-func tower_echo() -> void:
+func trigger_corridor_apparition() -> void:
+	if rules.flag("corridorApparitionSeen"):
+		return
+	rules.state.flags.corridorApparitionSeen = true
+	rules.add_unique(rules.state.seen, "corridor-apparition")
+	game.dread_pulse(0.78, 1.35, 1.9, true)
+	game.map.agitate_ghosts(1.0)
+	game.map.dissolve_ghosts()
+	game.map.play_vfx("ring", Vector2(9, 5), 1.35, Color(0.68, 0.88, 1.0, 0.85))
+	game.hud.show_notice("走廊尽头的窗影里闪过一道没有影子的红白身影，耳边掠过极轻的一声「……快走……」，眨眼便不见了。", 6.0)
+	game.save()
+
+func tower_scratches() -> void:
+	var fresh: bool = not rules.flag("heardShiori")
+	game.dread_pulse(0.62, 1.2, 1.3, true)
 	var lines := [
-		["栞", "澪。你真的长大了。这里不是一个需要你代替我守住的地方。它只是……我还没说完的一句话。"],
-		["澪", "那天你打开了旧闸，是为了让撤离列车通过。可洪水来的时候，你没有来得及离开。"]
+		["", "冰冷的哥特石壁内侧，密密麻麻刻着几道深到发白的抓痕，缝隙里还夹着几丝早已发暗的红白衣线。"],
+		["", "引灯贴近石壁时，高塔风声里忽然夹进一阵断断续续、几乎被暴雨吞没的少女抽泣与呢喃——"],
+		["", "「……外面锁上了……谁来开一下门……我不是不怕……我也想活下去……」"],
+		["", "「……如果钟声停了，别替我守一辈子……等开了春，再一起坐一次慢车吧……」"],
+		["", "风声骤然散去。石壁重归冰冷死寂，只有那几道深可见骨的抓痕，仍静静留在 23:59 的阴影里。"]
 	]
-	if "archiveTaboo" in rules.state.clues or "shrineTaboo" in rules.state.clues:
-		lines.append(["澪", "我在书库和小祠里看见了七月十二日的记录……你不是临时被困在暴雨里的。四天前你就查过《十三刻忌》，早就决定自己留在 23:59 了，对不对？"])
-		lines.append(["栞", "……被你发现了啊。那天听见山谷里传出沉闷的异响，我就知道旧闸和钟楼只能保住一边。我太怕你被留在黑暗里，才瞒着所有人把名字从名单上划掉。"])
-	else:
-		lines.append(["栞", "我用灯见祭的钟，把大家最后的记忆留在了这里。可我太想再见你一次，把这一晚留得太久了。"])
-	if "tape" in rules.state.memories:
-		lines.append(["澪", "我听见你在书库留下的磁带了。你那时想去哪里？"])
-		lines.append(["栞", "等开了春，我们再去坐一次慢车。到哪一站都好，只要那天谁也不用赶回家，也不用再数钟声。"])
-	else:
-		lines.append(["澪", "那天一个人守在钟楼里，听着十三声钟响，你也会害怕吗？"])
-	lines.append(["栞", "因为我总觉得，姐姐应该什么都不怕。可我从来没想让你替我守一辈子灯。我也曾经很想活下去。"])
-	lines.append(["栞", "等钟摆重新跨过那一刻，我会在渡灯桥等你。"])
 	game.talk(lines, func():
 		rules.state.flags.heardShiori = true
-		game.changed("听完了栞的心愿。"))
+		rules.add_unique(rules.state.seen, "tower-scratches")
+		game.changed("听完了风里残存的旧声。" if fresh else ""))
 
 func office_window() -> void:
 	var cur_era := rules.active_era()
@@ -1140,11 +1161,46 @@ func st_soma() -> void:
 		rules.add_unique(rules.state.seen, "st-soma")
 		game.changed())
 
+func check_fog_rollcall(hunt_flag: String, rollcall_flag: String, clear_lines: Array, after_clear := Callable()) -> void:
+	var left := rules.fog_remaining()
+	if not left.is_empty():
+		game.changed("浓雾里还没找到：" + "、".join(left))
+		return
+	rules.state.flags[hunt_flag] = false
+	rules.state.flags[rollcall_flag] = true
+	game.map.set_fog_hunt(false, game.instant_cinematics())
+	game.changed()
+	game.talk(clear_lines, func():
+		game.changed()
+		if after_clear.is_valid():
+			after_clear.call())
+
 func town_saya() -> void:
+	if rules.flag("fogTownRiku"):
+		var fresh := not rules.flag("fogFoundSaya1")
+		game.talk([
+			["纱夜", "澪？！是你吗……太好了！雾怎么一下子全压下来了，我连街对面的屋檐都看不见……" if fresh else "我紧跟着你，我们先去雾里找葵和苍真吧……"],
+			["澪", "别慌，跟着引灯的光走。我们把其他人都找齐。"]
+		], func():
+			rules.state.flags.fogFoundSaya1 = true
+			rules.add_unique(rules.state.seen, "town-saya-fog")
+			check_fog_rollcall("fogTownRiku", "rikuRollcallDone", [
+				["", "把所有人找到的瞬间，压在街巷里的浓雾终于缓缓向两侧退开，湿冷的雨声重新清晰起来。"],
+				["纱夜", "呼……总算能看见路了。苍真、葵、澪都在……"],
+				["葵", "等等——陆呢？！刚才雾压下来的时候，我明明还听见他在石井那边喊了一声！"],
+				["苍真", "周围没人应声。大家先别散开，回石井那边再仔细找找有没有他留下的东西。"]
+			]))
+		return
 	if rules.flag("rikuFound"):
 		game.talk([
 			["纱夜", "陆刚才还举着相机跟我们说话。你确定是他的挂饰吗？"],
 			["纱夜", "澪，我好怕……我们快点往北边神社去找大家汇合吧，千万别再丢下任何人了。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya")
+			game.changed())
+	elif rules.flag("rikuMissing"):
+		game.talk([
+			["纱夜", "陆怎么会一下子就不见了……井边好像有股很怪的气味，澪，你要不要去看看？"]
 		], func():
 			rules.add_unique(rules.state.seen, "town-saya")
 			game.changed())
@@ -1156,10 +1212,31 @@ func town_saya() -> void:
 			game.changed())
 
 func town_aoi() -> void:
+	if rules.flag("fogTownRiku"):
+		var fresh := not rules.flag("fogFoundAoi1")
+		game.talk([
+			["葵", "哇啊——吓死我了，是澪啊！这雾邪门死了，刚才差点撞到墙上！陆和纱夜在哪儿？" if fresh else "快把大家都找齐吧，这雾里感觉背后一直有人盯着……"],
+			["澪", "先跟紧灯光，我去把剩下的人叫过来。"]
+		], func():
+			rules.state.flags.fogFoundAoi1 = true
+			rules.add_unique(rules.state.seen, "town-aoi-fog")
+			check_fog_rollcall("fogTownRiku", "rikuRollcallDone", [
+				["", "把所有人找到的瞬间，压在街巷里的浓雾终于缓缓向两侧退开，湿冷的雨声重新清晰起来。"],
+				["纱夜", "呼……总算能看见路了。苍真、葵、澪都在……"],
+				["葵", "等等——陆呢？！刚才雾压下来的时候，我明明还听见他在石井那边喊了一声！"],
+				["苍真", "周围没人应声。大家先别散开，回石井那边再仔细找找有没有他留下的东西。"]
+			]))
+		return
 	if rules.flag("rikuFound"):
 		game.talk([
 			["葵", "开什么玩笑……陆只是去拍一口井怎么就不见了？！一定是那道红白巫女的影子干的！"],
 			["葵", "不行，我得去北边月见神社看看那座怪谈的源头——澪，待会儿神社见！"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-aoi")
+			game.changed())
+	elif rules.flag("rikuMissing"):
+		game.talk([
+			["葵", "喂，陆该不会真出事了吧……咱们再去石井那边看看！"]
 		], func():
 			rules.add_unique(rules.state.seen, "town-aoi")
 			game.changed())
@@ -1171,10 +1248,31 @@ func town_aoi() -> void:
 			game.changed())
 
 func town_soma() -> void:
+	if rules.flag("fogTownRiku"):
+		var fresh := not rules.flag("fogFoundSoma1")
+		game.talk([
+			["苍真", "澪，你手里有灯就好。这阵雾来得太突然了，出口那边完全看不见路——先确认大家都在不在。" if fresh else "我在石板路边等你，先把其他人都叫上。"],
+			["澪", "嗯，我这就去找剩下的人。"]
+		], func():
+			rules.state.flags.fogFoundSoma1 = true
+			rules.add_unique(rules.state.seen, "town-soma-fog")
+			check_fog_rollcall("fogTownRiku", "rikuRollcallDone", [
+				["", "把所有人找到的瞬间，压在街巷里的浓雾终于缓缓向两侧退开，湿冷的雨声重新清晰起来。"],
+				["纱夜", "呼……总算能看见路了。苍真、葵、澪都在……"],
+				["葵", "等等——陆呢？！刚才雾压下来的时候，我明明还听见他在石井那边喊了一声！"],
+				["苍真", "周围没人应声。大家先别散开，回石井那边再仔细找找有没有他留下的东西。"]
+			]))
+		return
 	if rules.flag("rikuFound"):
 		game.talk([
 			["苍真", "带子一碰就散了。铜上的锈也擦不掉，像是在水里泡了很久。"],
 			["苍真", "可陆刚才还戴着它。光看这块铜，我说不准它是什么时候掉进去的。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma")
+			game.changed())
+	elif rules.flag("rikuMissing"):
+		game.talk([
+			["苍真", "陆最后站的地方就是那口石井。周围没有走远的脚印。"]
 		], func():
 			rules.add_unique(rules.state.seen, "town-soma")
 			game.changed())
@@ -1199,61 +1297,36 @@ func town_riku() -> void:
 		["陆", "喂、澪，你总算回井边了！你快看我刚才在东屋窗缝里拍到的那张老照片回放——"],
 		["陆", "背面写了两个名字。你看看，这张和长椅上那张，好像是同一天拍的。"]
 	]
-	var after_lines := [
-		["", "引灯忽然暗了下去。浓雾里晃过一道红白身影，隔着雨幕喊了一声：「快走！」"],
-		["", "刺耳的耳鸣瞬间吞没了整条雨巷。视野像被一只冰冷的手猛然掐断，一切声音与画面坠入漆黑的空白——"],
-		["", "……不知过了几秒，冰冷的雨点重新砸在额头上。你喘息着睁开眼，发现自己正独自站在现世的石井旁，陆的身影已经彻底消失在浓雾里。"],
-		["澪", "陆？你还在吗？听见就应我一声。"],
-		["", "你举起灯，沿井边照了一圈。雨水落进井里，井下没有回声。"]
-	]
-	var on_line := func(idx: int) -> void:
-		if idx == 0:
-			game.score.play_sfx("whisper")
-			game.map.pulse_shake(2.2)
-		elif idx == 1:
-			game.map.set_dread(0.95, game.instant_cinematics())
-			game.score.set_duck(0.9)
-		elif idx == 2:
-			game.map.set_dread(0.35, game.instant_cinematics())
-			game.score.set_duck(0.25)
 	game.talk(intro_lines, func():
 		game.show_cg("rikuDvGlitch", func():
-			game.talk(after_lines, func():
-				game.map.set_dread(0.0, game.instant_cinematics())
-				game.score.set_duck(0.0)
-				rules.state.flags.rikuMissing = true
-				rules.add_unique(rules.state.seen, "town-riku-vanished")
-				game.changed("陆不见了。"), on_line, true)))
+			game.talk([
+				["", "引灯忽然暗了下去。浓雾里晃过一道红白身影，隔着雨幕喊了一声：「快走！」"]
+			], func():
+				game.flash_blackout(0.75, func():
+					rules.state.flags.rikuMissing = true
+					rules.state.flags.fogTownRiku = true
+					rules.add_unique(rules.state.seen, "town-riku-vanished")
+					game.map.set_fog_hunt(true, game.instant_cinematics())
+					game.changed(), func():
+					game.talk([
+						["", "眼前一黑再睁开时，厚得化不开的冷雾已从四周猛压下来，吞没了整条灯见街。灯火只能勉强照亮身前三步远。"],
+						["澪", "陆？纱夜？……雾怎么突然这么大！得先在雾里把大家找到。"]
+					], func():
+						game.hud.show_notice(rules.objective(), 6.5))))))
 
 func shrine_saya() -> void:
-	if rules.flag("aoiFound"):
-		game.talk([
-			["纱夜", "那真是葵的手机？她早上还用它给我拍过照。我们再喊喊她好不好？"],
-			["纱夜", "澪，东边那座旧校书库听说还连着废弃校舍，苍真已经往那边去了。求求你，我们快跟过去吧，我不敢一个人待在这里。"]
-		], func():
-			rules.add_unique(rules.state.seen, "shrine-saya")
-			game.changed())
-	else:
-		game.talk([
-			["纱夜", "神社里的风好冷……石狐的眼睛像一直在跟着我们转一样。葵刚跑去北边拜殿和灯台那边拍视频了，澪，你一定要小心啊。"]
-		], func():
-			rules.add_unique(rules.state.seen, "shrine-saya")
-			game.changed())
+	game.talk([
+		["纱夜", "神社里的风好冷……石狐的眼睛像一直在跟着我们转一样。葵刚跑去北边拜殿和灯台那边拍视频了，澪，你一定要小心啊。"]
+	], func():
+		rules.add_unique(rules.state.seen, "shrine-saya")
+		game.changed())
 
 func shrine_soma() -> void:
-	if rules.flag("aoiFound"):
-		game.talk([
-			["苍真", "葵的发带卡在石头底下，缝那么窄，手都伸不进去。"],
-			["苍真", "东边旧校书库也许有当年的塌方记录。我想先弄清楚那条巷子是什么时候堵上的。"]
-		], func():
-			rules.add_unique(rules.state.seen, "shrine-soma")
-			game.changed())
-	else:
-		game.talk([
-			["苍真", "绘马上有几笔盖在原来的字上，颜色也深一些。林边小祠门口好像也挂过一块。"]
-		], func():
-			rules.add_unique(rules.state.seen, "shrine-soma")
-			game.changed())
+	game.talk([
+		["苍真", "绘马上有几笔盖在原来的字上，颜色也深一些。林边小祠门口好像也挂过一块。"]
+	], func():
+		rules.add_unique(rules.state.seen, "shrine-soma")
+		game.changed())
 
 func shrine_aoi() -> void:
 	if "shrine" not in rules.state.solved and not rules.flag("rikuMissing"):
@@ -1265,38 +1338,117 @@ func shrine_aoi() -> void:
 		return
 	game.dread_pulse(0.80, 1.4, 2.2, true)
 	var intro_lines := [
-		["葵", "澪、澪！！你终于过来了！我刚才举着手机拍到那道红白巫女的脸了——你快看这段录像！！"],
+		["葵", "澪、澪！！你终于过来了！我刚才举着手机拍到那道红白巫女了——你快看这段录像！！"],
 		["葵", "她在摆手。你听，这里好像说了句『快走』，后面就全是雨声了。"]
 	]
-	var after_lines := [
-		["", "葵把手机拿近了些。树梢晃得厉害，雨已经打到了拜殿的台阶上。"],
-		["澪", "葵，先把手机收好。我们进屋等雨小一点。"],
-		["", "轰隆——一道刺目的闷雷劈落杉林。眼前的火光与人影瞬间扭曲崩塌，意识再一次被强行拽进毫无声息的漆黑断层——"],
-		["", "灯再亮起来时，拜殿前只剩下雨声。山下南巷的方向传来一声闷响。"],
-		["澪", "葵？……葵，你听得见我吗？"]
+	var flee_lines := [
+		["葵", "我不拍了！！这地方太邪门了，陆已经不见了……我要下山回灯见街南边找路出去！"],
+		["纱夜", "葵、等一下！雨这么大你别一个人跑——"],
+		["苍真", "我去追她，别让她落单。澪，你看完神社这边就立刻回灯见街南侧汇合！"],
+		["", "葵转身冲下湿滑的石阶，纱夜和苍真急忙提着伞追进了山雾里。"]
 	]
-	var on_line := func(idx: int) -> void:
-		if idx == 1:
-			game.score.play_sfx("tick")
-			game.map.pulse_shake(1.8)
-		elif idx == 2:
-			game.score.play_sfx("whisper")
-			game.map.set_dread(0.95, game.instant_cinematics())
-			game.score.set_duck(0.92)
-			game.map.pulse_shake(2.6)
-		elif idx == 3:
-			game.map.set_dread(0.32, game.instant_cinematics())
-			game.score.set_duck(0.25)
 	game.talk(intro_lines, func():
 		game.show_cg("aoiWarningVideo", func():
-			game.talk(after_lines, func():
-				game.map.set_dread(0.0, game.instant_cinematics())
-				game.score.set_duck(0.0)
-				rules.state.flags.aoiMissing = true
-				rules.add_unique(rules.state.seen, "shrine-aoi-vanished")
-				game.changed("葵不见了。"), on_line, true)))
+			game.talk(flee_lines, func():
+				rules.state.flags.aoiFledToTown = true
+				rules.add_unique(rules.state.seen, "shrine-aoi-fled")
+				game.changed("葵、纱夜和苍真都折回了灯见街南侧。"))))
+
+func town_aoi_ch3() -> void:
+	game.dread_pulse(0.80, 1.4, 2.2, true)
+	game.talk([
+		["葵", "澪！你总算下山了……南边这条石巷被石头堵死了，可我刚才总觉得石堆后面有风透出来，是不是能翻过去……"],
+		["澪", "葵，石头上面都是湿苔，别靠太近。我们等苍真和纱夜一起商量。"],
+		["", "轰隆——一道闷雷在山谷正上方炸开，街灯与手中的引灯同时剧烈闪烁了一下——"]
+	], func():
+		game.flash_blackout(0.75, func():
+			rules.state.flags.aoiMissing = true
+			rules.state.flags.fogTownAoi = true
+			rules.add_unique(rules.state.seen, "town-aoi-vanished")
+			game.map.set_fog_hunt(true, game.instant_cinematics())
+			game.changed(), func():
+			game.talk([
+				["", "沉重的冷雾再次像潮水般灌满灯见街，南巷口瞬间被白雾封死。刚才还站在落石前的葵没了声音。"],
+				["澪", "葵？！……雾又压下来了！先找到纱夜和苍真再说。"]
+			], func():
+				game.hud.show_notice(rules.objective(), 6.5))))
+
+func town_saya_ch3() -> void:
+	if rules.flag("fogTownAoi"):
+		var fresh := not rules.flag("fogFoundSaya2")
+		game.talk([
+			["纱夜", "澪！我听见雷声就什么都看不见了……刚才葵明明就在南巷石头那边，她有和你在一起吗？" if fresh else "我们快去找苍真，千万别再走散了……"],
+			["澪", "我还没见着她。先去把苍真找过来。"]
+		], func():
+			rules.state.flags.fogFoundSaya2 = true
+			rules.add_unique(rules.state.seen, "town-saya-fog2")
+			check_fog_rollcall("fogTownAoi", "aoiRollcallDone", [
+				["", "浓雾从南巷石板路上慢慢退开，雨点重新敲打在布满青苔的落石堆上。"],
+				["苍真", "我和纱夜都在这儿……葵呢？"],
+				["纱夜", "她刚才一直站在南巷口那堆落石旁边！怎么一转眼又少了一个人……"],
+				["", "纱夜颤抖着朝南巷塌方巨石望去。石堆最底下的缝隙里，似乎隐约透出一点微弱的冷光。"]
+			]))
+		return
+	if rules.flag("aoiFound"):
+		game.talk([
+			["纱夜", "那真是葵的手机？她早上还用它给我拍过照……陆、葵，一个接一个全都没了……"],
+			["纱夜", "苍真说东边旧校书库连着旧校舍，可能有当年的记录。澪，我们快跟他一起去吧，我不敢待在街上了。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya-ch3")
+			game.changed())
+	elif rules.flag("aoiMissing"):
+		game.talk([
+			["纱夜", "澪，你快看南巷那堆落石底下……是不是有什么东西在亮？"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya-ch3")
+			game.changed())
+	else:
+		game.talk([
+			["纱夜", "葵跑得好急，停在前面南巷口就不肯走了……澪，你去劝劝她别乱钻石头缝吧。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-saya-ch3")
+			game.changed())
+
+func town_soma_ch3() -> void:
+	if rules.flag("fogTownAoi"):
+		var fresh := not rules.flag("fogFoundSoma2")
+		game.talk([
+			["苍真", "又是这种瞬间把路封死的浓雾……澪，纱夜和葵呢？" if fresh else "先跟紧，我跟你一起去找纱夜。"],
+			["澪", "我刚沿着南边一路喊过来，先把大家凑齐再找葵。"]
+		], func():
+			rules.state.flags.fogFoundSoma2 = true
+			rules.add_unique(rules.state.seen, "town-soma-fog2")
+			check_fog_rollcall("fogTownAoi", "aoiRollcallDone", [
+				["", "浓雾从南巷石板路上慢慢退开，雨点重新敲打在布满青苔的落石堆上。"],
+				["苍真", "我和纱夜都在这儿……葵呢？"],
+				["纱夜", "她刚才一直站在南巷口那堆落石旁边！怎么一转眼又少了一个人……"],
+				["", "纱夜颤抖着朝南巷塌方巨石望去。石堆最底下的缝隙里，似乎隐约透出一点微弱的冷光。"]
+			]))
+		return
+	if rules.flag("aoiFound"):
+		game.talk([
+			["苍真", "葵的发带卡在石头底下，缝那么窄，手都伸不进去。"],
+			["苍真", "东边旧校书库和废弃校舍里也许有当年的塌方记录。我们过去看看，先弄清楚那条巷子是什么时候堵上的。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma-ch3")
+			game.changed())
+	elif rules.flag("aoiMissing"):
+		game.talk([
+			["苍真", "落石堆最底下好像有光。去看看是不是葵掉的东西。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma-ch3")
+			game.changed())
+	else:
+		game.talk([
+			["苍真", "葵就在前面南巷的落石堆边。她吓坏了，我们得先把她安抚下来。"]
+		], func():
+			rules.add_unique(rules.state.seen, "town-soma-ch3")
+			game.changed())
 
 func sw_rockslide(object: Dictionary) -> void:
+	if rules.in_fog_hunt():
+		game.note("浓雾盖住了落石堆。先在雾里找到大家。")
+		return
 	var cur_era := rules.active_era()
 	if rules.flag("aoiMissing") and cur_era == "present":
 		if not rules.flag("aoiFound"):
@@ -1304,8 +1456,10 @@ func sw_rockslide(object: Dictionary) -> void:
 			game.talk([
 				["", "南巷的落石上长满了青苔。你蹲下来，才看见最底下的石缝里透出一点蓝光。"],
 				["", "指尖颤抖着拨开冰冷的石缝——那是葵发间系着的明黄色缎带，以及她屏幕蛛网般碎裂、仍在微弱发光的智能手机。"],
-				["", "碎裂的屏幕正停在未发送的语音备忘录界面。你按下播放键，电流杂音中爆出山石倾泻的轰鸣，夹杂着葵戛然而止的凄厉尖叫：\n「不要推我——为什么雨突然——！」"],
-				["澪", "葵？你在里面吗？"]
+				["", "碎裂的屏幕正停在未发送的语音备忘录界面。按下播放键，电流杂音中爆出山石倾泻的轰鸣，夹杂着葵戛然而止的尖叫：\n「不要推我——为什么雨突然——！」"],
+				["澪", "葵？你在里面吗？"],
+				["纱夜", "那……那真是葵的发带和手机？！她早上还用这台手机给我拍过照……怎么会被压在长满青苔的石头最底下……"],
+				["苍真", "石缝这么窄，外头绝不可能塞进去。先别慌——东边旧校书库连着旧校舍，我们去那里查查当年的塌方和封村记录。"]
 			], func():
 				rules.state.flags.aoiFound = true
 				rules.add_unique(rules.state.clues, "paradoxRockslide")
@@ -1358,31 +1512,44 @@ func inf_medcab() -> void:
 		game.changed())
 
 func cor_saya() -> void:
+	if rules.flag("fogCorridorSoma"):
+		game.talk([
+			["纱夜", "澪？！灯一下全炸了，走廊里全是雾，我摸着墙退到这头才敢停下来……苍真呢？他有没有跟你走在一起？"],
+			["澪", "我刚才还在广播室门口跟他说话。先把灯举高一点，等雾散了我们一起喊他。"]
+		], func():
+			rules.state.flags.fogFoundSaya3 = true
+			rules.add_unique(rules.state.seen, "cor-saya-fog")
+			check_fog_rollcall("fogCorridorSoma", "somaRollcallDone", [
+				["", "长廊里的浓雾渐渐散开，高窗外冰冷的夜雨重新照亮空荡荡的木地板。"],
+				["纱夜", "……苍真不见了。整个走廊里，只剩下我们两个了……"]
+			], func():
+				play_soma_pa_scare()))
+		return
 	if rules.flag("somaFound"):
 		game.talk([
 			["纱夜", "连苍真也……明明走廊里的广播线早就被剪断了，刚才喇叭里怎么会传出苍真拍门求救的声音……"],
-			["纱夜", "澪，我们别再待在阴森森的校舍里了！去钟楼把停住的钟修好，快点离开雾灯町吧……"]
+			["纱夜", "澪，我们快回书库把那几页记录凑齐、早点离开这栋校舍吧……"]
 		], func():
 			rules.add_unique(rules.state.seen, "cor-saya")
 			game.changed())
 	elif rules.flag("somaMissing"):
 		game.talk([
-			["纱夜", "咦？苍真刚才明明就站在广播室门口呀，怎么一眨眼就不见了？澪，你有没有听见走廊头顶的广播喇叭在滋滋响？"]
+			["纱夜", "刚才喇叭里的声音绝对是苍真……可广播室的门从外面钉得死死的，他怎么会跑到里面去的？"]
 		], func():
 			rules.add_unique(rules.state.seen, "cor-saya")
 			game.changed())
 	else:
 		game.talk([
-			["纱夜", "废弃校舍里又冷又暗……苍真正在前面检查那扇被木条钉死的广播室大门。澪，你先进教室和保健室看看有没有七年前的记录，我就在走廊等你。"]
+			["纱夜", "废弃校舍里又冷又暗……苍真正在东头检查那扇被木条钉死的广播室大门。澪，你先进 1年A班和保健室看看有没有当年的记录，我就在走廊等你。"]
 		], func():
 			rules.add_unique(rules.state.seen, "cor-saya")
 			game.changed())
 
 func cor_soma() -> void:
-	if "twinMedical" not in rules.state.clues and "archive" not in rules.state.solved:
+	if not rules.flag("checkedClassroom") or "twinMedical" not in rules.state.clues:
 		game.talk([
 			["苍真", "广播室的木条是从走廊这面钉上去的。封条上写着台风警戒，锁也锈住了。"],
-			["苍真", "我想再看看门框。往回走那两间是教室和保健室，里面也许还留着些东西。"]
+			["苍真", "我想再看看门框。往回走那两间是 1年A班和保健室，两边都翻完之后再来找我对一下记录。"]
 		], func():
 			rules.add_unique(rules.state.seen, "cor-soma")
 			game.changed())
@@ -1392,32 +1559,24 @@ func cor_soma() -> void:
 		["苍真", "陆的挂饰，葵的手机，发现的地方都在地图上。可两件东西留下的时间对不上。"],
 		["苍真", "这扇门封起来的日子也有记录。让我再对一下日期。"]
 	]
-	var after_lines := [
-		["苍真", "等一下。广播室的门还开着的时候，这台机器应该也能用。"],
-		["澪", "要去里面看看吗？我替你照路。"],
-		["", "啪！！头顶的老旧白炽灯骤然炸裂成一片刺耳电花，整条废弃长廊瞬间坠入伸手不见五指的死寂黑暗——"],
-		["", "……短暂而沉重的空白过后，清冷的雨雾重新浮现。走廊里空荡荡的，苍真消失得无影无踪，只剩东侧被木条死死钉封的广播室门外，飘着一丝仿佛刚散去的铁锈尘味。"]
-	]
-	var on_line := func(idx: int) -> void:
-		if idx == 1:
-			game.score.play_sfx("tick")
-			game.map.pulse_shake(2.0)
-		elif idx == 2:
-			game.score.play_sfx("whisper")
-			game.map.set_dread(0.98, game.instant_cinematics())
-			game.score.set_duck(0.95)
-			game.map.pulse_shake(2.8)
-		elif idx == 3:
-			game.map.set_dread(0.35, game.instant_cinematics())
-			game.score.set_duck(0.25)
 	game.talk(intro_lines, func():
 		game.show_cg("somaDeduction", func():
-			game.talk(after_lines, func():
-				game.map.set_dread(0.0, game.instant_cinematics())
-				game.score.set_duck(0.0)
-				rules.state.flags.somaMissing = true
-				rules.add_unique(rules.state.seen, "cor-soma-vanished")
-				game.changed("苍真突然消失了……头顶早已被剪断电源的走廊广播喇叭竟发出了刺耳电流声！"), on_line, true)))
+			game.talk([
+				["苍真", "等一下。广播室的门还开着的时候，这台机器应该也能用。"],
+				["澪", "要去里面看看吗？我替你照路。"],
+				["", "啪！！头顶的老旧白炽灯骤然炸裂成一片刺耳电花——"]
+			], func():
+				game.flash_blackout(0.80, func():
+					rules.state.flags.somaMissing = true
+					rules.state.flags.fogCorridorSoma = true
+					rules.add_unique(rules.state.seen, "cor-soma-vanished")
+					game.map.set_fog_hunt(true, game.instant_cinematics())
+					game.changed(), func():
+					game.talk([
+						["", "黑暗与冰冷白雾同时涌满整条废弃长廊，视线一下子缩到脚前三步。广播室门口空空荡荡，不知谁在走廊西头压低声音叫了你的名字。"],
+						["澪", "苍真？纱夜？……先往走廊西边找纱夜。"]
+					], func():
+						game.hud.show_notice(rules.objective(), 6.5))))))
 
 func play_soma_pa_scare() -> void:
 	game.dread_pulse(0.88, 1.5, 2.4, true)
@@ -1437,6 +1596,9 @@ func play_soma_pa_scare() -> void:
 				game.changed())))
 
 func cor_speaker() -> void:
+	if rules.in_fog_hunt():
+		game.note("雾气盖住了走廊高墙，先找到纱夜再说。")
+		return
 	if rules.flag("somaMissing"):
 		play_soma_pa_scare()
 		return
@@ -1451,6 +1613,7 @@ func brd_console() -> void:
 			game.talk([
 				["", "推开 07·12 尚未钉封的广播室大门，老旧的校园总控台静静立在窗下。那盏鲜红的 ON-AIR 录音灯仍在微弱发烫。"],
 				["", "卡座调音台旁放着苍真的细框眼镜，一边镜片碎了。笔记的最后一页只写了两行：\n「门外有钉木条的声音。这里的钟比站台的走得慢。」"],
+				["", "笔记底下还压着一页皱巴巴的旧校舍值班交接单——正是旧校书库记录柜里缺的那一页。"],
 				["澪", "……苍真的眼镜和笔记，为什么会留在七年前七月十二日的广播室里……？"]
 			], func():
 				rules.state.flags.somaFound = true
