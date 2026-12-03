@@ -2,13 +2,12 @@ class_name PuzzlePanel
 extends RefCounted
 
 const INITIAL := {"station": [0,0,0,0], "shrine": [],
-	"archive": ["gate", "bell", "letter", "lantern"], "tower": [0,0,0]}
+	"archive": StoryRules.ARCHIVE_INITIAL, "tower": [0,0,0]}
 const CLUE := {"station": "date", "shrine": "lanternOrder", "archive": "chronology", "tower": "clockMarks"}
 const SYMBOLS := {"moon": "月", "mountain": "山", "river": "川", "boat": "舟"}
 const LAMP_ORDER := ["boat", "moon", "river", "mountain"]
 const LAMP_ART := preload("res://content/interior-native-32-192-576.png")
 const DIAL_NAMES := ["上轮", "中轮", "下轮"]
-const RECORDS := {"letter": "寄出信件", "lantern": "借走引灯", "gate": "打开旧闸", "bell": "敲响古钟"}
 const REWARDS := {
 	"station": [
 		["", "四位数字停在 0716。闸门「咔哒」一声弹开，街巷深处的纸灯像听见呼唤般次第亮起。沿站台南侧石阶往下就是灯见街。"],
@@ -19,8 +18,8 @@ const REWARDS := {
 		["澪", "原来灯阵从来不是困住人的阵法……每一盏灯，都在替迷路的人记住回家的方向。"]
 	],
 	"archive": [
-		["", "四份记录按那一夜真正的时刻依次咬合。记录柜暗格轻响弹开，露出一张压在最底层的泛黄便笺。"],
-		["", "22:15 寄信，22:40 借灯，23:25 开闸放行末班列车，23:58 孤身敲响第十三声钟——栞用自己的名字押住 23:59，把整座镇子的生还者送出了洪水，却也把自己锁进了没有天亮的昨夜。"],
+		["", "暖金灯光穿过两枚双子琉璃珠，稳稳落进右侧锁芯。记录柜底层的青铜镜匣「咔哒」弹开，露出一张压在最深处的泛黄便笺。"],
+		["", "便笺上记着七月十六日那一夜的真实时刻：22:15 寄信，22:40 借灯，23:25 开闸放行末班列车，23:58 孤身敲响第十三声钟——栞用自己的名字押住 23:59，把整座镇子的生还者送出了洪水，却也把自己锁进了没有天亮的昨夜。"],
 		["澪", "姐姐不是被洪水冲走的……她提前四天就决定用自己的七年，换我们所有人的归途。可她一定也曾留下过，想要活下去的声音。"],
 		["", "通往钟楼小径的铁门已经打开。书库后排那台旧录音机里，似乎还有一段未被听完的磁带。"]
 	],
@@ -44,7 +43,8 @@ var lamps: Array[Button] = []
 var lamp_art: Array[TextureRect] = []
 var lamp_order: Array[Label] = []
 var lamp_animations: Dictionary = {}
-var records: Array[Button] = []
+var mirror_box: MirrorBox
+var mirror_meter: Label
 var dials: Array[ClockDial] = []
 var status_label: Label
 var hint_label: Label
@@ -120,7 +120,8 @@ func build() -> void:
 	lamp_art.clear()
 	lamp_order.clear()
 	lamp_animations.clear()
-	records.clear()
+	mirror_box = null
+	mirror_meter = null
 	dials.clear()
 	match id:
 		"station":
@@ -149,17 +150,14 @@ func build() -> void:
 			for symbol: String in LAMP_ORDER:
 				build_lamp(band, symbol)
 		"archive":
-			hud.paragraph("点选两张记录交换位置，还原那一夜的时间线。", GameHUD.IVORY, mechanism)
-			var grid := GridContainer.new()
-			grid.columns = 2
-			grid.add_theme_constant_override("h_separation", 8)
-			grid.add_theme_constant_override("v_separation", 8)
-			mechanism.add_child(grid)
-			for index: int in range(4):
-				var card := key(grid, "", func(): swap(index))
-				card.custom_minimum_size.y = 74
-				card.add_theme_color_override("font_color", Color("#f1d5a3"))
-				records.append(card)
+			hud.paragraph("点击铜镜切换斜向，引导引灯穿过两枚双子琉璃珠，避开「忌」符照亮右侧锁芯。", GameHUD.IVORY, mechanism)
+			mirror_box = MirrorBox.new()
+			mirror_box.reduced_motion = game.reduced_motion
+			mirror_box.mirror_toggled.connect(flip_mirror)
+			mechanism.add_child(mirror_box)
+			mirror_meter = GameHUD.text_label("", 14, GameHUD.GOLD)
+			mirror_meter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			mechanism.add_child(mirror_meter)
 		"tower":
 			hud.paragraph("拨一个轮，观察哪些指针也跟着转动。", GameHUD.IVORY, mechanism)
 			var band := row(mechanism)
@@ -179,13 +177,10 @@ func build() -> void:
 	hint_label = GameHUD.text_label("", 16, GameHUD.GOLD)
 	notes.add_child(hint_label)
 	if id == "archive":
-		var found := false
+		hud.paragraph("· 铜镜：点击切换 / 或 \\\n· 琉璃珠：光束穿过即亮，须齐亮两枚\n· 旧书堆：挡住光路\n· 「忌」符：触及即生寒阻光", GameHUD.IVORY, notes)
 		for clue: String in ["archiveMail", "archiveLamp", "archiveGate", "chronology", "archiveTaboo"]:
 			if clue in rules.state.clues:
 				hud.paragraph("【" + game.story.clues[clue].title + "】\n" + game.story.clues[clue].text, GameHUD.IVORY, notes)
-				found = true
-		if not found:
-			hud.paragraph("这处机关的记录还没找齐。先翻翻前台、抽屉与阅览桌上的旧档。", GameHUD.IVORY, notes)
 	elif id == "tower":
 		var found_t := false
 		for clue: String in ["towerWeight", "towerTools", "clockMarks"]:
@@ -245,17 +240,40 @@ func refresh_controls() -> void:
 			animation.kill()
 		refresh_lamp(index)
 	lamp_animations.clear()
-	for index: int in range(records.size()):
-		var card := records[index]
-		card.text = "第 %d 份\n%s" % [index + 1, RECORDS[values[index]]]
-		card.add_theme_stylebox_override("normal", archive_card(index == selected))
+	if is_instance_valid(mirror_box):
+		update_mirror_box(false, false)
 	for dial: ClockDial in dials:
 		dial.update_value(0, false, false)
 	refresh_help()
 
-func archive_card(active: bool) -> StyleBoxFlat:
-	return GameHUD.skin(Color("#54432b") if active else Color("#302d27"),
-		Color("#e0ba7c") if active else Color("#8d7350"), 6, 8)
+func update_mirror_box(animate: bool, react_taboo: bool) -> void:
+	if not is_instance_valid(mirror_box):
+		return
+	mirror_box.reduced_motion = game.reduced_motion
+	mirror_box.set_states(values, animate)
+	var tr: Dictionary = mirror_box.trace
+	var lit_count: int = (tr.get("beads", []) as Array).size()
+	var hit_taboo: bool = tr.get("hit_taboo", false)
+	var solved: bool = tr.get("solved", false)
+	var lock_text := "已齐聚" if solved else ("触忌受阻" if hit_taboo else "未点亮")
+	if is_instance_valid(mirror_meter):
+		mirror_meter.text = "双子琉璃珠 %d/2 · 锁芯 %s" % [lit_count, lock_text]
+	if hit_taboo:
+		status = "灯光触到「忌」字红符，镜匣里渗出一股寒气——绕开红符再试。"
+		if react_taboo:
+			game.dread_pulse(0.45, 0.75, 1.2, true)
+	elif solved:
+		status = "两枚双子琉璃珠与右侧锁芯同时亮起——按「确认」开启暗格。"
+	else:
+		status = ""
+	refresh_help()
+
+func flip_mirror(index: int) -> void:
+	if index < 0 or index >= values.size():
+		return
+	values[index] = 0 if int(values[index]) != 0 else 1
+	game.score.play_sfx("tick")
+	update_mirror_box(true, true)
 
 func refresh_lamp(index: int) -> void:
 	var order := values.find(LAMP_ORDER[index])
@@ -295,18 +313,6 @@ func light(symbol: String) -> void:
 		lamp_animations[index] = animation
 	refresh_help()
 
-func swap(index: int) -> void:
-	if selected == -1:
-		selected = index
-		status = "再选一张记录，与它交换位置。"
-	else:
-		var prior: String = values[index]
-		values[index] = values[selected]
-		values[selected] = prior
-		selected = -1
-		status = ""
-	refresh_controls()
-
 func turn(index: int) -> void:
 	var next := (index + 1) % 3
 	values[index] = (int(values[index]) + 1) % 4
@@ -328,6 +334,14 @@ func submit() -> void:
 			for index: int in range(lamp_art.size()):
 				lamp_art[index].modulate = Color("#74e2f2")
 			status = "四盏灯倏地燃起惨淡的青火，寒风从鸟居倒灌进来——「别照暴雨夜被涂改的字点，那是想把你留下的词。」"
+		elif id == "archive" and is_instance_valid(mirror_box):
+			var tr: Dictionary = mirror_box.trace
+			if tr.get("hit_taboo", false):
+				status = "灯光正照在「忌」字红符上，暗锁纹丝不动。先拨开铜镜绕过红符。"
+			elif (tr.get("beads", []) as Array).size() < 2:
+				status = "光路还没同时照亮两枚双子琉璃珠，再调整镜面试试。"
+			else:
+				status = "灯光还没稳稳落进右侧锁芯里。"
 		else:
 			status = "机关轻轻一响，却没有打开。再看看手记里的线索吧。"
 		refresh_help()

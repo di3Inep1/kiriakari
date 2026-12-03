@@ -912,7 +912,7 @@ func archive_board() -> void:
 			game.changed("线索已记入手记 · " + data.title if fresh else "")
 			game.map.play_vfx("sparkle", Vector2(game.from), 1.2, Color(0.96, 0.86, 0.94, 1.0)))
 		return
-	var text := "记录柜的标签依次写着四件事：寄信、借灯、开闸、敲钟。\n入口左手边的长柜台，左端保存邮局转交簿，右端是借灯簿，柜台后方的抽屉收着旧闸报告。东侧第一排阅览桌放着值日手记，最后一排留着旧录音机。"
+	var text := "记录柜底层嵌着一座青铜镜匣暗锁，柜旁贴着旧校档案索引。\n入口左手边的长柜台，左端保存邮局转交簿，右端是借灯簿，柜台后方的抽屉收着旧闸报告。东侧第一排阅览桌放着值日手记，最后一排留着旧录音机。"
 	if cur_era == "present":
 		text += "\n最上排的借阅插袋空了一格，木槽边缘卡着半片早已干枯的樱花瓣。"
 	elif cur_era == "0716":

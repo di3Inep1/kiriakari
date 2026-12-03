@@ -577,13 +577,25 @@ func run() -> void:
 		and "archiveGate" in rules.state.clues and "chronology" in rules.state.clues,
 		"All four timestamped archive night records are collected across eras")
 	inspect("puzzle-archive", false)
-	for index: int in [0, 2, 1, 3]:
-		game.puzzles.records[index].pressed.emit()
-	require(game.puzzles.records[0].text.contains("寄出信件") and game.puzzles.records[3].text.contains("敲响古钟"),
-		"Archive cards keep their positions and swap their records")
+	require(game.puzzles.mirror_box != null and not game.puzzles.mirror_box.trace.solved
+		and (game.puzzles.mirror_box.trace.beads as Array).size() == 1
+		and not game.puzzles.mirror_box.trace.hit_taboo,
+		"Archive MirrorBox opens in a clean initial state illuminating one twin bead without hitting a taboo seal")
+	# Flip M2 and M4 -> beam runs into M3 (\) and strikes the red taboo talisman at (0,2)!
+	game.puzzles.mirror_box.mirror_toggled.emit(2)
+	game.puzzles.mirror_box.mirror_toggled.emit(4)
+	require(game.puzzles.mirror_box.trace.hit_taboo and game.puzzles.status.contains("忌"),
+		"Directing the MirrorBox beam into a crimson taboo seal triggers the eerie taboo warning")
+	for index: int in [3, 0, 1, 5]:
+		game.puzzles.mirror_box.mirror_toggled.emit(index)
+	require(game.puzzles.mirror_box.trace.solved
+		and (game.puzzles.mirror_box.trace.beads as Array).size() == 2
+		and game.puzzles.mirror_box.trace.hit_lock,
+		"Aligning the 5x5 copper mirrors routes the lantern beam through both twin beads into the lock core")
 	await screenshot("archive-mechanism")
 	press("确认")
 	drain()
+	require("archive" in rules.state.solved, "Solving the MirrorBox unlocks the archive cabinet and tower trail")
 	inspect("archiveAfterword")
 	inspect("tape")
 	inspect("go-tower-trail")

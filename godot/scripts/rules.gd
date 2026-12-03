@@ -10,9 +10,24 @@ const ERA_INFO := {
 	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日，暴雨前第四晚。月色清透、夜樱飘落，旧闸异变最初的源头。"},
 	"0717": {"short": "07·17", "label": "07·17 · 被抹去的凌晨", "desc": "七月十七日凌晨 00:15。暴雨骤歇、绯雾停滞，怪谈表象褪尽后露出的人为真相。"}
 }
+const ARCHIVE_GRID := [
+	"BBMPM",
+	"...M.",
+	"TB...",
+	"M.PMM",
+	"M.MT."
+]
+const ARCHIVE_START_ROW := 1
+const ARCHIVE_EXIT_ROW := 3
+const ARCHIVE_MIRRORS := [
+	Vector2i(2, 0), Vector2i(4, 0), Vector2i(3, 1),
+	Vector2i(0, 3), Vector2i(3, 3), Vector2i(4, 3),
+	Vector2i(0, 4), Vector2i(2, 4)
+]
+const ARCHIVE_INITIAL := [1, 0, 0, 1, 1, 0, 1, 0]
 const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
-	"archive": ["letter", "lantern", "gate", "bell"], "tower": [3, 1, 2]
+	"archive": [0, 1, 1, 0, 0, 1, 1, 0], "tower": [3, 1, 2]
 }
 const PARTS := {"town": 1, "shrine": 1, "shrine-hall": 1, "town-workshop": 1,
 	"town-east-home": 1, "town-sw-home": 1, "town-se-shop": 1,
@@ -242,8 +257,72 @@ func ignite() -> String:
 		state.flags.shelteredFlame = true
 	return ""
 
+static func trace_archive_beam(mirrors: Array) -> Dictionary:
+	var result := {
+		"solved": false, "hit_taboo": false, "hit_lock": false,
+		"beads": [], "total_beads": 2, "points": [],
+		"taboo_cell": Vector2i(-1, -1), "lit_mirrors": []
+	}
+	if mirrors.size() != ARCHIVE_MIRRORS.size():
+		return result
+	var mirror_index := {}
+	for i: int in range(ARCHIVE_MIRRORS.size()):
+		mirror_index[ARCHIVE_MIRRORS[i]] = i
+	const DIR_VEC := [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]
+	const REFLECT := [[3, 2, 1, 0], [1, 0, 3, 2]]
+	var points: Array[Vector2] = [Vector2(0.0, float(ARCHIVE_START_ROW) + 0.5)]
+	var beads: Array[Vector2i] = []
+	var lit_mirrors: Array[int] = []
+	var visited := {}
+	var x := 0
+	var y := ARCHIVE_START_ROW
+	var dir := 0
+	for _step: int in range(64):
+		if x < 0 or x >= 5 or y < 0 or y >= 5:
+			if x == 5 and y == ARCHIVE_EXIT_ROW and dir == 0:
+				result.hit_lock = true
+				points.append(Vector2(5.0, float(ARCHIVE_EXIT_ROW) + 0.5))
+			else:
+				var prev := Vector2i(x, y) - DIR_VEC[dir]
+				points.append(Vector2(prev.x + 0.5, prev.y + 0.5) + Vector2(DIR_VEC[dir]) * 0.5)
+			break
+		var key := "%d,%d,%d" % [x, y, dir]
+		if visited.has(key):
+			break
+		visited[key] = true
+		var ch := ARCHIVE_GRID[y].substr(x, 1)
+		var center := Vector2(x + 0.5, y + 0.5)
+		if ch == "B":
+			points.append(center - Vector2(DIR_VEC[dir]) * 0.42)
+			break
+		if ch == "T":
+			points.append(center)
+			result.hit_taboo = true
+			result.taboo_cell = Vector2i(x, y)
+			break
+		points.append(center)
+		var pos := Vector2i(x, y)
+		if ch == "P" and pos not in beads:
+			beads.append(pos)
+		elif ch == "M":
+			var mi: int = mirror_index[pos]
+			if mi not in lit_mirrors:
+				lit_mirrors.append(mi)
+			var ori := 1 if int(mirrors[mi]) != 0 else 0
+			dir = REFLECT[ori][dir]
+		x += DIR_VEC[dir].x
+		y += DIR_VEC[dir].y
+	result.points = points
+	result.beads = beads
+	result.lit_mirrors = lit_mirrors
+	result.solved = not result.hit_taboo and result.hit_lock and beads.size() == result.total_beads
+	return result
+
 func solve(id: String, answer: Array) -> bool:
-	if not ANSWERS.has(id) or not flag("lantern") or not can_visit(id) or ANSWERS[id] != answer:
+	if not ANSWERS.has(id) or not flag("lantern") or not can_visit(id):
+		return false
+	var matched: bool = trace_archive_beam(answer).solved if id == "archive" else (ANSWERS[id] == answer)
+	if not matched:
 		return false
 	if id not in state.solved and id != PUZZLES[state.solved.size()]:
 		return false
