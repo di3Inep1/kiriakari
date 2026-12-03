@@ -410,8 +410,9 @@ func run() -> void:
 		"Using the 07·15 wooden bucket in 07·16 draws rainwater into waterJar and sets the bucket on the rim")
 	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku beside the well -> blackout -> inspect Present well!
 	inspect("town-riku")
-	require(rules.flag("rikuMissing") and not rules.visible_object(object("town-riku")),
-		"Talking to Riku after drawing water triggers Murder 1 blackout and removes Riku from town")
+	require(rules.flag("rikuMissing") and not rules.visible_object(object("town-riku"))
+		and "cg-rikuDvGlitch" in rules.state.seen,
+		"Talking to Riku after drawing water plays Riku DV CG, triggers Murder 1 blackout, and removes Riku")
 	game.select_era("present")
 	inspect("well")
 	require(rules.flag("rikuFound") and "paradoxWell" in rules.state.clues and "cg-wellDiscovery" in rules.state.seen,
@@ -471,8 +472,9 @@ func run() -> void:
 	inspect("go-shrine")
 	# Stage 2 Murder 2 (Aoi): talk to Aoi after solving shrine -> blackout -> inspect Present town sw-rockslide!
 	inspect("shrine-aoi")
-	require(rules.flag("aoiMissing") and not rules.visible_object(object("shrine-aoi")),
-		"Talking to Aoi at shrine triggers Murder 2 blackout and removes Aoi")
+	require(rules.flag("aoiMissing") and not rules.visible_object(object("shrine-aoi"))
+		and "cg-aoiWarningVideo" in rules.state.seen,
+		"Talking to Aoi at shrine plays Aoi warning video CG, triggers Murder 2 blackout, and removes Aoi")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(18, 4),
 		"Returning from shrine arrives at the north Torii entrance [18,4]")
@@ -499,11 +501,13 @@ func run() -> void:
 	require(rules.flag("tookScissors"), "Inspecting infirmary medicine cabinet quietly triggers tookScissors")
 	inspect("go-school-corridor")
 	inspect("cor-soma")
-	require(rules.flag("somaMissing") and not rules.visible_object(object("cor-soma")),
-		"Confronting Soma with twin medical chart triggers Murder 3 blackout and removes Soma")
+	require(rules.flag("somaMissing") and not rules.visible_object(object("cor-soma"))
+		and "cg-somaDeduction" in rules.state.seen,
+		"Confronting Soma plays Soma deduction CG, triggers Murder 3 blackout, and removes Soma")
 	game.select_era("present")
 	inspect("cor-speaker")
-	require(rules.flag("somaBroadcastHeard"), "Dead hallway PA speaker blasts Soma's frantic plea from inside sealed broadcast room")
+	require(rules.flag("somaBroadcastHeard") and "cg-corridorSpeaker" in rules.state.seen,
+		"Dead hallway PA speaker plays Saya horror CG and blasts Soma's frantic plea")
 	inspect("go-school-broadcast")
 	require(rules.state.zone == "school-corridor", "Broadcast room stays nailed shut with 7-year seals in Present")
 	game.select_era("0712")
@@ -588,8 +592,9 @@ func run() -> void:
 	inspect("go-town")
 	inspect("go-station")
 	inspect("ren")
-	require(rules.flag("renConfessed") and "renTruth" in rules.state.clues,
-		"Confronting Ren in 07·17 triggers his 7-year confession")
+	require(rules.flag("renConfessed") and "renTruth" in rules.state.clues
+		and "cg-renConfession" in rules.state.seen,
+		"Confronting Ren in 07·17 plays Ren confession CG and triggers his 7-year confession")
 	inspect("go-town")
 	inspect("go-river")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,

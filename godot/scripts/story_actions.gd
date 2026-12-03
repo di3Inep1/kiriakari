@@ -1194,9 +1194,11 @@ func town_riku() -> void:
 			game.changed())
 		return
 	game.dread_pulse(0.76, 1.35, 2.0, true)
-	var lines := [
+	var intro_lines := [
 		["陆", "喂、澪，你总算回井边了！你快看我刚才在东屋窗缝里拍到的那张老照片回放——"],
-		["陆", "照片背面明明写着『七年前失踪的姐姐叫栞』，可我把画面放大后怎么觉得不对劲……那个戴着红发卡、动作习惯跟你一模一样的双胞胎姐姐，怎么——"],
+		["陆", "照片背面明明写着『七年前失踪的姐姐叫栞』，可我把画面放大后怎么觉得不对劲……那个戴着红发卡、动作习惯跟你一模一样的双胞胎姐姐，怎么——"]
+	]
+	var after_lines := [
 		["", "话音未落，你手中的引灯骤然剧烈明灭！浓雾深处猛地闪过一道惨白的红白巫女残影，朝陆疯狂挥手嘶喊：\n「……别靠近她……快逃……！」"],
 		["", "刺耳的耳鸣瞬间吞没了整条雨巷。视野像被一只冰冷的手猛然掐断，一切声音与画面坠入漆黑的空白——"],
 		["", "……不知过了几秒，冰冷的雨点重新砸在额头上。你喘息着睁开眼，发现自己正独自站在现世的石井旁，陆的身影已经彻底消失在浓雾里。"],
@@ -1204,21 +1206,23 @@ func town_riku() -> void:
 		["", "你低头看向湿漉漉的青石板，却愕然发现自己的帆布鞋尖竟沾着一圈干燥发红的裂土泥灰——仿佛方才曾站在干涸裂开的枯井边缘。空气里，隐约飘来一阵从现世井口散出的刺鼻腐臭。"]
 	]
 	var on_line := func(idx: int) -> void:
-		if idx == 2:
+		if idx == 0:
 			game.score.play_sfx("whisper")
 			game.map.pulse_shake(2.2)
-		elif idx == 3:
+		elif idx == 1:
 			game.map.set_dread(0.95, game.instant_cinematics())
 			game.score.set_duck(0.9)
-		elif idx == 4:
+		elif idx == 2:
 			game.map.set_dread(0.35, game.instant_cinematics())
 			game.score.set_duck(0.25)
-	game.talk(lines, func():
-		game.map.set_dread(0.0, game.instant_cinematics())
-		game.score.set_duck(0.0)
-		rules.state.flags.rikuMissing = true
-		rules.add_unique(rules.state.seen, "town-riku-vanished")
-		game.changed("陆突然失去了踪影……切换回「现世」调查石井看看吧。"), on_line, true)
+	game.talk(intro_lines, func():
+		game.show_cg("rikuDvGlitch", func():
+			game.talk(after_lines, func():
+				game.map.set_dread(0.0, game.instant_cinematics())
+				game.score.set_duck(0.0)
+				rules.state.flags.rikuMissing = true
+				rules.add_unique(rules.state.seen, "town-riku-vanished")
+				game.changed("陆突然失去了踪影……切换回「现世」调查石井看看吧。"), on_line, true)))
 
 func shrine_saya() -> void:
 	if rules.flag("aoiFound"):
@@ -1259,9 +1263,11 @@ func shrine_aoi() -> void:
 			game.changed())
 		return
 	game.dread_pulse(0.80, 1.4, 2.2, true)
-	var lines := [
+	var intro_lines := [
 		["葵", "澪、澪！！你终于过来了！我刚才举着手机拍到那道红白巫女的脸了——你快看这段录像！！"],
-		["葵", "她根本不是来害我们的！录像里她哭着一直冲我摆手，嘴型明明是在说……『快逃，她不是澪』……"],
+		["葵", "她根本不是来害我们的！录像里她哭着一直冲我摆手，嘴型明明是在说……『快逃，她不是澪』……"]
+	]
+	var after_lines := [
 		["", "惊慌失措的葵一把攥住你的左手腕。剧烈拉扯下，腕上那条深色编织表带微微滑开半寸，露出一道淡白色的月牙形旧疤。"],
 		["葵", "咦……澪？你左手腕上怎么有疤……等等，你的眼神怎么突然那么冷？！刚才在石井那边，我隐约看见你拉着陆往……"],
 		["", "轰隆——一道刺目的闷雷劈落杉林。眼前的火光与人影瞬间扭曲崩塌，意识再一次被强行拽进毫无声息的漆黑断层——"],
@@ -1269,23 +1275,25 @@ func shrine_aoi() -> void:
 		["澪", "葵？！……为什么连葵也不见了？我指尖上的泥石粉是从哪儿沾来的……刚才耳边好像听见灯见街南巷那头传来了塌方的闷响……"]
 	]
 	var on_line := func(idx: int) -> void:
-		if idx == 3:
+		if idx == 1:
 			game.score.play_sfx("tick")
 			game.map.pulse_shake(1.8)
-		elif idx == 4:
+		elif idx == 2:
 			game.score.play_sfx("whisper")
 			game.map.set_dread(0.95, game.instant_cinematics())
 			game.score.set_duck(0.92)
 			game.map.pulse_shake(2.6)
-		elif idx == 5:
+		elif idx == 3:
 			game.map.set_dread(0.32, game.instant_cinematics())
 			game.score.set_duck(0.25)
-	game.talk(lines, func():
-		game.map.set_dread(0.0, game.instant_cinematics())
-		game.score.set_duck(0.0)
-		rules.state.flags.aoiMissing = true
-		rules.add_unique(rules.state.seen, "shrine-aoi-vanished")
-		game.changed("葵失去了踪影……回灯见街切回「现世」检查南巷落石堆吧。"), on_line, true)
+	game.talk(intro_lines, func():
+		game.show_cg("aoiWarningVideo", func():
+			game.talk(after_lines, func():
+				game.map.set_dread(0.0, game.instant_cinematics())
+				game.score.set_duck(0.0)
+				rules.state.flags.aoiMissing = true
+				rules.add_unique(rules.state.seen, "shrine-aoi-vanished")
+				game.changed("葵失去了踪影……回灯见街切回「现世」检查南巷落石堆吧。"), on_line, true)))
 
 func sw_rockslide(object: Dictionary) -> void:
 	var cur_era := rules.active_era()
@@ -1382,44 +1390,53 @@ func cor_soma() -> void:
 			game.changed())
 		return
 	game.dread_pulse(0.86, 1.5, 2.4, true)
-	var lines := [
+	var intro_lines := [
 		["苍真", "……你把保健室的双子体检登记簿拿出来了。让我看看——「长女 · 栞：左利手，左腕内侧月牙旧疤；次女 · 澪：右利手，无疤」。"],
-		["苍真", "原来如此……一切全都对上了。枯井里七年锈蚀的相机挂饰、七年苔石底亮屏的手机……没有任何鬼怪能把活人塞进七年前的泥土与巨石底下。"],
+		["苍真", "原来如此……一切全都对上了。枯井里七年锈蚀的相机挂饰、七年苔石底亮屏的手机……没有任何鬼怪能把活人塞进七年前的泥土与巨石底下。"]
+	]
+	var after_lines := [
 		["苍真", "唯一能带着活人跨越七年日期、制造出完美不在场证明的人，只有提着那盏引灯的你——"],
 		["苍真", "……栞。你根本没有失忆，对吧？从你在站房里用左手点亮引灯的那一刻起，你就全都想起来了！"],
 		["", "啪！！头顶的老旧白炽灯骤然炸裂成一片刺耳电花，整条废弃长廊瞬间坠入伸手不见五指的死寂黑暗——"],
 		["", "……短暂而沉重的空白过后，清冷的雨雾重新浮现。走廊里空荡荡的，苍真消失得无影无踪，只剩东侧被木条死死钉封的广播室门外，飘着一丝仿佛刚散去的铁锈尘味。"]
 	]
 	var on_line := func(idx: int) -> void:
-		if idx == 3:
+		if idx == 1:
 			game.score.play_sfx("tick")
 			game.map.pulse_shake(2.0)
-		elif idx == 4:
+		elif idx == 2:
 			game.score.play_sfx("whisper")
 			game.map.set_dread(0.98, game.instant_cinematics())
 			game.score.set_duck(0.95)
 			game.map.pulse_shake(2.8)
-		elif idx == 5:
+		elif idx == 3:
 			game.map.set_dread(0.35, game.instant_cinematics())
 			game.score.set_duck(0.25)
-	game.talk(lines, func():
-		game.map.set_dread(0.0, game.instant_cinematics())
-		game.score.set_duck(0.0)
-		rules.state.flags.somaMissing = true
-		rules.add_unique(rules.state.seen, "cor-soma-vanished")
-		game.changed("苍真突然消失了……头顶早已被剪断电源的走廊广播喇叭竟发出了刺耳电流声！"), on_line, true)
+	game.talk(intro_lines, func():
+		game.show_cg("somaDeduction", func():
+			game.talk(after_lines, func():
+				game.map.set_dread(0.0, game.instant_cinematics())
+				game.score.set_duck(0.0)
+				rules.state.flags.somaMissing = true
+				rules.add_unique(rules.state.seen, "cor-soma-vanished")
+				game.changed("苍真突然消失了……头顶早已被剪断电源的走廊广播喇叭竟发出了刺耳电流声！"), on_line, true)))
 
 func play_soma_pa_scare() -> void:
 	game.dread_pulse(0.88, 1.5, 2.4, true)
-	game.talk([
+	var intro_lines := [
 		["", "滋——！！早已被剪断电源线的走廊广播喇叭骤然爆出一声刺破耳膜的啸叫！紧接着，厚重铁木门后传出疯狂捶打木板的闷响——"],
-		["苍真", "「咳、外面被钉死了！！木条全是从外面钉死的……纱夜快跑！！千万别相信『澪』——她才是……！！」"],
-		["", "咔哒一声，失真的惨叫与拍门声戛然而止，走廊重新落回死一般的寂静。"],
+		["苍真", "「咳、外面被钉死了！！木条全是从外面钉死的……纱夜快跑！！千万别相信『澪』——她才是……！！」"]
+	]
+	var after_lines := [
+		["", "咔哒一声，失真的惨叫与拍门声戛然而止，走廊重新落回死一般的寂静。不远处的纱夜早已脸色惨白地捂住双耳蹲在墙角浑身发抖。"],
 		["澪", "……苍真被关在广播室里面？！可现世、07·15 和 07·16 的木门全都是从外面钉死的——只有切回尚未封门的「07·12」，才能推开那扇门！"]
-	], func():
-		rules.state.flags.somaBroadcastHeard = true
-		rules.add_unique(rules.state.seen, "cor-speaker")
-		game.changed("切回「07·12」推开东侧广播室木门看看吧。"))
+	]
+	game.talk(intro_lines, func():
+		game.show_cg("corridorSpeaker", func():
+			game.talk(after_lines, func():
+				rules.state.flags.somaBroadcastHeard = true
+				rules.add_unique(rules.state.seen, "cor-speaker")
+				game.changed("切回「07·12」推开东侧广播室木门看看吧。"))))
 
 func cor_speaker() -> void:
 	if rules.flag("somaMissing"):
@@ -1496,16 +1513,24 @@ func tape_b_0717() -> void:
 func ren_0717() -> void:
 	var fresh: bool = not rules.flag("renConfessed")
 	game.dread_pulse(0.75, 1.35, 1.8, true)
-	game.talk([
-		["莲", "……别再演了，栞。七月十七日凌晨 00:15，雾气退开的时候，我就在这座站台上。"],
+	var after_lines := [
 		["莲", "山洪退去后第一个走上站台的女孩穿着妹妹的便服，左手紧紧攥着这盏引灯，神情冷静得可怕——你伸手接热茶时，我清清楚楚看见了你左手腕内侧那道月牙形旧疤。"],
 		["莲", "那时我就已经认出，活着逃出来的人不是澪，而是本该穿着红白巫女服留在钟楼里的长女「栞」。可你哭着说妹妹落了水、自己吓得什么都记不清了，我因为怯懦，竟替你瞒了整整七年……"],
 		["莲", "我以为你会替妹妹好好活下去……可今晚，为了保住这个谎言，你连自己的同学都没放过吗？！去渡灯桥吧，纱夜还在桥上等你。"]
-	], func():
+	]
+	var finish_ren := func() -> void:
 		rules.state.flags.renConfessed = true
 		rules.add_unique(rules.state.clues, "renTruth")
 		game.changed("线索已记入手记 · 站务员的七年缄默" if fresh else "")
-		game.map.play_vfx("ring", Vector2(game.from), 1.5, Color(0.96, 0.42, 0.50, 1.0)))
+		game.map.play_vfx("ring", Vector2(game.from), 1.5, Color(0.96, 0.42, 0.50, 1.0))
+	if fresh:
+		game.talk([["莲", "……别再演了，栞。七月十七日凌晨 00:15，雾气退开的时候，我就在这座站台上。"]], func():
+			game.show_cg("renConfession", func():
+				game.talk(after_lines, finish_ren)))
+	else:
+		var full_lines := [["莲", "……别再演了，栞。七月十七日凌晨 00:15，雾气退开的时候，我就在这座站台上。"]]
+		full_lines.append_array(after_lines)
+		game.talk(full_lines, finish_ren)
 
 func river_saya() -> void:
 	if rules.can_end("seventeenth"):
