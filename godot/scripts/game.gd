@@ -10,22 +10,22 @@ const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", 
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
-	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在雾灯町的旧地图上，谁也没想到，那会是五个人最后的黄昏。"],
+	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在旧地图上，五个人约好在站台见。"],
 	"prologueTrain": ["23:59 的山间隧道", "cg-prologue-train", "电车驶入浓雾的那一秒，所有人的手表一起停住了。"],
 	"ignition": ["第一簇火", "cg-first-flame", "这一次，是你亲手护住了灯火。"],
 	"photo": ["长椅上的约定", "cg-sisters-platform", "如果迷了路，就在原地等我。"],
 	"crane": ["纸鹤的愿望", "cg-crane-wish", "那时，她说的以后，也包括她自己。"],
 	"shrine": ["归舟之歌", "cg-shrine-promise", "不着急，先护住这一点火。"],
 	"tape": ["没说完的春天", "cg-archive-confession", "我不是不怕。我也想活着看你长大。"],
-	"wellDiscovery": ["溢满水井的异物", "cg-well-discovery", "明明只是刚走散不久的同伴，挂饰却像已在冷井深处泡了整整七年。"],
-	"rikuDvGlitch": ["取景器里的双子照", "cg-riku-dv-glitch", "幽冷的液晶屏光映在陆骤然僵住的脸上——那张十岁合照里，藏着不该被看见的破绽。"],
-	"aoiWarningVideo": ["雨中巫女的警告", "cg-aoi-warning-video", "颤抖的手机屏幕里，红白巫女哭着伸出手——她从一开始，就只是在拼命叫大家快逃。"],
-	"rockslideRibbon": ["七年苔石下的缎带", "cg-rockslide-ribbon", "七年前塌方封死的巨石缝底，亮着一束不该属于过去的手机蓝光。"],
-	"somaDeduction": ["体检簿上的真凶", "cg-soma-deduction", "镜片冷光闪过的一瞬，苍真把所有七年前的死物与双子档案拼成了最骇人的答案。"],
+	"wellDiscovery": ["溢满水井的异物", "cg-well-discovery", "水滴顺着挂饰往下淌，带子一捏就散了。"],
+	"rikuDvGlitch": ["取景器里的双子照", "cg-riku-dv-glitch", "陆把画面停在那张发黄的合照上。"],
+	"aoiWarningVideo": ["雨中巫女的警告", "cg-aoi-warning-video", "雨声太大，手机只录下了半句话。"],
+	"rockslideRibbon": ["落石下的缎带", "cg-rockslide-ribbon", "一点蓝光从石缝深处照在葵的发带上。"],
+	"somaDeduction": ["苍真的笔记", "cg-soma-deduction", "苍真把几个日期抄在了同一页。"],
 	"corridorSpeaker": ["断电广播里的绝响", "cg-corridor-speaker", "电源线早已被剪断的走廊喇叭骤然泛起红光，纱夜在崩溃的哭喊声中缩进了阴影。"],
-	"broadcastSeal": ["红灯未熄的密室", "cg-broadcast-seal", "七年前便从外面钉死的广播室里，留着今晚刚碎裂的眼镜与未写完的笔记。"],
+	"broadcastSeal": ["红灯未熄的密室", "cg-broadcast-seal", "调音台的红灯还亮着。碎眼镜就在灯下。"],
 	"renConfession": ["七年的缄默", "cg-ren-confession", "绯灰晨雾下，莲死死攥紧冰冷的检票钳，终于说出了那句压在心底七年的真相。"],
-	"escapeWitness": ["幸存者的证词", "cg-escape-witness", "晨雾散去，瑟瑟发抖的幸存者紧紧挽着你的手臂——再也不会有人怀疑这个结局了。"],
+	"escapeWitness": ["幸存者的证词", "cg-escape-witness", "纱夜靠在你肩上。直到列车开动，她才松了一口气。"],
 	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "「别回头，纱夜。这一晚的秘密，就永远留在这里吧。」"]
 }
 const LOCKS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
@@ -45,15 +45,15 @@ const BAG_DESCRIPTIONS := {
 }
 const BAG_CAPTIONS := ["引灯", "黄铜钥匙", "防潮火柴", "红线", "清水", "米糊", "旧包裹", "路线图", "0716车票", "旧木桶"]
 const ARRIVAL_STORIES := {
-	"prologue-train": "深夜 23:55，山间小雨斜斜打在复古车厢的玻璃上。车灯偶尔轻微发颤，整节车厢只有你们五个人——车窗外黑压压的杉林正一点点被白雾吞没。",
+	"prologue-train": "山间小雨斜斜打在复古车厢的玻璃上。车灯偶尔轻微发颤，整节车厢只有你们五个人——车窗外黑压压的杉林正一点点被白雾吞没。",
 	"town": "雾气低低贴着青石板。明明是荒废了七年的街巷，屋檐下却像是刚才还有人提着灯走过——西侧灯铺里亮着一星微火，北边通往神社的参道淹在暗雾里。",
 	"shrine": "鸟居后的四盏祭灯全都黑着。石狐在雾里静静盯着参道，左侧绘马架被雨打得发暗，隐约透出一片刺眼的红墨。\n空气冷得不像七月。总觉得有什么声音，正隔着杉树林在叫我的名字。",
 	"shrine-hall": "推开厚重的木门，拜殿里弥漫着陈年香火与冷杉的气味。正中神镜在微弱烛光里泛着冷泽，右侧漆木衣桁上静静挂着一套红白巫女服——看着那抹朱红，后颈骤然生出一阵说不出的寒意。",
-	"archive": "书库里的旧灯明明没人开关，却自己亮着。桌上的簿册被人拆散在各处——邮局转交簿、借灯簿、旧闸报告，全停在七年前那个暴雨夜。\n西侧新露出一道通往荒废校舍长廊的暗门，翻开记录前也可以去旧校舍看看。",
+	"archive": "书库里亮着一盏灯，几本簿册摊在桌上。西侧半掩的门后，传来空走廊里的风声。",
 	"school-corridor": "脚下的旧木地板发出细碎呻吟。长廊一侧的高窗被夜雨冲刷得一片青白，三扇旧教室门依次排开——最东侧广播室的木门外，竟被人用粗木条、锈铁锁与发黄封条死死钉封着。",
 	"school-classroom": "积灰的木桌整整齐齐排在冷寂的雨夜里。靠窗那张旧桌泛着淡淡月光，黑板上被人用红粉笔疯狂划过的痕迹在暗处显得格外刺眼。",
 	"school-infirmary": "消毒水与发霉布帘的气息扑面而来。两张白铁病床静静立在阴影里，北墙的裂纹全身镜正对着门口，仿佛随时会映出另一个人的脸。",
-	"school-broadcast": "穿过 07·12 尚未封锁的木门，老旧的校园广播总控台静静立在窗下。明明整栋校舍早已断电，录音键旁的红色指示灯却像是还留着一点微弱余温。",
+	"school-broadcast": "门轴轻轻响了一声。总控台立在窗下，录音键旁亮着一粒红灯。",
 	"tower-trail": "林间石阶湿滑得发青。雾气越往高处越浓，风里混着一阵极轻、却始终没有停下的金属摩擦声——像是高塔里有什么东西，一直卡在最后一秒。",
 	"tower": "哥特石壁把外头的雨声隔成沉闷的回响。正中央的巨大钟芯死死停在 23:59，链条和配重在暗处悬着，仿佛只要轻轻碰一下，七年前那一夜就会重新砸下来。",
 	"river": "浓雾终于散开。漆黑的河面上浮满幽幽微光的纸灯，桥的另一端，姐姐像七年前那样提着一盏灯，静静望着这边。\n我知道，这一次她等的，不再是一句「救救我」。"
@@ -253,9 +253,9 @@ func begin_play(prologue: bool) -> void:
 		if rules.state.zone == "prologue-school":
 			talk([
 				["", "七月中旬的傍晚，橘红色夕阳斜斜照进雾灯高校的旧教室。放学铃早就响过了，可教室里还留着五道不肯散去的身影。"],
-				["澪", "（我叫「澪」，只是个普普通通的高中生……七年前那场大病之后，小时候的记忆一直模糊得像隔着一层白雾。）"],
-				["澪", "（可刚才听见葵、陆和苍真围在后排说起山里那座废村「雾灯町」和『时之茧』的怪谈时，左手腕表带底下竟莫名一阵发烫……）"],
-				["纱夜", "澪？发什么呆呀，大家都围过去看那张旧地图了，快过来一起听听吧。"],
+				["澪", "（放学铃响过一阵了，走廊里已经听不见别的班的脚步声。风从窗缝吹进来，带着一点快要下雨的味道。）"],
+				["澪", "（陆还在拿相机拍个不停。窗外的天都快暗了，今天大概又是我们最后走。）"],
+				["纱夜", "澪，你还没收书包呀？先等一会儿，葵说有东西想给大家看。"],
 				["", move_tip]
 			], func(): hud.show_notice(rules.objective(), 6.5))
 		else:
@@ -903,6 +903,8 @@ func show_choices() -> void:
 		["seventeenth", "撕开时之茧，面对 07·17 的真相"]
 	]:
 		var id: String = pair[0]
+		if id == "seventeenth" and not rules.can_end(id):
+			continue
 		hud.option(pair[1], func():
 			if id == "departure":
 				show_cg("escapeWitness", func(): show_ending("departure"))
@@ -912,16 +914,13 @@ func show_choices() -> void:
 				show_ending(id), not rules.can_end(id))
 	var missing_dawn := rules.missing_for_dawn()
 	if not missing_dawn.is_empty():
-		hud.paragraph("表层真结局「雾中双影」尚待补齐：\n" + "\n".join(missing_dawn), GameHUD.GOLD)
-	var missing_17 := rules.missing_for_seventeenth()
-	if not missing_17.is_empty():
-		hud.paragraph("隐藏真结局「时之茧 · 破茧」尚待补齐：\n" + "\n".join(missing_17), Color("#e59aa2"))
+		hud.paragraph("还有些回忆和约定没有找齐。\n" + "\n".join(missing_dawn), GameHUD.GOLD)
 
 func play_true_ending_cutscene() -> void:
 	var scissors_line := "左手衣袖轻轻一沉，一柄冰凉锋利的医用长剪无声滑入掌心——保健室药柜托盘里「不知何时不见了」的那把长剪，原来一直安静地躺在我自己的袖口里。" if rules.flag("tookScissors") else "左手衣袖轻轻一沉，一柄早已从旧校保健室取出的医用长剪无声滑入掌心，泛起一抹冷白寒光。"
 	var lines := [
 		["纱夜", "澪！我一直在整理刚才捡到的碎纸和苍真留下的线索……你听我说，这里根本没有什么吃人的红白巫女！"],
-		["纱夜", "井里七年锈蚀的相机挂饰、七年苔石底还亮着屏的手机、从外面钉死的广播室……红白残影每次出现都是在拼命叫我们快跑。"],
+		["纱夜", "井里的挂饰、落石下的手机，还有广播室的门……我想起了葵拍的那段录像。那个人一直在叫我们快走。"],
 		["纱夜", "澪，这一切好像都是人为，我们快离开这里报警吧！"],
 		["", "纱夜脸色惨白、眼眶通红，声音抖得几乎不成调。她急切地转身朝薄雾尽头的桥口迈出几步，又慌张回头向你伸出手，催促你快点跟上逃离这里——浑然不觉自己的后背已毫无防备。"],
 		["", "……风声、水声、远处残余的钟鸣，在这一秒骤然死寂。"],
@@ -955,10 +954,18 @@ func show_ending(id: String) -> void:
 	if not rules.can_end(id):
 		return
 	rules.state.ending = id
+	if id == "departure":
+		rules.state.flags.noticedTicketTime = true
 	score.cue()
 	rules.add_unique(gallery, id)
 	save()
 	ending_text(id)
+	if id == "departure" and "0717" not in rules.available_eras():
+		hud.option("回去核对车票", func():
+			rules.state.ending = ""
+			save()
+			hud.close()
+			refresh())
 	hud.option("回到最后的选择", func():
 		rules.state.ending = ""
 		save()
@@ -977,6 +984,8 @@ func show_gallery() -> void:
 	hud.panel("结局之书", false, false)
 	hud.on_back = show_home
 	for id: String in StoryRules.ENDINGS:
+		if id == "seventeenth" and id not in gallery:
+			continue
 		var ending: Dictionary = story.endings[id]
 		hud.option(ending.number + " · " + (ending.name if id in gallery else "尚未发现"), func():
 			ending_text(id)

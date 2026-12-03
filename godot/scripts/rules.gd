@@ -33,6 +33,7 @@ const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
 	"heardShiori": "在钟楼的回忆里听完栞的话"}
 const ENDINGS := ["departure", "keeper", "nameless", "dawn", "seventeenth"]
+const CLASSMATES := {"proTalkedSaya": "纱夜", "proTalkedAoi": "葵", "proTalkedRiku": "陆", "proTalkedSoma": "苍真"}
 
 var state := {}
 var maps: Dictionary
@@ -219,7 +220,7 @@ func missing_for_0717() -> Array[String]:
 	if "paradoxWell" not in state.clues:
 		missing.append("调查灯见街石井里的异常挂饰")
 	if "paradoxRockslide" not in state.clues:
-		missing.append("调查南巷七年苔石下的亮屏手机")
+		missing.append("调查南巷落石下的手机")
 	if "paradoxBroadcast" not in state.clues:
 		missing.append("在 07·12 推开旧校广播室寻找苍真的遗物")
 	if "twinMedical" not in state.clues:
@@ -231,7 +232,7 @@ func missing_for_0717() -> Array[String]:
 	return missing
 
 func can_unlock_0717() -> bool:
-	return missing_for_0717().is_empty()
+	return flag("noticedTicketTime") and missing_for_0717().is_empty()
 
 func missing_for_seventeenth() -> Array[String]:
 	var missing: Array[String] = []
@@ -252,11 +253,21 @@ func can_end(id: String) -> bool:
 		return missing_for_seventeenth().is_empty()
 	return true
 
+func classmates_to_talk_to() -> PackedStringArray:
+	var remaining := PackedStringArray()
+	for key: String in CLASSMATES:
+		if not flag(key):
+			remaining.append(CLASSMATES[key])
+	return remaining
+
 func objective() -> String:
 	if state.zone == "prologue-school":
 		if flag("proAgreed"):
 			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
-		return "和教室里的同学们聊一聊，顺便看看后方布告栏上的「雾灯町」旧地图。"
+		var remaining := classmates_to_talk_to()
+		if remaining.is_empty():
+			return "大家都聊过了。去看看后墙布告栏上的雾灯町旧地图吧。"
+		return "先和教室里的同学聊一聊。还没聊过：" + "、".join(remaining) + "。"
 	if state.zone == "prologue-train":
 		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
 	if not flag("lampFound"):
@@ -275,7 +286,9 @@ func objective() -> String:
 		if not flag("tapeBHeard") or not flag("renConfessed"):
 			return "已铭刻隐藏刻度 07·17。去 07·17 的旧校书库听磁带 B 面，并回雾灯车站向莲对质。"
 		return "07·17 的全部真相已浮现。前往渡灯桥，与纱夜和桥头的影子了结一切。"
-	return "雾正在散去。沿渡灯桥去见纱夜与栞——作出选择前，也可以回钟楼讲台追查隐藏的 07·17 刻度。"
+	if flag("noticedTicketTime"):
+		return "车票上的时间和纱夜记得的不一样。回钟楼讲台核对旧记录。"
+	return "雾正在散去。沿渡灯桥去见纱夜和桥头的人影。"
 
 func restore(raw: Variant) -> bool:
 	if not raw is Dictionary or raw.get("version") != 1:
@@ -372,4 +385,6 @@ func restore(raw: Variant) -> bool:
 		state.player = [tile.x, tile.y]
 	if not can_end(state.ending):
 		state.ending = ""
+	if state.ending == "departure":
+		state.flags.noticedTicketTime = true
 	return true

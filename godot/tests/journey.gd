@@ -43,13 +43,20 @@ func run() -> void:
 	# Verify full playable Prologue: sunset classroom -> midnight commuter train -> misty Kiriakari station!
 	require(rules.state.zone == "prologue-school" and game.map.actors.size() == 4,
 		"New game starts in prologue-school with all 4 classmates visible")
-	inspect("pro-saya")
+	inspect("pro-board")
+	require(not rules.flag("proAgreed"), "Reading the noticeboard alone does not start the classroom scene")
 	inspect("pro-aoi")
+	inspect("go-prologue-train")
+	require(rules.state.zone == "prologue-school" and not rules.flag("proAgreed"),
+		"The classroom door cannot skip classmates' conversations")
 	inspect("pro-riku")
 	inspect("pro-soma")
-	inspect("pro-board")
+	inspect("pro-riku")
+	require(rules.classmates_to_talk_to() == PackedStringArray(["纱夜"]) and not rules.flag("proAgreed"),
+		"Repeating a conversation does not count as talking to another classmate")
+	inspect("pro-saya")
 	require(rules.flag("proAgreed") and "cg-prologueClassroom" in rules.state.seen,
-		"Classroom noticeboard plays sunset CG and unlocks departure to the midnight train")
+		"Finishing the last classmate's dialogue starts the sunset CG and unlocks departure")
 	inspect("go-prologue-train")
 	require(rules.state.zone == "prologue-train" and game.map.actors.size() == 4,
 		"Entering prologue-train spawns all 4 classmates inside the commuter car")
@@ -576,7 +583,17 @@ func run() -> void:
 	press("确认")
 	drain()
 	# Stage 3 Hidden 07·17 Era Unlock at clocktower lectern!
-	require(rules.can_unlock_0717(), "All Stage 2 paradox clues & medical records satisfy 07·17 unlock criteria")
+	require(not rules.can_unlock_0717(), "The hidden date stays sealed on the first visit even with all evidence")
+	inspect("clockMarks")
+	require("0717" not in rules.available_eras(), "First inspection does not reveal the hidden date")
+	inspect("go-river")
+	inspect("finale")
+	press("牵起纱夜的手，登上始发列车")
+	drain()
+	require(rules.flag("noticedTicketTime") and rules.can_unlock_0717() and "departure" in game.gallery,
+		"The ordinary ending's ticket prompts a return to the lectern")
+	press("回去核对车票")
+	inspect("go-tower")
 	inspect("clockMarks")
 	require("0717" in rules.available_eras() and game.hud.era_row.get_child_count() == 5
 		and "towerLockEvidence" in rules.state.clues,
@@ -613,7 +630,7 @@ func run() -> void:
 	require(rules.missing_for_dawn().is_empty() and rules.can_end("seventeenth"),
 		"All four memories, three promises, and hidden 07·17 true ending are reachable")
 	for choice: String in [
-		"牵起纱夜的手，登上始发列车", "接过引灯，留下来守住今夜",
+		"接过引灯，留下来守住今夜",
 		"打碎钟芯，结束被困住的时间", "叫出她的名字，让所有灯一起渡河",
 		"撕开时之茧，面对 07·17 的真相"
 	]:
