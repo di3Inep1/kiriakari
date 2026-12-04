@@ -23,6 +23,36 @@ func run() -> void:
 	game.set_process(false)
 	game.score.set_enabled(false)
 	game.gallery.clear()
+	game.show_home()
+	require(game.hud.overlay.get_node("TitleBackground").texture == GameHUD.TITLE,
+		"The title starts with Mio in her school uniform before the true ending")
+	require(not game.score.title_true_ending
+		and GameScore.TITLE_PIANO.resource_path == "res://content/title-flaxen-hair.ogg",
+		"The first title uses Debussy's The Girl with the Flaxen Hair")
+	require(game.hud.overlay.get_node("TitleLogo").texture == GameHUD.TITLE_LOGO,
+		"The title screen displays the illustrated logo")
+	var first_silhouette: Texture2D = game.hud.overlay.get_node("TitleSilhouette").texture
+	game.hud._process(60.0)
+	require(game.hud.overlay.get_node("TitleSilhouette").texture == first_silhouette,
+		"The title keeps one silhouette while it is open")
+	var silhouettes := {}
+	for index in GameHUD.TITLE_CAST.size():
+		var figure := game.hud.overlay.get_node("TitleSilhouette") as TextureRect
+		var silhouette := figure.texture
+		if silhouette == GameHUD.TITLE_AOI:
+			require(not figure.flip_h, "Aoi's inward-facing illustration is shown as drawn")
+		var grade := figure.material as ShaderMaterial
+		require(grade.get_shader_parameter("child_mio_grade") == (silhouette == GameHUD.TITLE_CHILD_MIO),
+			"The child Mio grade is applied only to her title illustration")
+		silhouettes[silhouette.resource_path] = true
+		press("结局之书")
+		game.handle_back()
+	require(silhouettes.size() == 9 and silhouettes.has("res://content/title-cast-child-mio.png")
+		and game.hud.overlay.get_node("TitleSilhouette").texture == first_silhouette,
+		"Returning from the ending book advances all nine title silhouettes and wraps")
+	require(game.hud.title_cast_frames == GameHUD.TITLE_CAST,
+		"The first title screen uses the everyday portraits for the four classmates")
+	require(game.profile.change("bookmark", null), "Starts the save tests without an existing manual slot")
 	game.start_fresh()
 	rules = game.rules
 	await process_frame
@@ -40,6 +70,17 @@ func run() -> void:
 	require(game.dialogue_at == before_idx + 1, "Pressing Space advances PC dialogue cleanly")
 	drain()
 	await process_frame
+	game.talk([["纱夜", ("雾渐渐散了，车窗外的山影一点一点亮起来。\n").repeat(26)]])
+	for frame_index in range(4):
+		await process_frame
+	var long_dialogue_scroll: ScrollContainer = game.hud.dialog_scroll
+	require(game.hud.dialog_card.offset_top < 0
+		and long_dialogue_scroll.get_v_scroll_bar().max_value > long_dialogue_scroll.size.y,
+		"An unusually long line expands the dialogue dock and keeps the rest scrollable")
+	press("继续")
+	require(game.hud.dialog and long_dialogue_scroll.scroll_vertical > 0,
+		"Continue scrolls unread dialogue before advancing")
+	drain()
 	# Verify full playable Prologue: sunset classroom -> midnight commuter train -> misty Kiriakari station!
 	require(rules.state.zone == "prologue-school" and game.map.actors.size() == 4,
 		"New game starts in prologue-school with all 4 classmates visible")
@@ -148,6 +189,13 @@ func run() -> void:
 	require(game.hud.inspect.text == "对话" and game.map.npc_cue.visible,
 		"Focusing an NPC shows 对话 action and overhead talk cue")
 	inspect("station-west-lamp")
+	require(game.map.markers["station-west-lamp"].has_meta("save_marker") and game.hud.inspect.text == "存档",
+		"Save lamps have a dedicated plaque and a matching interaction label")
+	game.on_action("saves")
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		require(child.text != "手动存档", "The always-available save menu cannot write a manual save")
+	require(game.load_json(game.MANUAL_PATH) == null, "Opening the save menu does not create a manual save")
+	game.handle_back()
 	inspect("station-clock")
 	inspect("station-sign")
 	inspect("go-station-office")
@@ -424,7 +472,15 @@ func run() -> void:
 	inspect("well")
 	require(rules.has("waterJar") and not rules.has("wellBucket") and rules.flag("waterDrawn"),
 		"Using the 07·15 wooden bucket in 07·16 draws rainwater into waterJar and sets the bucket on the rim")
+	require("井东边亮着一盏存档灯" in rules.objective(), "The nearby save point is signposted before the first blackout")
 	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku -> blackout -> swirling Fog Hunt -> find companions -> collective Present well discovery!
+	inspect("save-lantern", false)
+	press("记下此刻的旅途")
+	var fog_bookmark: Dictionary = game.load_json(game.MANUAL_PATH)
+	require(fog_bookmark.zone == "town" and "town-save-lantern" in fog_bookmark.seen,
+		"Investigating the street lantern writes a manual save")
+	require("井东边亮着一盏存档灯" not in rules.objective(), "The save point hint clears after making a bookmark")
+	require(game.profile.change("bookmark", null), "Exercises the first timeout without a manual save")
 	inspect("town-riku")
 	require(rules.flag("rikuMissing") and rules.flag("fogTownRiku") and rules.in_fog_hunt()
 		and not rules.visible_object(object("town-riku"))
@@ -435,6 +491,39 @@ func run() -> void:
 	inspect("well")
 	require(not rules.flag("rikuFound"), "Inspecting well during Fog Hunt prompts finding companions first")
 	inspect("town-saya")
+	require(rules.first_fog_call() != "有人在近处应声。" and not rules.first_fog_call().is_empty(),
+		"The first hunt points toward another voice after the nearest companion is found")
+	require(StoryRules.cell(object("town-saya").cells[0]) == Vector2i(11, 11)
+		and rules.is_open("town", Vector2i(19, 13)) and not rules.is_open("town", Vector2i(11, 11)),
+		"Fog moves Saya's sprite, interaction and collision away from her regular spot")
+	var retry_tile: Vector2i = StoryRules.cell(rules.state.fog_origin)
+	rules.state.fog_time = 1.0
+	game.show_pause()
+	game._process(2.0)
+	require(rules.fog_time() == 1.0, "The fog timer pauses while menus are open")
+	game.hud.close()
+	game._process(2.0)
+	require(rules.state.ending == "fog_consumed" and "fog_consumed" in game.gallery,
+		"Running out of light unlocks the fog ending before the clock tower")
+	var expired := StoryRules.new(rules.maps)
+	require(expired.restore(game.load_json(game.SAVE_PATH)) and expired.state.ending == "fog_consumed",
+		"The timeout ending survives saving and reloading")
+	press("重试雾中搜寻")
+	require(rules.state.ending.is_empty() and game.from == retry_tile and rules.fog_remaining().size() == 3
+		and rules.fog_time() > 45.0, "Retry returns to the blackout with all companions still to find")
+	require(game.profile.change("bookmark", fog_bookmark), "Exercises the next timeout with a lantern save")
+	rules.state.fog_time = 1.0
+	game._process(2.0)
+	press("重试雾中搜寻")
+	require(rules.state.ending.is_empty() and rules.in_fog_hunt(),
+		"A lantern bookmark still allows an immediate fog retry")
+	rules.state.fog_time = 1.0
+	game._process(2.0)
+	press("读取手动存档")
+	require(rules.state.player == fog_bookmark.player and not rules.in_fog_hunt() and rules.state.ending.is_empty(),
+		"After death the lantern save restores its position and story progress")
+	inspect("town-riku")
+	inspect("town-saya")
 	inspect("town-aoi")
 	require(rules.in_fog_hunt() and rules.fog_remaining() == PackedStringArray(["苍真"]),
 		"Fog persists until all remaining companions are located")
@@ -442,7 +531,11 @@ func run() -> void:
 	require(not rules.in_fog_hunt() and rules.flag("rikuRollcallDone"),
 		"Finding the last companion lifts the dense fog and triggers the headcount realization")
 	game.select_era("present")
-	inspect("well")
+	inspect("well", false)
+	require(game.hud.overlay.find_child("InvestigationCloseup", true, false) != null
+		and not rules.flag("rikuFound"),
+		"The first-person well closeup appears before the classmates discuss the charm")
+	drain()
 	require(rules.flag("rikuFound") and "paradoxWell" in rules.state.clues and "cg-wellDiscovery" in rules.state.seen,
 		"Inspecting the brimming Present well reveals Riku's 7-year rusted camera strap with companions reacting together")
 	game.select_era("0716")
@@ -666,7 +759,8 @@ func run() -> void:
 		and "towerLockEvidence" in rules.state.clues,
 		"Re-inspecting tower lectern after reading the intact ticket unlocks hidden 5th era (07·17) in Run 1")
 	# Verify Early Bad Ending III (nameless) directly on the clocktower core + manual save reload!
-	require(game.write_json(game.MANUAL_PATH, rules.state), "Saves manual checkpoint before testing clock-core destruction")
+	inspect("save-lantern", false)
+	press("记下此刻的旅途")
 	inspect("puzzle-tower")
 	press("打碎钟芯，结束被困住的时间")
 	drain()
@@ -711,8 +805,15 @@ func run() -> void:
 	# Trigger Single-Run True Ending V (rear-view CG + stone stele hair-ornament epilogue)!
 	inspect("finale")
 	require("seventeenth" in game.gallery and "cg-trueEnding" in rules.state.seen
+		and "cg-names" in rules.state.seen and "cg-sayaRibbon" in rules.state.seen
 		and rules.flag("sayaSilenced") and StoryRules.cell(rules.state.player) == Vector2i(18, 5),
-		"Single-run True Ending V plays rear-view CG and places Saya's hair ornament before the stone stele")
+		"Single-run True Ending V shows the empty stone and then Saya's hair ornament")
+	press("返回标题")
+	require(GameHUD.TITLE_SAYA_ECHO in game.hud.title_cast_frames
+		and GameHUD.TITLE_SAYA not in game.hud.title_cast_frames,
+		"Returning to the title from the true ending shows Saya's obscured portrait")
+	for echo in GameHUD.TITLE_CAST_ECHOES.values():
+		require(echo in game.hud.title_cast_frames, "The true ending reveals " + echo.resource_path)
 	press("读取手动存档")
 	# Now bring Saya from Present station (Condition D locks out V -> enables normal bridge choice for I, II, IV)!
 	inspect("go-town")
@@ -729,9 +830,18 @@ func run() -> void:
 	# Ending I (departure — since 'names' memory is not collected yet, not can_end('dawn'))
 	inspect("finale")
 	press("摇摇头，走过渡灯桥")
-	drain()
+	press("继续")
 	require("departure" in game.gallery and "cg-escapeWitness" in rules.state.seen,
 		"Crossing the bridge before all memories are gathered resolves to Ending I (departure)")
+	var news := game.hud.overlay.find_child("InvestigationCloseup", true, false) as TextureRect
+	require(news != null and news.texture == GameHUD.DEPARTURE_NEWS,
+		"The normal ending presents its news epilogue before the end card")
+	press("继续")
+	require(not game.playing and game.hud.overlay.has_node("TitleBackground"),
+		"The normal ending returns to the title after its end card")
+	require(GameHUD.TITLE_SAYA in game.hud.title_cast_frames
+		and GameHUD.TITLE_SAYA_ECHO not in game.hud.title_cast_frames,
+		"Returning to the title after Saya escapes shows her everyday portrait")
 	press("读取手动存档")
 	# Ending II (keeper — accepting the lantern at the bridgehead)
 	inspect("finale")
@@ -750,7 +860,7 @@ func run() -> void:
 	drain()
 	require("dawn" in game.gallery, "Crossing the bridge with all memories and bonds resolves to Ending IV (dawn)")
 	press("读取手动存档")
-	require(game.gallery.size() == 5 and "cg-escapeWitness" in rules.state.seen and "cg-trueEnding" in rules.state.seen,
+	require(game.gallery.size() == 6 and "cg-escapeWitness" in rules.state.seen and "cg-trueEnding" in rules.state.seen,
 		"All five state-driven endings are collected via in-world save points in a single run")
 	var saved: Variant = game.load_json(game.SAVE_PATH)
 	var reloaded := StoryRules.new(rules.maps)
@@ -917,17 +1027,21 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	game.handle_back()
 	require(not game.hud.panel_open, "Back from journal closes panel")
 
-	# Gameplay back stack: play -> pause -> backup -> pause -> play
+	# Gameplay back stack: play -> pause -> saves -> backup -> saves -> play
 	game.handle_back()
 	require(game.hud.panel_open, "Back during gameplay opens pause menu")
+	press("旅途存档")
 	press("存档备份")
 	game.handle_back()
-	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from backup returns to pause menu")
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from backup returns to the save menu")
 	game.handle_back()
-	require(not game.hud.panel_open, "Back from pause resumes gameplay")
+	require(not game.hud.panel_open, "Back from the save menu resumes gameplay")
 
 	# Title screen back stack: gallery -> title -> quit confirm -> title
 	game.show_home()
+	require(game.hud.overlay.get_node("TitleBackground").texture == GameHUD.TITLE_MIKO,
+		"The collected true ending changes the title to Mio in shrine maiden attire")
+	require(game.score.title_true_ending, "The true ending title changes to Gnossienne No. 1")
 	press("结局之书")
 	require(game.hud.on_back.is_valid(), "Gallery sets back target to title")
 	game.handle_back()
@@ -968,8 +1082,8 @@ func verify_backup(saved: Dictionary) -> void:
 	var incoming: Dictionary = game.profile.parse_text(text)
 	var serialized_save: Variant = JSON.parse_string(JSON.stringify(saved))
 	require(not incoming.is_empty() and incoming.journey == serialized_save
-		and incoming.bookmark == serialized_save and incoming.endings.size() == 5,
-		"Portable backup contains both saves and all five endings")
+		and incoming.bookmark == serialized_save and incoming.endings.size() == 6,
+		"Portable backup contains both saves and all six endings")
 	if incoming.is_empty():
 		return
 	require(game.profile.parse_text('{"format":"something-else"}').is_empty(), "Rejects unrelated clipboard content")
@@ -979,7 +1093,7 @@ func verify_backup(saved: Dictionary) -> void:
 	game.confirm_backup_import(incoming)
 	press("确认恢复")
 	var restarted := PlayerProfile.new(rules.maps)
-	require(restarted.data.journey.zone == "station-office" and restarted.data.endings.size() == 5,
+	require(restarted.data.journey.zone == "station-office" and restarted.data.endings.size() == 6,
 		"Restoring a backup replaces progress and keeps collected endings")
 
 func touch(at: Vector2, index: int, down: bool) -> void:
@@ -1009,7 +1123,7 @@ func drain() -> void:
 	for count: int in range(20):
 		if not game.hud.panel_open:
 			return
-		if game.hud.dialog and game.active_dialogue[game.dialogue_at].size() > 2:
+		if game.hud.dialog and game.dialogue_has_choices(game.active_dialogue[game.dialogue_at]):
 			return
 		var next := false
 		for child: Node in game.hud.overlay.find_children("*", "Button", true, false):

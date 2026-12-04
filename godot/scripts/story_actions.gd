@@ -104,6 +104,8 @@ func display_name(object: Dictionary) -> String:
 	return object.get("name", "")
 
 func completed(object: Dictionary) -> bool:
+	if object.get("action", "") in ["save-lantern", "station-west-lamp", "river-save-lantern"]:
+		return false
 	var action: String = object.action
 	if action == "waiting-bench-echo":
 		return true
@@ -163,6 +165,9 @@ func completed(object: Dictionary) -> bool:
 
 func interact(object: Dictionary) -> void:
 	var action: String = object.action
+	if rules.in_fog_hunt() and not rules.is_fog_target(action):
+		game.hud.show_notice("引灯照不远。先找到走散的人。")
+		return
 	if object.has("character") and not object.get("ghostActor", false):
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
 	if action == "go-prologue-train":
@@ -233,8 +238,8 @@ func interact(object: Dictionary) -> void:
 		cor_soma()
 	elif action == "st-saya-depart":
 		st_saya_depart()
-	elif action == "river-save-lantern":
-		river_save_lantern()
+	elif action in ["save-lantern", "station-west-lamp", "river-save-lantern"]:
+		save_lantern(object)
 	elif action == "cls-mio-desk":
 		cls_mio_desk(object)
 	elif action == "river-saya":
@@ -484,8 +489,8 @@ func memory(id: String) -> void:
 		if fresh:
 			game.map.play_vfx("ring", Vector2(game.from), 1.4, Color(1.0, 0.88, 0.56, 1.0))
 			game.map.play_vfx("sparkle", Vector2(game.from), 1.2)
-		if fresh and id != "names":
-			game.show_cg(id))
+		if fresh:
+			game.show_cg(id, Callable(), id == "names"))
 
 func find_lamp() -> void:
 	if rules.flag("lampFound"):
@@ -498,11 +503,13 @@ func find_lamp() -> void:
 		rules.pickup("lampFound")
 		rules.state.flags.keyFound = true
 		rules.add_item("lockerKey")
+		game.score.play_sfx("pickup")
 		game.changed("背包获得 · 引灯、维修箱黄铜钥匙")
 		game.map.play_vfx("sparkle", Vector2(game.from), 1.15))
 
 func obtain(key: String) -> void:
 	rules.pickup(key)
+	game.score.play_sfx("pickup")
 	game.changed("背包获得 · " + StoryRules.ITEMS[StoryRules.PICKUPS[key]])
 	game.map.play_vfx("sparkle", Vector2(game.from), 1.15)
 
@@ -521,6 +528,7 @@ func ignite() -> void:
 	var result := rules.ignite()
 	game.changed()
 	if result.is_empty():
+		game.score.play_sfx("match")
 		game.map.play_vfx("flame", Vector2(game.from), 1.25)
 		game.map.play_vfx("ring", Vector2(game.from), 1.35, Color(1.0, 0.82, 0.42, 1.0))
 		game.show_cg("ignition", func():
@@ -662,7 +670,7 @@ func ren() -> void:
 func nagi() -> void:
 	if not rules.flag("nagiMet"):
 		game.talk([
-			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？"],
+			["凪婆婆", "澪？引灯又亮了……栞小时候也提着它跑过这条街。你肯先帮我看看这盏破灯吗？", "worried"],
 			["凪婆婆", "灯骨松了，得用红线收一收。铺里的米糊也干透了。从前，我都是舀街南石井的水来调。"],
 			["凪婆婆", "栞在东檐那户人家借过线。那家人爱在旧历上记事，连哪天开井、哪天收灯都记得。"]
 		], func():
@@ -692,7 +700,7 @@ func asumi() -> void:
 		deliver_asumi()
 	else:
 		game.talk([
-			["阿澄", "……咦？提着引灯进来的，是栞的妹妹吗？我是旧灯铺的裱纸匠阿澄，替凪婆婆裁了一辈子和纸。"],
+			["阿澄", "……咦？提着引灯进来的，是栞的妹妹吗？我是旧灯铺的裱纸匠阿澄，替凪婆婆裁了一辈子和纸。", "startled"],
 			["阿澄", "祭典前夜，栞说有包防潮灯芯，暂搁在车站东边保线小屋的木箱上。她说晚些就送来，我便一直留着铺灯。"]
 		], func():
 			rules.state.flags.asumiMet = true
@@ -700,7 +708,7 @@ func asumi() -> void:
 
 func deliver_asumi() -> void:
 	game.talk([
-		["阿澄", "……真是栞寄来的防潮灯芯。连麻绳打结的手法都和她一模一样。那天谁都顾着送人上车，竟没能把它送到。"],
+		["阿澄", "……真是栞寄来的防潮灯芯。连麻绳打结的手法都和她一模一样。那天谁都顾着送人上车，竟没能把它送到。", "worried"],
 		["阿澄", "说起来，祭典前夜她来取防潮和纸时，还悄悄多向我要走了一盏没写名字的素白纸灯。"],
 		["阿澄", "雾灯町的老规矩说，活人夜里忌提无名白灯，提了容易被雾认成迷路的魂……我劝她写上名字，她却只是笑。"],
 		["阿澄", "她说——「往后要是有人在雾里找不到路，就靠这盏白灯认出渡灯桥。」"],
@@ -735,18 +743,16 @@ func well() -> void:
 		if cur_era == "present":
 			if not rules.flag("rikuFound"):
 				game.dread_pulse(0.72, 1.35, 1.8, true)
-				game.talk([
-					["", "刚一俯身靠近现世溢满黑水的石井，一阵刺鼻的腐臭便扑面而来。"],
-					["", "漆黑微晃的水面边缘卡着半截泡烂的黑色编织带——你把它捞起来，带尾系着一枚结满绿锈的复古铜相机挂饰。"],
-					["澪", "这是陆的挂饰。他刚才还拿给我看，上面一点锈都没有。"],
-					["纱夜", "……怎么可能？！陆刚才还举着相机跟我们说话，为什么他的东西会泡成这样……"],
-					["葵", "一定是刚才雾里那道红白影子！不行，我想去北边月见神社看看那座怪谈的源头——"],
-					["苍真", "带子一碰就散了，铜上的锈也擦不掉，像是在水里泡了很久。先别单独行动，要往神社走的话大家一起。"]
-				], func():
-					rules.state.flags.rikuFound = true
-					rules.add_unique(rules.state.clues, "paradoxWell")
-					game.changed("线索已记入手记 · 井里的铜挂饰")
-					game.show_cg("wellDiscovery"))
+				game.show_cg("wellDiscovery", func():
+					game.talk([
+						["澪", "这是陆的挂饰。他刚才还拿给我看，上面一点锈都没有。"],
+						["纱夜", "……怎么可能？！陆刚才还举着相机跟我们说话，为什么他的东西会泡成这样……"],
+						["葵", "一定是刚才雾里那道红白影子！不行，我想去北边月见神社看看那座怪谈的源头——"],
+						["苍真", "带子一碰就散了，铜上的锈也擦不掉，像是在水里泡了很久。先别单独行动，要往神社走的话大家一起。"]
+					], func():
+						rules.state.flags.rikuFound = true
+						rules.add_unique(rules.state.clues, "paradoxWell")
+						game.changed("线索已记入手记 · 井里的铜挂饰")), true)
 			else:
 				game.note("井水没过了最低的一圈石砖。刚才挂饰就卡在那里的石缝里。")
 		elif is_dry:
@@ -964,6 +970,7 @@ func archive_board() -> void:
 		game.changed())
 
 func recorder_present() -> void:
+	game.score.play_sfx("static")
 	game.dread_pulse(0.48, 1.1, 1.2, true)
 	game.talk([
 		["", "你按下旧录音机的播放键。磁带空转两圈，扬声器里爆出一阵刺耳的雨夜底噪——其间竟夹杂着三声极近的敲玻璃声，仿佛有人正贴在书库窗外往里看。"],
@@ -1127,14 +1134,21 @@ func trn_soma() -> void:
 		game.changed())
 
 func go_station_from_train() -> void:
-	game.dread_pulse(0.45, 1.0, 1.4, true)
+	var on_line := func(index: int) -> void:
+		match index:
+			3:
+				game.score.train_muffled = true
+				game.score.play_sfx("train_tunnel")
+				game.dread_pulse(0.45, 1.0, 1.4, false)
+			6:
+				game.score.play_sfx("static", -7.0)
 	game.talk([
-		["葵", "帖子管这叫「时之茧」。真有一层壳把我们裹在里头的话，还能出去吗？"],
+		["葵", "帖子管这叫「时之茧」。真有一层壳把我们裹在里头的话，还能出去吗？", "worried"],
 		["纱夜", "小时候我养过蚕。结了茧以后，我天天看，都像没动过。后来有天我去看，茧上已经开了个小口。原来里面一直有东西在长大。"],
 		["苍真", "要知道壳里面过了多久，得等出去以后跟外面的钟对一对。"],
 		["", "轰隆——列车一头扎进漆黑绵长的山间隧道。头顶昏黄的日光灯剧烈闪烁了两下，车厢骤然陷入死寂的暗蓝阴影。"],
-		["苍真", "等等……我的表停在 23:59 不走了！"],
-		["葵", "我手机时间也卡在 23:59 了！快看前面，车门外有昏黄的灯光——"],
+		["苍真", "等等……我的表停在 23:59 不走了！", "startled"],
+		["葵", "我手机时间也卡在 23:59 了！快看前面，车门外有昏黄的灯光——", "startled"],
 		["", "刺耳的电流声后，车厢老旧广播里幽幽响起一个失真的女声：\n「下一站，雾灯站。请各位乘客，不要遗落自己的名字。」"]
 	], func():
 		game.show_cg("prologueTrain", func():
@@ -1145,7 +1159,7 @@ func go_station_from_train() -> void:
 				["陆", "喂、喂！电车怎么不开灯就走了？！四周全是雾，大家先到站房棚下凑一凑，别走散了！"],
 				["纱夜", "南边检票口站着个穿旧制服的人……他一直在看这边，大家先别乱跑。"],
 				["", "铁架钟停在 23:59。干冷的灰雾锁着空荡荡的站台，西边的站房还亮着灯。"]
-			], func(): game.hud.show_notice(rules.objective(), 6.5))))
+			], func(): game.hud.show_notice(rules.objective(), 6.5))), on_line)
 
 func play_station_0716_uncanny() -> void:
 	rules.add_unique(rules.state.seen, "station-0716-uncanny")
@@ -1182,7 +1196,7 @@ func st_saya() -> void:
 			game.changed())
 	elif not rules.flag("lantern"):
 		game.talk([
-			["纱夜", "澪，站台上的雾好冷……末班电车连灯都不开就开走了，南边闸门又被那个站务员死死拦着。"],
+			["纱夜", "澪，站台上的雾好冷……末班电车连灯都不开就开走了，南边闸门又被那个站务员死死拦着。", "worried"],
 			["纱夜", "西边站房和东边小屋好像都能进，我们先找盏灯暖和一下吧。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-saya")
@@ -1245,16 +1259,26 @@ func st_soma() -> void:
 func check_fog_rollcall(hunt_flag: String, rollcall_flag: String, clear_lines: Array, after_clear := Callable()) -> void:
 	var left := rules.fog_remaining()
 	if not left.is_empty():
-		game.changed("浓雾里还没找到：" + "、".join(left))
+		game.changed()
 		return
 	rules.state.flags[hunt_flag] = false
 	rules.state.flags[rollcall_flag] = true
+	rules.state.erase("fog_time")
+	rules.state.erase("fog_origin")
 	game.map.set_fog_hunt(false, game.instant_cinematics())
 	game.changed()
 	game.talk(clear_lines, func():
 		game.changed()
 		if after_clear.is_valid():
 			after_clear.call())
+
+func begin_fog_search(hunt_flag: String, event_id: String) -> void:
+	rules.state.flags[hunt_flag] = true
+	rules.state.fog_origin = rules.state.player.duplicate()
+	rules.reset_fog_search()
+	rules.add_unique(rules.state.seen, event_id)
+	game.map.set_fog_hunt(true, game.instant_cinematics())
+	game.changed()
 
 func town_saya() -> void:
 	if rules.flag("fogTownRiku"):
@@ -1347,7 +1371,7 @@ func town_soma() -> void:
 	if rules.flag("rikuFound"):
 		game.talk([
 			["苍真", "带子一碰就散了。铜上的锈也擦不掉，像是在水里泡了很久。"],
-			["苍真", "可陆刚才还戴着它。光看这块铜，我说不准它是什么时候掉进去的。"]
+			["苍真", "可陆刚才还戴着它。光看这块铜，我说不准它是什么时候掉进去的。", "worried"]
 		], func():
 			rules.add_unique(rules.state.seen, "town-soma")
 			game.changed())
@@ -1376,7 +1400,7 @@ func town_riku() -> void:
 	game.dread_pulse(0.76, 1.35, 2.0, true)
 	var intro_lines := [
 		["陆", "喂、澪，你总算回井边了！你快看我刚才在东屋窗缝里拍到的那张老照片回放——"],
-		["陆", "背面写了两个名字。你看看，这张和长椅上那张，好像是同一天拍的。"]
+		["陆", "背面写了两个名字。你看看，这张和长椅上那张，好像是同一天拍的。", "worried"]
 	]
 	game.talk(intro_lines, func():
 		game.show_cg("rikuDvGlitch", func():
@@ -1385,13 +1409,10 @@ func town_riku() -> void:
 			], func():
 				game.flash_blackout(0.75, func():
 					rules.state.flags.rikuMissing = true
-					rules.state.flags.fogTownRiku = true
-					rules.add_unique(rules.state.seen, "town-riku-vanished")
-					game.map.set_fog_hunt(true, game.instant_cinematics())
-					game.changed(), func():
+					begin_fog_search("fogTownRiku", "town-riku-vanished"), func():
 					game.talk([
 						["", "眼前一黑再睁开时，厚得化不开的冷雾已从四周猛压下来，吞没了整条灯见街。灯火只能勉强照亮身前三步远。"],
-						["澪", "陆？纱夜？……雾怎么突然这么大！得先在雾里把大家找到。"]
+						["澪", "纱夜？再叫我一声。"]
 					], func():
 						game.hud.show_notice(rules.objective(), 6.5))))))
 
@@ -1444,13 +1465,10 @@ func town_aoi_ch3() -> void:
 	], func():
 		game.flash_blackout(0.75, func():
 			rules.state.flags.aoiMissing = true
-			rules.state.flags.fogTownAoi = true
-			rules.add_unique(rules.state.seen, "town-aoi-vanished")
-			game.map.set_fog_hunt(true, game.instant_cinematics())
-			game.changed(), func():
+			begin_fog_search("fogTownAoi", "town-aoi-vanished"), func():
 			game.talk([
 				["", "沉重的冷雾再次像潮水般灌满灯见街，南巷口瞬间被白雾封死。刚才还站在落石前的葵没了声音。"],
-				["澪", "葵？！……雾又压下来了！先找到纱夜和苍真再说。"]
+				["澪", "葵？……南边有人拍墙。纱夜，是你吗？"]
 			], func():
 				game.hud.show_notice(rules.objective(), 6.5))))
 
@@ -1459,7 +1477,7 @@ func town_saya_ch3() -> void:
 		var fresh := not rules.flag("fogFoundSaya2")
 		game.talk([
 			["纱夜", "澪！我听见雷声就什么都看不见了……刚才葵明明就在南巷石头那边，她有和你在一起吗？" if fresh else "我们快去找苍真，千万别再走散了……"],
-			["澪", "我还没见着她。先去把苍真找过来。"]
+			["澪", "我还没见着她。先去把苍真找过来。", "worried"]
 		], func():
 			rules.state.flags.fogFoundSaya2 = true
 			rules.add_unique(rules.state.seen, "town-saya-fog2")
@@ -1546,7 +1564,7 @@ func sw_rockslide(object: Dictionary) -> void:
 				rules.add_unique(rules.state.clues, "paradoxRockslide")
 				rules.add_unique(rules.state.seen, "sw-rockslide")
 				game.changed("线索已记入手记 · 落石下的手机")
-				game.show_cg("rockslideRibbon"))
+				game.show_cg("rockslideRibbon", Callable(), true))
 		else:
 			game.note("手机压在石头底下。你贴近石缝听了片刻，里面只有水声。")
 		return
@@ -1595,7 +1613,7 @@ func inf_medcab() -> void:
 func cor_saya() -> void:
 	if rules.flag("fogCorridorSoma"):
 		game.talk([
-			["纱夜", "澪？！灯一下全炸了，走廊里全是雾，我摸着墙退到这头才敢停下来……苍真呢？他有没有跟你走在一起？"],
+			["纱夜", "澪？！灯一下全炸了，走廊里全是雾，我摸着墙退到这头才敢停下来……苍真呢？他有没有跟你走在一起？", "startled"],
 			["澪", "我刚才还在广播室门口跟他说话。先把灯举高一点，等雾散了我们一起喊他。"]
 		], func():
 			rules.state.flags.fogFoundSaya3 = true
@@ -1638,7 +1656,7 @@ func cor_soma() -> void:
 	game.dread_pulse(0.86, 1.5, 2.4, true)
 	var intro_lines := [
 		["苍真", "陆的挂饰，葵的手机，发现的地方都在地图上。可两件东西留下的时间对不上。"],
-		["苍真", "这扇门封起来的日子也有记录。让我再对一下日期。"]
+		["苍真", "这扇门封起来的日子也有记录。让我再对一下日期。", "worried"]
 	]
 	game.talk(intro_lines, func():
 		game.show_cg("somaDeduction", func():
@@ -1649,10 +1667,7 @@ func cor_soma() -> void:
 			], func():
 				game.flash_blackout(0.80, func():
 					rules.state.flags.somaMissing = true
-					rules.state.flags.fogCorridorSoma = true
-					rules.add_unique(rules.state.seen, "cor-soma-vanished")
-					game.map.set_fog_hunt(true, game.instant_cinematics())
-					game.changed(), func():
+					begin_fog_search("fogCorridorSoma", "cor-soma-vanished"), func():
 					game.talk([
 						["", "黑暗与冰冷白雾同时涌满整条废弃长廊，视线一下子缩到脚前三步。广播室门口空空荡荡，不知谁在走廊西头压低声音叫了你的名字。"],
 						["澪", "苍真？纱夜？……先往走廊西边找纱夜。"]
@@ -1660,6 +1675,7 @@ func cor_soma() -> void:
 						game.hud.show_notice(rules.objective(), 6.5))))))
 
 func play_soma_pa_scare() -> void:
+	game.score.play_sfx("static")
 	game.dread_pulse(0.88, 1.5, 2.4, true)
 	var intro_lines := [
 		["", "滋——！！早已被剪断电源线的走廊广播喇叭骤然爆出一声刺破耳膜的啸叫！紧接着，厚重铁木门后传出疯狂捶打木板的闷响——"],
@@ -1667,7 +1683,7 @@ func play_soma_pa_scare() -> void:
 	]
 	var after_lines := [
 		["", "咔哒一声，失真的惨叫与拍门声戛然而止，走廊重新落回死一般的寂静。不远处的纱夜早已脸色惨白地捂住双耳蹲在墙角浑身发抖。"],
-		["澪", "苍真？你还能听见吗？……纱夜，把灯举近一点，我看看门缝。"]
+		["澪", "苍真？你还能听见吗？……纱夜，把灯举近一点，我看看门缝。", "worried"]
 	]
 	game.talk(intro_lines, func():
 		game.show_cg("corridorSpeaker", func():
@@ -1695,13 +1711,13 @@ func brd_console() -> void:
 				["", "推开 07·12 尚未钉封的广播室大门，老旧的校园总控台静静立在窗下。那盏鲜红的 ON-AIR 录音灯仍在微弱发烫。"],
 				["", "卡座调音台旁放着苍真的细框眼镜，一边镜片碎了。笔记的最后一页只写了两行：\n「门外有钉木条的声音。这里的钟比站台的走得慢。」"],
 				["", "笔记底下还压着一页皱巴巴的旧校舍值班交接单——正是旧校书库记录柜里缺的那一页。"],
-				["澪", "……苍真的眼镜和笔记，为什么会留在七年前七月十二日的广播室里……？"]
+				["澪", "……苍真的眼镜和笔记，为什么会留在七年前七月十二日的广播室里……？", "startled"]
 			], func():
 				rules.state.flags.somaFound = true
 				rules.add_unique(rules.state.clues, "paradoxBroadcast")
 				rules.add_unique(rules.state.seen, "brd-console")
 				game.changed("线索已记入手记 · 红灯密室的碎眼镜")
-				game.show_cg("broadcastSeal"))
+				game.show_cg("broadcastSeal", Callable(), true))
 		else:
 			game.note("07·12 广播室总控台的红灯依旧微亮。苍真的眼镜和笔记还在台上。")
 		return
@@ -1760,7 +1776,7 @@ func ren_0717() -> void:
 	game.dread_pulse(0.75, 1.35, 1.8, true)
 	var after_lines := [
 		["莲", "山洪退去后第一个走上站台的女孩穿着妹妹的便服，左手紧紧攥着这盏引灯，神情冷静得可怕——你伸手接热茶时，我清清楚楚看见了你左手腕内侧那道月牙形旧疤。"],
-		["莲", "那时我就已经认出，活着逃出来的人不是澪，而是本该穿着红白巫女服留在钟楼里的长女「栞」。可你哭着说妹妹落了水、自己吓得什么都记不清了，我因为怯懦，竟替你瞒了整整七年……"],
+		["莲", "那时我就已经认出，活着逃出来的人不是澪，而是本该穿着红白巫女服留在钟楼里的长女「栞」。可你哭着说妹妹落了水、自己吓得什么都记不清了，我因为怯懦，竟替你瞒了整整七年……", "worried"],
 		["莲", "我以为你会替妹妹好好活下去……可今晚，为了保住这个谎言，你连自己的同学都没放过吗？！去渡灯桥吧，纱夜还在桥上等你。"]
 	]
 	var finish_ren := func() -> void:
@@ -1790,18 +1806,25 @@ func st_saya_depart() -> void:
 		]]
 	])
 
-func river_save_lantern() -> void:
-	game.hud.panel("桥头石灯 · 记录点")
-	game.hud.paragraph("石灯笼里的火苗安静地亮着。再往渡灯桥中央走去，今夜的故事便不会再回头了。", GameHUD.GOLD)
-	game.hud.paragraph("要在这里记下此刻的旅途吗？")
+func save_lantern(object: Dictionary) -> void:
+	game.hud.panel("存档灯")
+	if object.has("sceneText"):
+		game.hud.paragraph(object.sceneText, GameHUD.GOLD)
+	if game.load_json(game.MANUAL_PATH) != null:
+		game.hud.paragraph("记下此刻的旅途会替换上次的手动存档。")
+	else:
+		game.hud.paragraph("要在这里记下此刻的旅途吗？")
 	game.hud.option("记下此刻的旅途", func():
-		var ok: bool = game.write_json(game.MANUAL_PATH, rules.state)
-		rules.add_unique(rules.state.seen, "river-save-lantern")
+		var snapshot := rules.state.duplicate(true)
+		rules.add_unique(snapshot.seen, object.id)
+		if not game.write_json(game.MANUAL_PATH, snapshot):
+			game.hud.paragraph("保存失败，请检查可用空间后重试。")
+			return
+		rules.add_unique(rules.state.seen, object.id)
 		game.hud.close()
 		game.map.play_vfx("flame", Vector2(game.from), 1.2)
-		game.changed("已在桥头石灯记下旅途存档。" if ok else "保存失败，请检查可用空间后重试。"))
-	game.hud.option("继续前行", func():
-		game.hud.close())
+		game.changed("已记下此刻的旅途。"))
+	game.hud.option("继续前行", game.hud.close)
 
 func river_saya() -> void:
 	if rules.can_end("seventeenth"):

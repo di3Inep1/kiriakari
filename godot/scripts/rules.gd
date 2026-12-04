@@ -47,22 +47,23 @@ const PICKUPS := {
 const MEMORY_NAMES := {"photo": "车站的合照", "crane": "街角的纸鹤", "tape": "书库的录音", "names": "河畔的姓名"}
 const DAWN_FLAGS := {"promisedRen": "回应莲的约定", "helpedNagi": "替凪婆婆修好纸灯",
 	"heardShiori": "在钟楼听完风里残存的旧声"}
-const ENDINGS := ["departure", "keeper", "nameless", "dawn", "seventeenth"]
+const ENDINGS := ["departure", "keeper", "nameless", "dawn", "seventeenth", "fog_consumed"]
 const CLASSMATES := {"proTalkedSaya": "纱夜", "proTalkedAoi": "葵", "proTalkedRiku": "陆", "proTalkedSoma": "苍真"}
 const FOG_TARGETS := {
 	"riku": [
-		{"action": "town-saya", "flag": "fogFoundSaya1", "name": "纱夜"},
-		{"action": "town-aoi", "flag": "fogFoundAoi1", "name": "葵"},
-		{"action": "town-soma", "flag": "fogFoundSoma1", "name": "苍真"}
+		{"action": "town-saya", "flag": "fogFoundSaya1", "name": "纱夜", "origin": [19, 13], "tile": [11, 11]},
+		{"action": "town-aoi", "flag": "fogFoundAoi1", "name": "葵", "origin": [21, 16], "tile": [27, 13]},
+		{"action": "town-soma", "flag": "fogFoundSoma1", "name": "苍真", "origin": [14, 15], "tile": [19, 5]}
 	],
 	"aoi": [
-		{"action": "town-saya-ch3", "flag": "fogFoundSaya2", "name": "纱夜"},
-		{"action": "town-soma-ch3", "flag": "fogFoundSoma2", "name": "苍真"}
+		{"action": "town-saya-ch3", "flag": "fogFoundSaya2", "name": "纱夜", "origin": [15, 21], "tile": [19, 24]},
+		{"action": "town-soma-ch3", "flag": "fogFoundSoma2", "name": "苍真", "origin": [20, 18], "tile": [25, 16]}
 	],
 	"soma": [
-		{"action": "cor-saya", "flag": "fogFoundSaya3", "name": "纱夜"}
+		{"action": "cor-saya", "flag": "fogFoundSaya3", "name": "纱夜", "origin": [6, 5], "tile": [3, 6]}
 	]
 }
+const FOG_SECONDS := {"riku": 50.0, "aoi": 38.0, "soma": 23.0}
 
 var state := {}
 var maps: Dictionary
@@ -134,7 +135,13 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 	if era_override.is_empty() and not phase_override.is_empty():
 		check_era = "0716" if phase_override == "echo" else "present"
 	var check_phase: String = ("present" if check_era == "present" else "echo") if not era_override.is_empty() else (state.phase if phase_override.is_empty() else phase_override)
+	var fog_targets: Array = FOG_TARGETS.get(active_fog_hunt(), []) if zone == state.zone else []
+	for target: Dictionary in fog_targets:
+		if tile == cell(target.tile):
+			return false
 	for gate: Dictionary in map.gates:
+		if gate.cells.size() == 1 and fog_targets.any(func(target: Dictionary) -> bool: return cell(gate.cells[0]) == cell(target.origin)):
+			continue
 		var blocked := false
 		if gate.has("untilSolved") and str(gate.untilSolved) in state.solved:
 			blocked = false
@@ -172,6 +179,34 @@ func active_fog_hunt() -> String:
 func in_fog_hunt() -> bool:
 	return not active_fog_hunt().is_empty()
 
+func fog_time() -> float:
+	return float(state.get("fog_time", FOG_SECONDS.get(active_fog_hunt(), 0.0)))
+
+func reset_fog_search() -> void:
+	var hunt := active_fog_hunt()
+	state.fog_time = FOG_SECONDS[hunt]
+	for target: Dictionary in FOG_TARGETS[hunt]:
+		state.flags.erase(target.flag)
+
+func fog_zone(zone: Dictionary) -> Dictionary:
+	var hunt := active_fog_hunt()
+	if hunt.is_empty():
+		return zone
+	var objects: Array = zone.objects.duplicate()
+	for target: Dictionary in FOG_TARGETS[hunt]:
+		for index in objects.size():
+			if objects[index].action == target.action:
+				var moved: Dictionary = objects[index].duplicate()
+				moved.cells = [target.tile]
+				moved.x = target.tile[0]
+				moved.y = target.tile[1]
+				moved.focusAt = [moved.x * 32 + 16, moved.y * 32 + 14]
+				objects[index] = moved
+				break
+	var layout := zone.duplicate()
+	layout.objects = objects
+	return layout
+
 func fog_remaining() -> PackedStringArray:
 	var remaining := PackedStringArray()
 	var hunt := active_fog_hunt()
@@ -181,6 +216,31 @@ func fog_remaining() -> PackedStringArray:
 		if not flag(str(entry.flag)):
 			remaining.append(str(entry.name))
 	return remaining
+
+func first_fog_call() -> String:
+	if active_fog_hunt() != "riku":
+		return ""
+	var player := cell(state.player)
+	var next_call := Vector2i.ZERO
+	var distance := INF
+	for target: Dictionary in FOG_TARGETS.riku:
+		if flag(target.flag):
+			continue
+		var offset := cell(target.tile) - player
+		var steps := absi(offset.x) + absi(offset.y)
+		if steps < distance:
+			next_call = offset
+			distance = steps
+	if is_inf(distance):
+		return ""
+	if distance <= 3:
+		return "有人在近处应声。"
+	var direction := ""
+	if absi(next_call.x) >= absi(next_call.y):
+		direction = "西" if next_call.x < 0 else "东"
+	else:
+		direction = "北" if next_call.y < 0 else "南"
+	return direction + "边传来一声呼喊。"
 
 func is_fog_target(action: String) -> bool:
 	var hunt := active_fog_hunt()
@@ -383,6 +443,8 @@ func missing_for_seventeenth() -> Array[String]:
 	return missing
 
 func can_end(id: String) -> bool:
+	if id == "fog_consumed":
+		return in_fog_hunt() and not fog_remaining().is_empty() and fog_time() <= 0.0
 	if "tower" not in state.solved or id not in ENDINGS:
 		return false
 	if id == "dawn":
@@ -402,7 +464,11 @@ func objective() -> String:
 	if in_fog_hunt():
 		var left := fog_remaining()
 		if not left.is_empty():
-			return "浓雾吞没了四周，先在雾里找到同伴。还没找到：" + "、".join(left) + "。"
+			var status := "灯火将熄 · %d 秒    还没找到：" % ceili(fog_time()) + "、".join(left)
+			var call := first_fog_call()
+			return status if call.is_empty() else status + "\n" + call
+	if state.zone == "town" and flag("waterDrawn") and not flag("rikuMissing") and "town-save-lantern" not in state.seen:
+		return "陆还在井边。井东边亮着一盏存档灯。"
 	if state.zone == "prologue-school":
 		if flag("proAgreed"):
 			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
@@ -506,6 +572,17 @@ func restore(raw: Variant) -> bool:
 		add_item("wellBucket")
 	if not can_visit(state.zone):
 		state.zone = "station"
+	if in_fog_hunt():
+		var limit: float = FOG_SECONDS[active_fog_hunt()]
+		var seconds: Variant = raw.get("fog_time", limit)
+		state.fog_time = clampf(float(seconds), 0.0, limit) if (seconds is float or seconds is int) and is_finite(float(seconds)) else limit
+		var origin: Variant = raw.get("fog_origin", raw.player)
+		if (origin is Array and origin.size() == 2 and origin.all(func(value: Variant) -> bool:
+			return (value is int or value is float) and is_finite(float(value)))
+			and is_open(state.zone, cell(origin))):
+			state.fog_origin = origin.duplicate()
+		else:
+			state.fog_origin = maps[state.zone].spawn.duplicate()
 	state.facing = clampi(int(state.facing), 0, 3)
 	state.phase = "echo" if flag("lantern") and state.phase == "echo" else "present"
 	var unlocked: Array = []

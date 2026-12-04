@@ -4,6 +4,8 @@
 
 [在线试玩](https://di3inep1.github.io/kiriakari/) · [GitHub 仓库](https://github.com/di3Inep1/kiriakari)
 
+当前开发主线为 **《雾灯町：时之茧》**，位于 `godot/`。Windows 试玩、操作及存档说明见 [Godot 版说明](godot/README.md)，故事与实装进展见 [项目总览（含剧透）](docs/COCOON-PROJECT-SUMMARY.md)。本页余下的游玩说明对应上方链接的早期网页试玩。
+
 一封迟到七年的信，将澪带回被洪水吞没的小镇。这里永远停在灯见祭的前夜，姐姐栞的身影藏在钟声里。循着散落的回忆，决定究竟该留住昨日，还是走向天明。
 
 原创中文**经典 2D 俯视解谜 RPG**，采用类似经典掌机 RPG 与日式房间解谜游戏的格子地图：逐格行走、墙体与家具碰撞、镜头跟随、门口切换、室内迷宫与邻格调查。可完整通关，包含序章、四个主线章节、终章与四种结局。玩法以探索、人物对话、双时空调查和机关推理为主，现有九处可探索场景（六处主区域、钟楼山道与两处可进入的室内）。
@@ -12,10 +14,8 @@
 
 ## 维护版本（双端）
 
-本项目固定维护两个发布端，共用同一套故事与地图设计（通过 `godot/tools/import-web.cjs` 从网页版同步场景与素材）：
-
-- **Web 版（GitHub Pages）**：仓库根目录，纯前端零运行时依赖，推送 `main` 后由 `.github/workflows/pages.yml` 自动部署。
-- **Android 原生版（Godot 4.7.2）**：位于 `godot/`，离线横屏 APK，CI 校验见 `.github/workflows/godot.yml`，开发与导出见 [`godot/README.md`](godot/README.md) 与 [`godot/docs/TECH-STACK.md`](godot/docs/TECH-STACK.md)。
+- **早期网页试玩（GitHub Pages）**：仓库根目录，纯前端零运行时依赖，推送 `main` 后由 `.github/workflows/pages.yml` 自动部署。
+- **Godot 原生版**：位于 `godot/`，可导出 Windows 试玩包和 Android 横屏 APK。开发与导出见 [Godot 版说明](godot/README.md) 与 [技术栈](godot/docs/TECH-STACK.md)。
 
 ## 开始游戏
 

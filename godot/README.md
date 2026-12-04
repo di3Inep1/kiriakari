@@ -1,12 +1,14 @@
-# 雾灯町 · 第十三次钟声
+# 雾灯町：时之茧
 
-Godot 4.7.2 + GDScript 原生 Android 版。以横屏游玩，游戏和素材均可离线使用。
+Godot 4.7.2 + GDScript 原生版，支持 Windows 和 Android 横屏离线游玩。2026-12-04 本地 Windows x64 试玩包位于 `build/windows/Kiriakari-Windows-x64-Cast-Framing.zip`，解压后运行 `Kiriakari.exe`。
+
+开发进展见 [项目总览（含剧透）](../docs/COCOON-PROJECT-SUMMARY.md)。本地试玩验证见 [QA](../docs/QA.md)。
 
 技术栈基线（引擎版本、渲染器、代码风格、分层、数据管线、导出配置与硬约束）见 [`docs/TECH-STACK.md`](docs/TECH-STACK.md)。
 
 ## 开发环境
 
-1. 安装 **Godot 4.7.2 标准版**（非 .NET）。从 [4.7.2-stable](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) 下载 `Godot_v4.7.2-stable_win64.exe.zip` 并解压到 `godot/.godot-bin/`（该目录不入库），或设置环境变量 `GODOT_BIN` 指向可执行文件，或加入 `PATH`。脚本只校验 major.minor（4.7.x 的任意补丁版都可以），补丁版本不一致会直接报错。
+1. 安装 **Godot 4.7.2 标准版**（非 .NET）。从 [4.7.2-stable](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) 下载对应平台的引擎，解压到 `godot/.godot-bin/`（该目录不入库），或设置环境变量 `GODOT_BIN` 指向可执行文件，或加入 `PATH`。
 2. 日常任务统一走 `tools/godot.ps1`：
 
 ~~~powershell
@@ -54,6 +56,8 @@ pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 
 ## 存档和换包
 
+调查地图上的存档灯，选择「记下此刻的旅途」写入手动存档。游戏内右上角「存档」用于查看、读取和备份。死亡结局有手动存档时，读取按钮会默认获得焦点。若在雾中超时，也可以从本段搜寻的起点重试。
+
 游戏会读取旧 Godot 试玩版在本应用内留下的存档。想把进度带到其他安装包或设备时，先在支持备份的版本里打开「存档备份」并复制备份。再在目标版本中选择「从剪贴板恢复」。跨设备时，可以把备份文字通过备忘录等方式带过去，再复制到目标设备的剪贴板。备份包含自动存档、手动存档和结局收藏。恢复时会合并已收集的结局，保留备份中缺少的存档。
 
 旧网页和 WebView 版的存档使用不同的格式。
@@ -69,7 +73,13 @@ pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 
 默认检出的内容可以直接导入 Godot。若要同步网页仓库里的场景与素材，在 Godot 项目根目录用 Node 22 或更新版本运行 `node tools/import-web.cjs ..`。导入工具使用本机 Chromium，`CHROME_PATH` 可指定浏览器位置。生成的地面保留原图的石材边缘、榻榻米、站台和桥栏细节。家具、屋檐、植被和角色以独立层绘制，剧情判定与格子碰撞在 Godot 内执行。
 
-原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
+原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。夕阳教室配乐、列车运行声、进隧道音效和普通结局报幕短曲由 `node tools/generate-scene-audio.cjs` 生成，场景与混音由 `scripts/score.gd` 控制。中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
+
+## 音乐署名
+
+普通封面的主菜单曲目为克洛德·德彪西的《亚麻色头发的少女》，Patrizia Prati 钢琴演奏。完整录音约 2 分 49 秒，播完从头循环，播放音量由游戏混音控制。[录音来源](https://commons.wikimedia.org/wiki/File:Claude_Debussy_-_I_Livre_Prelude_VIII..._%28...La_fille_aux_cheveux_de_lin%29_-_Patrizia_Prati.ogg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+达成真结局后的主菜单使用萨蒂《第一号格诺西安舞曲》，La Pianista 钢琴演奏。录音文件按原样收录，播放音量由游戏混音控制。[录音来源](https://commons.wikimedia.org/wiki/File:Satie_-_Gnossienne_1.ogg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)
 
 ## 验证
 
@@ -80,4 +90,4 @@ $env:APPDATA = Join-Path (Resolve-Path '.') '.godot/qa-user'
 godot --headless --path . --script res://tests/journey.gd
 ~~~
 
-测试执行实际的网格移动和调查动作，覆盖摇杆短拨、落格后调查、后台续玩、存档恢复、九张连通地图、火柴在屋外熄灭、回忆可见性、支线、四个机关和四种结局。
+测试覆盖移动与调查、序章触发、雾中搜寻、存档恢复、日期线索、四个机关、六条结局及标题插画切换。

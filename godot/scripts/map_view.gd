@@ -546,6 +546,28 @@ func build_tilemap_layers(map: Dictionary) -> void:
 			)
 		world.add_child(layer_node)
 
+func add_save_marker(id: String, anchor: Vector2) -> void:
+	var marker := Sprite2D.new()
+	marker.position = anchor.round()
+	marker.z_index = roundi((map_size.y + 2.0) * 2.0)
+	marker.set_meta("save_marker", true)
+	world.add_child(marker)
+	markers[id] = marker
+
+	var badge := PanelContainer.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.position = Vector2(-20, -18)
+	badge.custom_minimum_size.x = 40
+	badge.add_theme_stylebox_override("panel", GameHUD.pill_skin(Color("#101e25"), Color("#ebd091"), 2, 4, 1))
+	var label := Label.new()
+	label.text = "存档"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", GameHUD.FONT)
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", GameHUD.GOLD_BRIGHT)
+	badge.add_child(label)
+	marker.add_child(badge)
+
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable) -> void:
 	var state: Dictionary = rules.state
 	if state.zone != current_zone_id:
@@ -631,6 +653,9 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		var hide_marker_in_fog := rules.in_fog_hunt() and not rules.is_fog_target(str(object.get("action", "")))
 		if not hide_marker_in_fog and not completed.call(object) and object.get("mark", "") != "scenery":
 			var anchor := point(object.focusAt)
+			if object.get("mark") == "save":
+				add_save_marker(object.id, anchor)
+				continue
 			if object.has("character"):
 				anchor.y -= ACTOR_HEIGHT
 			var is_exit: bool = object.get("mark") == "exit"
@@ -927,6 +952,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	atmosphere.set_shader_parameter("curtain", curtain_mix)
 	atmosphere.set_shader_parameter("fog_hunt", fog_hunt_mix)
 	atmosphere.set_shader_parameter("blackout", blackout_mix)
+	atmosphere.set_shader_parameter("fog_light", clampf(rules.fog_time() / 12.0, 0.0, 1.0)
+		if rules.active_fog_hunt() == "riku" else 1.0)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
 	var frame := 0
@@ -1034,6 +1061,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			ghost.position = Vector2(roundf(gx + shimmer_x), roundf(gy + sin(time * 1.35) * 0.8 - rise_y))
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
+		if marker.has_meta("save_marker"):
+			continue
 		var is_focused: bool = id == focus_id
 		marker.visible = not (is_focused and is_instance_valid(npc_cue) and npc_cue.visible)
 		var base_pos: Vector2 = marker.get_meta("base_pos", marker.position)

@@ -6,6 +6,10 @@ const GALLERY_PATH := "user://endings.json"
 const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
+const PORTRAIT_EXPRESSIONS := {
+	"worried": preload("res://content/portraits-worried.png"),
+	"startled": preload("res://content/portraits-startled.png")
+}
 const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", "纱夜", "葵", "「栞」"]
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
@@ -25,8 +29,10 @@ const CG := {
 	"corridorSpeaker": ["断电广播里的绝响", "cg-corridor-speaker", "电源线早已被剪断的走廊喇叭骤然泛起红光，纱夜在崩溃的哭喊声中缩进了阴影。"],
 	"broadcastSeal": ["红灯未熄的密室", "cg-broadcast-seal", "调音台的红灯还亮着。碎眼镜就在灯下。"],
 	"renConfession": ["七年的缄默", "cg-ren-confession", "绯灰晨雾下，莲死死攥紧冰冷的检票钳，终于说出了那句压在心底七年的真相。"],
-	"escapeWitness": ["幸存者的证词", "cg-escape-witness", "纱夜靠在你肩上。直到列车开动，她才松了一口气。"],
-	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "薄雾尽头的长桥上，你背着手，从容跟上了她的脚步。"]
+	"escapeWitness": ["幸存者的证言", "cg-escape-witness", "纱夜靠在你肩上。直到列车开动，她才松了一口气。"],
+	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "薄雾尽头的长桥上，你背着手，从容跟上了她的脚步。"],
+	"names": ["河畔的姓名", "cg-river-stele-empty", "石座上空着。"],
+	"sayaRibbon": ["石座上的发饰", "cg-river-stele-ribbon", "灰青色的发饰留在了石座上。"]
 }
 const LOCKS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const KEYS := [KEY_S, KEY_A, KEY_D, KEY_W]
@@ -166,8 +172,16 @@ func show_home() -> void:
 	save()
 	playing = false
 	map.hide()
-	hud.title_screen()
+	score.set_duck(0.0)
+	score.set_environment(0.0, 0.0)
+	score.set_scene(GameScore.Scene.TITLE)
 	var loaded: Variant = load_json(SAVE_PATH)
+	var true_ending_unlocked := "seventeenth" in gallery
+	score.set_title_theme(true_ending_unlocked)
+	score.start()
+	score.echo = true_ending_unlocked
+	var current_ending: String = loaded.get("ending", "") if loaded is Dictionary else "seventeenth"
+	hud.title_screen(true_ending_unlocked, current_ending == "seventeenth")
 	if loaded != null:
 		hud.option("继续旅程", func():
 			if rules.restore(loaded):
@@ -199,7 +213,7 @@ func show_quit_confirm() -> void:
 	hud.option("留下来", show_home)
 
 func show_backup_menu() -> void:
-	var return_to: Callable = show_pause if playing else show_home
+	var return_to: Callable = show_save_menu if playing else show_home
 	hud.panel("存档备份", false, false)
 	hud.on_back = return_to
 	hud.paragraph("把备份复制到剪贴板。你可以把文字保存在备忘录，也可以在新版游戏中读取。")
@@ -366,7 +380,7 @@ func clear_input() -> void:
 	hud.clear_pressed()
 
 func current_zone() -> Dictionary:
-	return story.zones[rules.state.zone]
+	return rules.fog_zone(story.zones[rules.state.zone])
 
 func refresh() -> void:
 	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
@@ -376,7 +390,26 @@ func refresh() -> void:
 	hud.set_phase_visual(rules.flag("lantern"), cur_era != "present", cur_era)
 	hud.set_era_bar(rules.flag("lantern"), rules.available_eras(), cur_era)
 	score.echo = cur_era != "present"
+	match rules.state.zone:
+		"prologue-school": score.set_scene(GameScore.Scene.CLASSROOM)
+		"prologue-train": score.set_scene(GameScore.Scene.TRAIN)
+		_: score.set_scene(GameScore.Scene.EXPLORATION)
+	sync_environment_audio()
 	update_focus()
+
+func sync_environment_audio() -> void:
+	var cur_era := rules.active_era()
+	var is_indoor: bool = rules.state.zone in MapView.INDOOR_ZONES
+	var rain_level := 0.0
+	if cur_era == "0716":
+		rain_level = 0.28 if is_indoor else 0.85
+	var heart_level := 0.0
+	var heart_speed := 1.0
+	if rules.in_fog_hunt():
+		var urgent := rules.fog_time() <= 12.0
+		heart_level = 0.95 if urgent else 0.62
+		heart_speed = 1.24 if urgent else 1.0
+	score.set_environment(rain_level, heart_level, heart_speed)
 
 func update_focus() -> void:
 	focused = {}
@@ -394,7 +427,7 @@ func update_focus() -> void:
 				break
 	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
 	var action_label := "进入" if focused.get("mark") == "exit" else ("坐下" if focused.get("action") == "bench" else ("对话" if focused.has("character") else "调查"))
-	hud.set_inspect_visual(not focused.is_empty(), action_label)
+	hud.set_inspect_visual(not focused.is_empty(), "存档" if focused.get("mark") == "save" else action_label)
 	hud.set_lantern_resonance(not focused.is_empty() and actions.has_other_era_secret(focused))
 	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
 
@@ -416,8 +449,25 @@ func doorway_slide(axis: Vector2i) -> Vector2i:
 	return Vector2i.ZERO
 
 func _process(delta: float) -> void:
+	score.heart_active = playing and not app_paused and not hud.panel_open and not in_cutscene
+	score.rain_under_dialogue = playing and hud.dialog
 	if not playing or app_paused:
 		return
+	if rules.in_fog_hunt() and rules.state.ending.is_empty() and not hud.panel_open and not in_cutscene:
+		var before := rules.fog_time()
+		var left := maxf(0.0, before - delta)
+		rules.state.fog_time = left
+		walk_save_dirty = true
+		if left <= 0.0:
+			reposition()
+			show_ending("fog_consumed")
+			return
+		if before > 12.0 and left <= 12.0:
+			score.play_sfx("tick", -6.0)
+			sync_environment_audio()
+			hud.show_notice("火苗只剩下一点光。")
+		if ceili(left) != ceili(before):
+			hud.set_dock_status(rules.objective())
 	var remaining := delta
 	if progress >= 0.0:
 		var time_to_land := MOVE_TIME * (1.0 - progress)
@@ -465,6 +515,9 @@ func land_step() -> void:
 	progress = -1.0
 	rules.state.player = [from.x, from.y]
 	walk_save_dirty = true
+	score.play_sfx("step_wood" if rules.state.zone in MapView.INDOOR_ZONES else "step_stone")
+	if rules.active_fog_hunt() == "riku":
+		hud.set_dock_status(rules.objective())
 	update_focus()
 	for object: Dictionary in current_zone().objects:
 		if object.get("mark", "") == "exit" and rules.can_investigate(object, from):
@@ -580,7 +633,7 @@ func on_action(name: String) -> void:
 	if name == "inspect" and hud.dialog and not active_dialogue.is_empty():
 		if hud.typing:
 			hud.finish_typing()
-		elif active_dialogue[dialogue_at].size() < 3:
+		elif not dialogue_has_choices(active_dialogue[dialogue_at]) and not hud.scroll_dialogue_forward():
 			next_line()
 		return
 	if hud.panel_open or not playing or app_paused or in_cutscene:
@@ -601,6 +654,7 @@ func on_action(name: String) -> void:
 		"phase": toggle_phase()
 		"bag": show_bag()
 		"journal": show_journal()
+		"saves": show_save_menu()
 		"pause": show_pause()
 
 func change_zone(id: String) -> void:
@@ -642,6 +696,7 @@ func change_zone(id: String) -> void:
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition()
 	hud.close()
+	score.play_sfx("door")
 	changed(arriving.sub)
 	map.begin_arrival()
 	map.update_view(Vector2(from), facing, -1.0, rules, 0.0)
@@ -729,27 +784,34 @@ func talk(lines: Array, after := Callable(), on_line := Callable(), cinematic :=
 	cinematic_dialogue = cinematic
 	render_line()
 
+static func dialogue_has_choices(line: Array) -> bool:
+	return line.size() > 2 and line[2] is Array
+
 func render_line() -> void:
 	var line: Array = active_dialogue[dialogue_at]
 	var frame := SPEAKERS.find(line[0])
 	var portrait: Texture2D
 	if frame >= 0:
-		portrait = MapView.cropped(PORTRAITS, 3, 4, frame % 3, floori(frame / 3.0))
+		var expression: String = line[2] if line.size() > 2 and line[2] is String else ""
+		var sheet: Texture2D = PORTRAIT_EXPRESSIONS.get(expression, PORTRAITS)
+		portrait = MapView.cropped(sheet, 3, 4, frame % 3, floori(frame / 3.0))
 	var heading := str(line[0]) if not str(line[0]).is_empty() else ("" if cinematic_dialogue else str(current_zone().name))
-	hud.panel(heading, true, false, false, portrait, line.size() > 2, cinematic_dialogue)
+	var has_choices := dialogue_has_choices(line)
+	hud.panel(heading, true, false, false, portrait, has_choices, cinematic_dialogue)
 	hud.paragraph(line[1])
-	if line.size() > 2:
+	if has_choices:
 		for choice: Array in line[2]:
 			var callback: Callable = choice[1]
 			hud.option(choice[0], func():
 				next_line()
 				callback.call())
 	else:
-		hud.option("继续", next_line, false, hud.footer)
+		hud.option("继续", func(): on_action("inspect"), false, hud.footer)
 	if on_dialogue_line.is_valid():
 		on_dialogue_line.call(dialogue_at)
 
 func next_line() -> void:
+	score.play_sfx("page")
 	dialogue_at += 1
 	if dialogue_at < active_dialogue.size():
 		render_line()
@@ -763,10 +825,13 @@ func next_line() -> void:
 		after_dialogue = Callable()
 		callback.call()
 
-func show_cg(id: String, after := Callable()) -> void:
+func show_cg(id: String, after := Callable(), closeup := false) -> void:
 	var cg: Array = CG[id]
 	rules.add_unique(rules.state.seen, "cg-" + id)
-	score.cue()
+	if id in ["photo", "crane", "shrine", "tape", "ignition"]:
+		score.play_sfx("chime", -4.0)
+	elif id == "wellDiscovery":
+		score.play_sfx("pickup", -5.0)
 	save()
 	var open_panel := func() -> void:
 		var dismiss_cg: Callable = func() -> void:
@@ -782,11 +847,15 @@ func show_cg(id: String, after := Callable()) -> void:
 					in_cutscene = false
 					if after.is_valid():
 						after.call())
-		hud.panel(cg[0], false, false)
+		var art: Texture2D = load("res://content/" + cg[1] + ".png")
+		if closeup:
+			hud.show_closeup(art, dismiss_cg)
+		else:
+			hud.panel(cg[0], false, false)
+			hud.illustration(art, clampf(hud.root.size.y * .53, 140, 430))
+			hud.paragraph(cg[2], GameHUD.GOLD)
+			hud.option("继续", dismiss_cg, false, hud.footer)
 		hud.on_back = dismiss_cg
-		hud.illustration(load("res://content/" + cg[1] + ".png"), clampf(hud.root.size.y * .53, 140, 430))
-		hud.paragraph(cg[2], GameHUD.GOLD)
-		hud.option("继续", dismiss_cg, false, hud.footer)
 		if not instant_cinematics():
 			hud.fade_in_overlay(0.42)
 	if instant_cinematics():
@@ -922,23 +991,30 @@ func restore_manual_save(manual_data: Variant) -> bool:
 	begin_play(false)
 	return true
 
-func show_pause() -> void:
-	hud.panel("暂停")
-	hud.option("回到游戏", hud.close)
-	hud.option("手动存档", func():
-		var succeeded := write_json(MANUAL_PATH, rules.state)
-		hud.close()
-		hud.show_notice("已保存手动存档。" if succeeded else "保存失败，请检查可用空间后重试。"))
+func show_save_menu() -> void:
+	hud.panel("旅途存档")
 	var manual: Variant = load_json(MANUAL_PATH)
+	if manual is Dictionary:
+		var zone: Dictionary = story.zones.get(manual.zone, {})
+		var era: Dictionary = StoryRules.ERA_INFO.get(manual.get("era", "present"), {})
+		hud.paragraph("上次存档 · " + str(zone.get("name", "雾灯町")) + " · " + str(era.get("short", "现世")), GameHUD.GOLD)
+	else:
+		hud.paragraph("还没有在存档灯下记下旅途。", GameHUD.GOLD)
+	hud.paragraph("调查地图上的存档灯，可以记下当前位置。")
 	hud.option("读取手动存档", func():
 		hud.panel("回到存档的时刻")
-		hud.on_back = show_pause
+		hud.on_back = show_save_menu
 		hud.paragraph("读取后，当前的自动存档将更新为这份进度。")
 		hud.option("读取存档", func():
 			if not restore_manual_save(manual):
 				hud.paragraph("无法读取这份存档。"))
-		hud.option("取消", show_pause), manual == null)
+		hud.option("取消", show_save_menu), manual == null)
 	hud.option("存档备份", show_backup_menu)
+
+func show_pause() -> void:
+	hud.panel("暂停")
+	hud.option("回到游戏", hud.close)
+	hud.option("旅途存档", show_save_menu)
 	hud.option("声音 · " + score.ambience_label(), func():
 		score.cycle_ambience_mode()
 		save_preferences()
@@ -970,6 +1046,7 @@ func resolve_bridge_crossing() -> void:
 	if rules.can_end("dawn"):
 		show_ending("dawn")
 	else:
+		score.set_scene(GameScore.Scene.DEPARTURE)
 		show_cg("escapeWitness", func(): show_ending("departure"))
 
 func play_true_ending_cutscene() -> void:
@@ -999,24 +1076,52 @@ func play_true_ending_cutscene() -> void:
 				refresh()
 				map.update_view(Vector2(from), facing, -1.0, rules, 0.0), func():
 				map.play_vfx("ring", Vector2(18, 4), 1.4, Color(0.82, 0.90, 1.0, 0.78))
-				talk([
-					["", "不知过了多久，河面只剩下纸流灯擦过石桥墩的轻响。"],
-					["", "你独自站在桥畔那座刻着姓名的石碑前，弯下腰，将一枚灰青色的发饰轻轻放在冰凉的石座上。"],
-					["", "天边泛起一点清冷的晨白。你理了理左手腕上的深色编织表带，转身朝始发列车停靠的站台走去。"]
-				], func(): show_ending("seventeenth"), Callable(), true))), on_line, true)
+				show_bridge_memorial())), on_line, true)
+
+func show_bridge_memorial() -> void:
+	show_cg("names", func():
+		show_cg("sayaRibbon", func():
+			talk([["", "天边渐渐亮了。你转身朝始发列车停靠的站台走去。"]],
+				func(): show_ending("seventeenth"), Callable(), true), true), true)
 
 func show_ending(id: String) -> void:
 	if not rules.can_end(id):
 		return
 	rules.state.ending = id
-	score.cue()
+	score.set_environment(0.0, 0.0)
 	rules.add_unique(gallery, id)
 	save()
+	if id == "departure":
+		score.set_scene(GameScore.Scene.DEPARTURE)
+		hud.show_departure_news(func():
+			score.set_scene(GameScore.Scene.END_CARD)
+			var card := hud.show_normal_end_card(story.endings.departure.name)
+			if DisplayServer.get_name() == "headless" or not is_processing():
+				show_home()
+				return
+			get_tree().create_timer(3.8).timeout.connect(func():
+				if is_instance_valid(card) and card.get_parent() == hud.overlay:
+					hud.fade_out_overlay(0.0 if reduced_motion else 0.55, show_home)))
+		return
+	score.set_scene(GameScore.Scene.ENDING)
+	if id == "fog_consumed":
+		score.play_sfx("whisper", -7.0)
 	ending_text(id)
 	var manual_end: Variant = load_json(MANUAL_PATH)
 	if manual_end != null:
-		hud.option("读取手动存档", func():
+		var reload_button := hud.option("读取手动存档", func():
 			restore_manual_save(manual_end))
+		if id in ["fog_consumed", "nameless"]:
+			reload_button.grab_focus()
+	if id == "fog_consumed":
+		map.set_curtain(0.82, instant_cinematics())
+		var retry_button := hud.option("重试雾中搜寻", func():
+			rules.state.ending = ""
+			rules.state.player = rules.state.fog_origin.duplicate()
+			rules.reset_fog_search()
+			begin_play(false))
+		if manual_end == null:
+			retry_button.grab_focus()
 	hud.option("返回标题", show_home)
 
 func ending_text(id: String) -> void:
@@ -1031,7 +1136,7 @@ func show_gallery() -> void:
 	hud.panel("结局之书", false, false)
 	hud.on_back = show_home
 	for id: String in StoryRules.ENDINGS:
-		if id == "seventeenth" and id not in gallery:
+		if id in ["seventeenth", "fog_consumed"] and id not in gallery:
 			continue
 		var ending: Dictionary = story.endings[id]
 		hud.option(ending.number + " · " + (ending.name if id in gallery else "尚未发现"), func():

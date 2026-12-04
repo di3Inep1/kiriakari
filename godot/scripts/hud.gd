@@ -11,6 +11,34 @@ const GOLD_BRIGHT := Color("#f2d699")
 const SLATE_BG := Color("#0c1a23f0")
 const SLATE_PANEL := Color("#0b1822f4")
 const TITLE := preload("res://content/title.png")
+const TITLE_MIKO := preload("res://content/title-miko.png")
+const TITLE_LOGO := preload("res://content/title-logo.png")
+const DEPARTURE_NEWS := preload("res://content/cg-departure-newspaper.png")
+const TITLE_SILHOUETTE := preload("res://scripts/title_silhouette.gdshader")
+const TITLE_CHILD_MIO := preload("res://content/title-cast-child-mio.png")
+const TITLE_NAGI := preload("res://content/title-cast-nagi.png")
+const TITLE_ASUMI := preload("res://content/title-cast-asumi.png")
+const TITLE_RIKU := preload("res://content/title-cast-riku.png")
+const TITLE_AOI := preload("res://content/title-cast-aoi.png")
+const TITLE_SOMA := preload("res://content/title-cast-soma.png")
+const TITLE_SAYA := preload("res://content/title-cast-saya.png")
+const TITLE_SAYA_ECHO := preload("res://content/title-cast-saya-echo.png")
+const TITLE_CAST: Array[Texture2D] = [
+	TITLE_NAGI,
+	TITLE_RIKU,
+	TITLE_CHILD_MIO,
+	preload("res://content/title-cast-shiori.png"),
+	TITLE_ASUMI,
+	TITLE_AOI,
+	TITLE_SOMA,
+	preload("res://content/title-cast-ren.png"),
+	TITLE_SAYA,
+]
+const TITLE_CAST_ECHOES: Dictionary[Texture2D, Texture2D] = {
+	TITLE_RIKU: preload("res://content/title-cast-riku-echo.png"),
+	TITLE_AOI: preload("res://content/title-cast-aoi-echo.png"),
+	TITLE_SOMA: preload("res://content/title-cast-soma-echo.png"),
+}
 const UI_PANEL := preload("res://content/pl-ui-panel.png")
 const UI_BTN_SLATE := preload("res://content/pl-ui-btn-slate.png")
 const UI_BTN_AMBER := preload("res://content/pl-ui-btn-amber.png")
@@ -66,7 +94,9 @@ var toast_plate: PanelContainer
 var phase: Button
 var inspect: Button
 var toast_timer := Timer.new()
-var body: VBoxContainer
+var body: Container
+var title_cast_frames: Array[Texture2D] = []
+var title_cast_index := -1
 var footer: BoxContainer
 var close_button: Button
 var dialog_card: Control
@@ -157,7 +187,8 @@ func _ready() -> void:
 	# Top-right compact utility pills (PixelLab 9-slice)
 	var bag_btn := button_on(play, "背包", "bag", Vector2(64, 36), Vector2(-144, 10), Control.PRESET_TOP_RIGHT)
 	var journal_btn := button_on(play, "手记", "journal", Vector2(64, 36), Vector2(-72, 10), Control.PRESET_TOP_RIGHT)
-	for top_btn: Button in [bag_btn, journal_btn]:
+	var saves_btn := button_on(play, "存档", "saves", Vector2(64, 36), Vector2(-216, 10), Control.PRESET_TOP_RIGHT)
+	for top_btn: Button in [bag_btn, journal_btn, saves_btn]:
 		top_btn.add_theme_font_size_override("font_size", 14)
 		top_btn.add_theme_stylebox_override("normal", tex_skin(UI_BTN_SLATE, 8, 8, 4, Color(1, 1, 1, 0.94)))
 		top_btn.add_theme_stylebox_override("hover", tex_skin(UI_BTN_SLATE, 8, 8, 4, Color(1.20, 1.15, 1.05, 1.0)))
@@ -582,55 +613,148 @@ func close() -> void:
 	dialog_scroll = null
 	play.show()
 
-func title_screen() -> void:
+func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	close()
 	play.hide()
 	panel_open = true
 	overlay.show()
 	var painting := TextureRect.new()
-	painting.texture = TITLE
+	painting.name = "TitleBackground"
+	painting.texture = TITLE_MIKO if true_ending_unlocked else TITLE
 	painting.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	painting.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	painting.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	fill(overlay, painting)
 
+	title_cast_frames.assign(TITLE_CAST)
+	if true_ending_unlocked:
+		for i in title_cast_frames.size():
+			var frame := title_cast_frames[i]
+			title_cast_frames[i] = TITLE_CAST_ECHOES.get(frame, frame)
+		if saya_fate_revealed:
+			title_cast_frames[title_cast_frames.find(TITLE_SAYA)] = TITLE_SAYA_ECHO
+	title_cast_index = (title_cast_index + 1) % title_cast_frames.size()
+	var silhouette := ShaderMaterial.new()
+	silhouette.shader = TITLE_SILHOUETTE
+	var figure := TextureRect.new()
+	figure.name = "TitleSilhouette"
+	figure.texture = title_cast_frames[title_cast_index]
+	var character := TITLE_CAST[title_cast_index]
+	var cropped_at_left := character in [TITLE_NAGI, TITLE_ASUMI, TITLE_SOMA, TITLE_AOI]
+	silhouette.set_shader_parameter("child_mio_grade", figure.texture == TITLE_CHILD_MIO)
+	silhouette.set_shader_parameter("right_edge_fade", .11 if character == TITLE_SOMA else 0.0)
+	figure.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	figure.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT if cropped_at_left else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	figure.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	figure.material = silhouette
+	figure.self_modulate.a = .96
+	figure.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(figure)
+	figure.anchor_left = 0.0 if cropped_at_left else -.02
+	figure.anchor_right = .40
+	figure.anchor_top = .023
+	figure.anchor_bottom = 1.01
+
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0, .34, .54, .76, 1])
-	gradient.colors = PackedColorArray([Color("#050d14f2"), Color("#050e15e6"),
-		Color("#050e1488"), Color("#050e140e"), Color("#050e1422")])
+	gradient.offsets = PackedFloat32Array([0, .7, .85, 1])
+	gradient.colors = PackedColorArray([Color("#050a1233"), Color("#050a1210"),
+		Color("#050a12a8"), Color("#050a12fa")])
 	var texture := GradientTexture2D.new()
-	texture.width = 256
+	texture.height = 256
 	texture.gradient = gradient
-	texture.fill_to = Vector2(1, 0)
+	texture.fill_to = Vector2(0, 1)
 	shade.texture = texture
 	shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fill(overlay, shade)
 
-	var menu := VBoxContainer.new()
-	overlay.add_child(menu)
-	menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	menu.anchor_left = .075
-	menu.anchor_right = .42
-	menu.offset_top = 10
-	menu.offset_bottom = -10
-	menu.alignment = BoxContainer.ALIGNMENT_CENTER
-	menu.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	menu.add_theme_constant_override("separation", 7)
-	var title_lbl := text_label("雾灯町", 46, GOLD_BRIGHT)
-	title_lbl.add_theme_color_override("font_shadow_color", Color("#03080de0"))
-	title_lbl.add_theme_constant_override("shadow_offset_y", 2)
-	menu.add_child(title_lbl)
-	menu.add_child(text_label("时之茧", 19, IVORY))
+	var accent := Color("#efd0ba") if true_ending_unlocked else GOLD_BRIGHT
+	var logo := TextureRect.new()
+	logo.name = "TitleLogo"
+	logo.texture = TITLE_LOGO
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(logo)
+	logo.anchor_left = .325
+	logo.anchor_right = .565
+	logo.anchor_top = .08
+	logo.anchor_bottom = .77
+
 	var rule := ColorRect.new()
-	rule.color = Color("#cfa96894")
-	rule.custom_minimum_size = Vector2(96, 2)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	menu.add_child(rule)
-	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
+	rule.color = Color(accent, .54)
+	overlay.add_child(rule)
+	rule.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	rule.offset_top = -62
+	rule.offset_bottom = -61
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body = HBoxContainer.new()
+	overlay.add_child(body)
+	body.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	body.offset_top = -57
+	body.offset_bottom = -9
+	body.offset_left = 18
+	body.offset_right = -18
+	(body as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation", 6)
 	body.set_meta("title_actions", true)
-	menu.add_child(body)
+
+func show_departure_news(advance: Callable) -> void:
+	show_closeup(DEPARTURE_NEWS, advance)
+	if not reduced_motion:
+		fade_in_overlay(0.45)
+
+func show_closeup(art: Texture2D, advance: Callable) -> void:
+	var stage := ending_stage()
+	var picture := TextureRect.new()
+	picture.name = "InvestigationCloseup"
+	picture.texture = art
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	fill(stage, picture)
+	picture.offset_bottom = -57
+	ending_continue(stage, advance)
+
+func ending_continue(stage: Control, advance: Callable) -> void:
+	var controls := HBoxContainer.new()
+	stage.add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	controls.offset_top = -54
+	controls.offset_bottom = -14
+	controls.alignment = BoxContainer.ALIGNMENT_CENTER
+	var next := option("继续", advance, false, controls)
+	next.custom_minimum_size.x = 100
+	next.autowrap_mode = TextServer.AUTOWRAP_OFF
+	next.grab_focus()
+
+func show_normal_end_card(title: String) -> Control:
+	var stage := ending_stage()
+	var center := CenterContainer.new()
+	stage.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 9)
+	center.add_child(lines)
+	for label in [text_label("End Normal", 19, GOLD), text_label(title, 36)]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		lines.add_child(label)
+	if not reduced_motion:
+		fade_in_overlay(0.65)
+	return stage
+
+func ending_stage() -> ColorRect:
+	close()
+	panel_open = true
+	play.hide()
+	overlay.show()
+	var stage := ColorRect.new()
+	stage.color = Color("#080a0d")
+	fill(overlay, stage)
+	stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	return stage
 
 func play_opening() -> void:
 	if DisplayServer.get_name() == "headless":
@@ -771,6 +895,9 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_child(body)
+	if dialogue:
+		body.minimum_size_changed.connect(fit_dialogue_dock, CONNECT_DEFERRED)
+		scroll.resized.connect(fit_dialogue_dock, CONNECT_DEFERRED)
 	if dialogue and not has_choices:
 		var side_footer := VBoxContainer.new()
 		side_footer.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -785,15 +912,34 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		structure.add_child(bottom_footer)
 		footer = bottom_footer
 	footer.hide()
-	return body
+	return body as VBoxContainer
+
+func fit_dialogue_dock() -> void:
+	if not dialog or not is_instance_valid(dialog_scroll) or dialog_scroll.size.y <= 0:
+		return
+	var dock_chrome := dialog_card.size.y - dialog_scroll.size.y
+	var needed := body.get_combined_minimum_size().y + dock_chrome + 4.0
+	var base_height := root.size.y * (1.0 - dialog_card.anchor_top)
+	var height := clampf(needed, base_height, root.size.y * .58)
+	var offset := floorf(base_height - height)
+	if not is_equal_approx(dialog_card.offset_top, offset):
+		dialog_card.offset_top = offset
+
+func scroll_dialogue_forward() -> bool:
+	var bar := dialog_scroll.get_v_scroll_bar()
+	if bar.value >= bar.max_value - bar.page - 1.0:
+		return false
+	bar.value += maxf(16.0, bar.page - 22.0)
+	return true
 
 func paragraph(content: String, color := IVORY, host: Container = null) -> void:
-	var lbl := text_label(content, 13 if dialog else 16, color)
+	var lbl := text_label(content, 15 if dialog else 16, color)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.custom_minimum_size.x = 1
 	lbl.add_theme_constant_override("line_spacing", 2 if dialog else 3)
 	(body if host == null else host).add_child(lbl)
 	if dialog and host == null and not reduced_motion and DisplayServer.get_name() != "headless" and content.length() > 1:
+		lbl.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 		type_label = lbl
 		type_full = content
 		type_pos = 1
@@ -827,10 +973,17 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 			key_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			footer.add_child(key_tip)
 		return result
-	if destination.get_meta("title_actions", false) and destination.get_child_count() == 0:
-		result.add_theme_stylebox_override("normal", tex_skin(UI_BTN_AMBER, 8, 12, 9))
-		result.add_theme_stylebox_override("hover", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(1.16, 1.12, 1.04, 1.0)))
-		result.add_theme_stylebox_override("pressed", tex_skin(UI_BTN_AMBER, 8, 12, 9, Color(0.92, 0.90, 0.86, 1.0)))
+	if destination.get_meta("title_actions", false):
+		var selected := StyleBoxFlat.new()
+		selected.bg_color = Color("#8f704b30")
+		selected.border_color = GOLD
+		selected.border_width_bottom = 2
+		result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		result.add_theme_stylebox_override("normal", selected if destination.get_child_count() == 0 else StyleBoxEmpty.new())
+		result.add_theme_stylebox_override("hover", selected)
+		result.add_theme_stylebox_override("pressed", selected)
+		result.add_theme_stylebox_override("focus", selected)
+		result.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
 	destination.add_child(result)
 	return result
 

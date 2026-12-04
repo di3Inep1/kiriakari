@@ -1,0 +1,102 @@
+// Deterministic PCM source for the scene-specific score and railway sounds.
+const fs = require('node:fs');
+const path = require('node:path');
+
+const rate = 22050;
+const tau = Math.PI * 2;
+const output = path.resolve(__dirname, '../content');
+const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+
+function save(name, samples) {
+  const wav = Buffer.alloc(44 + samples.length * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((sample, index) => {
+    const limited = Math.max(-1, Math.min(1, sample));
+    wav.writeInt16LE(Math.round(limited * 32767), 44 + index * 2);
+  });
+  fs.writeFileSync(path.join(output, name + '.wav'), wav);
+}
+
+function keys(samples, midi, time, gain, wrap = false) {
+  const start = Math.round(time * rate);
+  const frequency = hz(midi);
+  for (let index = 0; index < rate * 4; index++) {
+    const offset = start + index;
+    if (offset >= samples.length && !wrap) break;
+    const t = index / rate;
+    const phase = tau * frequency * t;
+    const attack = Math.min(1, t / .028);
+    const release = Math.min(1, (4 - t) / .18);
+    const fundamental = Math.sin(phase) * Math.exp(-t * 1.7);
+    const overtones = .13 * Math.sin(phase * 2.005) * Math.exp(-t * 4.3)
+      + .025 * Math.sin(phase * 3.013) * Math.exp(-t * 12);
+    samples[offset % samples.length] += (fundamental + overtones) * attack * release * gain;
+  }
+}
+
+const classroom = new Float32Array(32 * rate);
+const phrases = [
+  [0, 53, 60, 64, 67], [4, 50, 57, 60, 65], [8, 46, 53, 57, 60], [12, 48, 55, 60, 64],
+  [16, 53, 60, 64, 67], [20, 50, 57, 60, 65], [24, 46, 53, 57, 62], [28, 48, 55, 62, 64],
+];
+for (const [at, bass, lower, middle, upper] of phrases) {
+  keys(classroom, bass, at, .079, true);
+  keys(classroom, lower, at + .62, .048, true);
+  keys(classroom, middle, at + 1.18, .047, true);
+  keys(classroom, upper, at + 2.36, .056, true);
+}
+save('score-classroom', classroom);
+
+const departure = new Float32Array(Math.round(4.4 * rate));
+keys(departure, 53, 0, .081);
+keys(departure, 60, .18, .06);
+keys(departure, 64, .53, .055);
+keys(departure, 69, 1.12, .06);
+keys(departure, 67, 1.86, .04);
+for (let i = 0; i < departure.length; i++) {
+  departure[i] *= Math.min(1, (departure.length - i - 1) / (.55 * rate));
+}
+save('score-departure', departure);
+
+// Render the carriage as filtered vibration with quiet pairs of rail joints.
+// Warm up the filter using the same sixteen seconds of noise for a clean loop.
+const train = new Float32Array(16 * rate);
+let wheel = 0;
+let chassis = 0;
+for (let pass = 0; pass < 2; pass++) {
+  let seed = 0x4a2c1811;
+  for (let i = 0; i < train.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const noise = seed / 0x80000000 - 1;
+    wheel += (noise - wheel) * .15;
+    chassis += (wheel - chassis) * .027;
+    const t = i / rate;
+    const interval = t % .8;
+    const knock = Math.exp(-interval * 48)
+      + (interval > .12 ? .65 * Math.exp(-(interval - .12) * 55) : 0);
+    train[i] = .31 * chassis + .07 * wheel
+      + Math.sin(tau * 49 * t) * (.013 + .049 * knock)
+      + Math.sin(tau * 76 * t) * .019 * knock;
+  }
+}
+save('train-carriage', train);
+
+const tunnel = new Float32Array(Math.round(1.55 * rate));
+for (let i = 0; i < tunnel.length; i++) {
+  const t = i / rate;
+  const envelope = Math.min(1, t / .18) * Math.exp(-t * 2.6)
+    * Math.min(1, (tunnel.length - i - 1) / (.12 * rate));
+  tunnel[i] = (3 * train[i] + Math.sin(tau * (52 * t - 3.1 * t * t)) * .21) * envelope;
+}
+save('train-tunnel', tunnel);
