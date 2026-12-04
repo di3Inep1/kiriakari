@@ -177,9 +177,7 @@ func show_home() -> void:
 	var manual_home: Variant = load_json(MANUAL_PATH)
 	if manual_home != null:
 		hud.option("读取手动存档", func():
-			if rules.restore(manual_home):
-				begin_play(false)
-			else:
+			if not restore_manual_save(manual_home):
 				hud.paragraph("无法读取这份手动存档。"))
 	hud.option("踏入雾中", func():
 		if loaded == null:
@@ -912,6 +910,18 @@ func show_map() -> void:
 		hud.option(zone.name + description, func(): change_zone(target), not rules.can_visit(id) or id == rules.state.zone or blocked_here)
 	hud.option("返回手记", show_journal)
 
+func restore_manual_save(manual_data: Variant) -> bool:
+	var unlocked_cgs: Array[String] = []
+	for entry: String in rules.state.seen:
+		if entry.begins_with("cg-"):
+			unlocked_cgs.append(entry)
+	if not rules.restore(manual_data):
+		return false
+	for cg_key: String in unlocked_cgs:
+		rules.add_unique(rules.state.seen, cg_key)
+	begin_play(false)
+	return true
+
 func show_pause() -> void:
 	hud.panel("暂停")
 	hud.option("回到游戏", hud.close)
@@ -925,9 +935,7 @@ func show_pause() -> void:
 		hud.on_back = show_pause
 		hud.paragraph("读取后，当前的自动存档将更新为这份进度。")
 		hud.option("读取存档", func():
-			if rules.restore(manual):
-				begin_play(false)
-			else:
+			if not restore_manual_save(manual):
 				hud.paragraph("无法读取这份存档。"))
 		hud.option("取消", show_pause), manual == null)
 	hud.option("存档备份", show_backup_menu)
@@ -1008,8 +1016,7 @@ func show_ending(id: String) -> void:
 	var manual_end: Variant = load_json(MANUAL_PATH)
 	if manual_end != null:
 		hud.option("读取手动存档", func():
-			if rules.restore(manual_end):
-				begin_play(false))
+			restore_manual_save(manual_end))
 	hud.option("返回标题", show_home)
 
 func ending_text(id: String) -> void:
