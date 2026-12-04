@@ -79,15 +79,15 @@ for (let pass = 0; pass < 2; pass++) {
   for (let i = 0; i < train.length; i++) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const noise = seed / 0x80000000 - 1;
-    wheel += (noise - wheel) * .15;
-    chassis += (wheel - chassis) * .027;
+    wheel += (noise - wheel) * .055;
+    chassis += (wheel - chassis) * .018;
     const t = i / rate;
     const interval = t % .8;
-    const knock = Math.exp(-interval * 48)
-      + (interval > .12 ? .65 * Math.exp(-(interval - .12) * 55) : 0);
-    train[i] = .31 * chassis + .07 * wheel
-      + Math.sin(tau * 49 * t) * (.013 + .049 * knock)
-      + Math.sin(tau * 76 * t) * .019 * knock;
+    const knock = interval * Math.exp(-interval * 38) * 75
+      + (interval > .12 ? .45 * (interval - .12) * Math.exp(-(interval - .12) * 45) * 90 : 0);
+    const movement = .8 + .2 * Math.sin(tau * t / 8);
+    train[i] = .16 * chassis * movement + .022 * wheel
+      + Math.sin(tau * 86 * t) * .014 * knock;
   }
 }
 save('train-carriage', train);
@@ -97,6 +97,6 @@ for (let i = 0; i < tunnel.length; i++) {
   const t = i / rate;
   const envelope = Math.min(1, t / .18) * Math.exp(-t * 2.6)
     * Math.min(1, (tunnel.length - i - 1) / (.12 * rate));
-  tunnel[i] = (3 * train[i] + Math.sin(tau * (52 * t - 3.1 * t * t)) * .21) * envelope;
+  tunnel[i] = (1.5 * train[i] + Math.sin(tau * (66 * t - 2.0 * t * t)) * .07) * envelope;
 }
 save('train-tunnel', tunnel);

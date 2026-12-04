@@ -869,10 +869,16 @@ func tower_scratches() -> void:
 
 func office_window() -> void:
 	if "office-window" in rules.state.seen and rules.flag("lampFound") and not rules.flag("uneaseWindow"):
-		game.dread_pulse(0.36, 0.8, 0.7, true)
-		game.note("你又在旧玻璃窗前停了一下。窗面模糊的反光里，你正用左手稳稳提着引灯的提柄——可你印象里，自己从小写字拿东西，明明一直用的是右手。", func():
+		game.talk([
+			["", "你把引灯凑近旧玻璃。反光里的手停了一下，像是比你慢了半拍。"],
+			["澪", "（左边……我刚才是用这只手提着的吗？）"],
+			["澪", "（难道是姐姐……小时候，我们也会这样挤在一扇窗前吗？）"]
+		], func():
 			rules.state.flags.uneaseWindow = true
 			game.changed())
+		return
+	if rules.flag("uneaseWindow"):
+		game.note("玻璃上只剩一团模糊的灯光。你抹去一点水气，外头的雨还在下。")
 		return
 	var cur_era := rules.active_era()
 	var mark_seen := func() -> void:
@@ -1035,28 +1041,48 @@ func pro_saya() -> void:
 	game.talk([
 		["纱夜", "澪，你的伞在我书包旁边。早上看天还好，我差点忘了还你。"],
 		["澪", "你拿着吧。回家那段路不是还没修好吗？下雨不好走。"],
-		["纱夜", "那就一块儿走。还有，我妈多做了一个饭团，你放学又没吃东西吧？"]
+		["纱夜", "那就一块儿走。还有，我妈多做了一个饭团，你放学又没吃东西吧？"],
+		["澪", "被你发现了。明天我把饭盒洗好带回来。"],
+		["纱夜", "不用急。对了，葵贴的那张地图……是你以前住的地方吧？"],
+		["澪", "嗯，雾灯町。搬来这边以前，我和姐姐住在那里。"],
+		["纱夜", "你以前说起姐姐的时候，总记得她会给你留一盏灯。别的事倒很少讲。"],
+		["澪", "很多都想不起来了。连那盏灯是什么样子，有时候也分不清是记得，还是自己想出来的。"],
+		["纱夜", "如果看地图也让你不舒服，我就跟葵说换个地方。"],
+		["澪", "没关系。你坐过来一起吃吧，饭团要散了。"]
 	], func(): finish_classmate_talk("proTalkedSaya", "pro-saya"))
 
 func pro_aoi() -> void:
 	game.talk([
 		["葵", "澪，你来得正好！我站椅子上贴照片，让值日老师看见了。他问我是不是又在练什么怪仪式。"],
 		["澪", "那你怎么说？"],
-		["葵", "我说是地理作业。他让我下周交一份。完了，你待会儿得帮我想个题目。"]
+		["葵", "我说是地理作业。他让我下周交一份。完了，你待会儿得帮我想个题目。"],
+		["澪", "就写山线电车沿途的村镇？照片已经拍了一半了。"],
+		["葵", "好主意。等等，你真的会帮我写吧？"],
+		["澪", "我只答应帮你想题目。"],
+		["葵", "那今晚请你喝饮料，再加一页怎么样？"],
+		["澪", "先把椅子放回去，值日老师又来了。"]
 	], func(): finish_classmate_talk("proTalkedAoi", "pro-aoi"))
 
 func pro_riku() -> void:
 	game.talk([
 		["陆", "对着镜头说一句放假快乐！我想给社团剪个片头，结果苍真刚才对着镜头念了一遍值日表。"],
 		["澪", "后面那张桌子还没擦。你要不要拍个前后对比？"],
-		["陆", "好吧，听出来了。镜头替我拿一下，擦完再拍。"]
+		["陆", "好吧，听出来了。镜头替我拿一下，擦完再拍。"],
+		["澪", "这台还是你上次修的那台？"],
+		["陆", "对，换了电池就能录很久。旧机器用顺手了，声音也挺好听。"],
+		["澪", "你先录一下开机声，我怕回头又被你剪成奇怪的片头。"],
+		["陆", "上回那个笑声真不是我加的，是葵在镜头外吃薯片。"]
 	], func(): finish_classmate_talk("proTalkedRiku", "pro-riku"))
 
 func pro_soma() -> void:
 	game.talk([
 		["苍真", "你借我的书在桌上。夹在里面那张纸我没动，像是你画到一半的。"],
 		["澪", "原来夹在那儿。我还以为给当废纸扔了。"],
-		["苍真", "我替你夹在原来那一页了。窗户也别急着关，陆的抹布还在外头晾着。"]
+		["苍真", "我替你夹在原来那一页了。窗户也别急着关，陆的抹布还在外头晾着。"],
+		["澪", "这本还借我几天吧。看到最后一章了。"],
+		["苍真", "没关系。地图也是我借来的，我得把它完整带回去。"],
+		["澪", "你已经在担心葵往上画东西了？"],
+		["苍真", "她拿着红笔过来的时候，我就把原图收起来了。墙上那张是复印件。"]
 	], func(): finish_classmate_talk("proTalkedSoma", "pro-soma"))
 
 func finish_classmate_talk(flag_key: String, action: String) -> void:
@@ -1075,6 +1101,9 @@ func pro_board() -> void:
 		return
 	game.talk([
 		["", "大家围到后墙的布告栏前。葵用红笔在旧地图上圈出了雾灯站，还在旁边贴了一张末班车时刻表。"],
+		["纱夜", "澪以前住在这里。她和姐姐小时候的事，有些已经记不清了，大家别一路追着问。"],
+		["葵", "啊……那你想去吗？我们也可以改天再说。"],
+		["澪", "从我记得的那时候起，就再也没回去过。我想看看那里的路和房子，也许会想起一点。"],
 		["葵", "怎么样澪，心动了吧！陆带 DV，苍真当向导，纱夜陪着你，今晚咱们五个人一起搭末班车去雾灯町探险，天亮前搭始发车回来！"],
 		["纱夜", "只要大家都紧跟着不走散，就当是暑假前最后一次试胆大会吧。澪，你愿意一起去吗？"],
 		["澪", "好啊，我也去。先说好，要是有人想回来，大家就一起回来。"]
@@ -1098,7 +1127,11 @@ func trn_saya() -> void:
 	game.talk([
 		["纱夜", "山里的夜风真凉呀……澪，你的手好冰，怎么还微微发抖？"],
 		["澪", "我坐过来一点。下车后我们也走在一起吧。"],
-		["纱夜", "嗯。有你在，我就没那么怕了。"]
+		["纱夜", "嗯。有你在，我就没那么怕了。"],
+		["澪", "其实我也有点紧张。窗外这些山，完全认不出来。"],
+		["纱夜", "认不出来也没关系。我们先看看，想回来就一起回来。"],
+		["澪", "那下车以后，你别又只顾着看葵的手机。"],
+		["纱夜", "知道了。你书包带勾到我袖子了，我先解开。"]
 	], func():
 		rules.state.flags.trnTalkedSaya = true
 		rules.add_unique(rules.state.seen, "trn-saya")
@@ -1167,7 +1200,7 @@ func play_station_0716_uncanny() -> void:
 	game.talk([
 		["", "推门回到站台时，空气里不知何时飘起了细密冰凉的雨丝。石板地面湿漉漉的，像是刚下过一场暴雨。"],
 		["葵", "咦……刚进屋那会儿外面明明只有干雾，怎么出来倒飘起细雨了？"],
-		["纱夜", "而且你们看检票口那边——刚才还死活拦着不让下山的站务员，现在神色好像缓和多了……感觉像变了个人一样。"]
+		["纱夜", "檐下还有一点干的地方。澪，先过来，袖口都湿了。"]
 	], func(): game.changed())
 
 func go_school_broadcast() -> void:
@@ -1189,8 +1222,8 @@ func go_school_broadcast() -> void:
 func st_saya() -> void:
 	if rules.active_era() == "0716":
 		game.talk([
-			["纱夜", "外头不知什么时候飘起了细雨，地上湿得像刚下过一场大雨……"],
-			["纱夜", "那个站务员刚才还板着脸赶我们走，现在居然只要验票就肯放行，真像换了个人一样。等闸门开了我们就一起下山吧。"]
+			["纱夜", "你看，灯纸沾到雨了。往我这边挪一点，屋檐还能挡住。"],
+			["纱夜", "大家的书包都在，我替你看着。等你弄清楚路，我们再一起走。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-saya")
 			game.changed())
@@ -1211,15 +1244,15 @@ func st_saya() -> void:
 func st_riku() -> void:
 	if rules.active_era() == "0716":
 		game.talk([
-			["陆", "奇怪了，我刚看镜头上怎么沾了水珠——明明刚才一滴雨都没有，怎么突然飘起小雨来了？"],
-			["陆", "管他呢，既然那位站务员突然变好说话了，验完票赶紧下山去拍老石井！"]
+			["陆", "镜头上全是小水珠。我先擦一下，你们别等我开机才往前走。"],
+			["陆", "下边好像能看见街灯。等过了闸门，我再把这一段接上。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-riku")
 			game.changed())
 	else:
 		game.talk([
 			["陆", "镜头特写——停死在 23:59 的老铁钟！这素材剪进灵异合集绝对爆火！"],
-			["陆", "看，我昨天刚换的铜挂饰，跟我的相机还挺配吧？等进了村，我想先去拍那口老石井。"]
+			["陆", "看，我昨天刚换的铜挂饰，跟我的相机还挺配吧？等进了村，先看看还有什么能拍的。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-riku")
 			game.changed())
@@ -1227,8 +1260,8 @@ func st_riku() -> void:
 func st_aoi() -> void:
 	if rules.active_era() == "0716":
 		game.talk([
-			["葵", "刚进屋点盏灯的工夫，外面怎么飘起雨丝了……而且那个站务员的态度怎么一下变了这么多？"],
-			["葵", "刚才西边长椅那边好像还晃过一道红白影子！等验完票进了村，我一定要去月见神社拍个清楚！"]
+			["葵", "长椅那边刚才是不是有人？红白两种颜色，晃了一下就没了。"],
+			["葵", "我把手机亮度开高了也看不清。澪，你提灯照一下，我就站这儿。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-aoi")
 			game.changed())
@@ -1243,8 +1276,8 @@ func st_aoi() -> void:
 func st_soma() -> void:
 	if rules.active_era() == "0716":
 		game.talk([
-			["苍真", "石板路和铁轨全是湿的，像是刚经历过一场大暴雨，现在只剩一点细雨了。"],
-			["苍真", "最古怪的是那个站务员——刚才还死活拦着门，现在却只按规矩要验 0716 的车票，感觉像变了个人一样。"]
+			["苍真", "检票口那个人现在肯收票了。刚才问路时，他只让我们离开。"],
+			["苍真", "我去问问下山的路。你们先在檐下等，石阶看着有点滑。"]
 		], func():
 			rules.add_unique(rules.state.seen, "st-soma")
 			game.changed())
@@ -1807,24 +1840,7 @@ func st_saya_depart() -> void:
 	])
 
 func save_lantern(object: Dictionary) -> void:
-	game.hud.panel("存档灯")
-	if object.has("sceneText"):
-		game.hud.paragraph(object.sceneText, GameHUD.GOLD)
-	if game.load_json(game.MANUAL_PATH) != null:
-		game.hud.paragraph("记下此刻的旅途会替换上次的手动存档。")
-	else:
-		game.hud.paragraph("要在这里记下此刻的旅途吗？")
-	game.hud.option("记下此刻的旅途", func():
-		var snapshot := rules.state.duplicate(true)
-		rules.add_unique(snapshot.seen, object.id)
-		if not game.write_json(game.MANUAL_PATH, snapshot):
-			game.hud.paragraph("保存失败，请检查可用空间后重试。")
-			return
-		rules.add_unique(rules.state.seen, object.id)
-		game.hud.close()
-		game.map.play_vfx("flame", Vector2(game.from), 1.2)
-		game.changed("已记下此刻的旅途。"))
-	game.hud.option("继续前行", game.hud.close)
+	game.show_save_menu(object)
 
 func river_saya() -> void:
 	if rules.can_end("seventeenth"):

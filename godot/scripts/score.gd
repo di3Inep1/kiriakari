@@ -52,6 +52,7 @@ var scene := Scene.TITLE
 var train_muffled := false
 var heart_active := true
 var rain_under_dialogue := false
+var dialogue_active := false
 var title_true_ending := false
 
 func _ready() -> void:
@@ -247,7 +248,7 @@ func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> vo
 			jitter = 0.07
 		"train_tunnel":
 			stream = TRAIN_TUNNEL
-			base_db = -7.0
+			base_db = -12.0
 		_:
 			stream = CHIME
 	if pitch_jitter >= 0.0:
@@ -279,7 +280,9 @@ func _process(delta: float) -> void:
 	classroom_player.volume_db = move_toward(classroom_player.volume_db, classroom_db, delta * 49.0)
 	var train_db := -60.0
 	if scene == Scene.TRAIN:
-		train_db = -60.0 if train_muffled else trim - 2.0
+		train_db = -60.0 if train_muffled else trim - 7.0
+		if dialogue_active:
+			train_db -= 4.0
 	elif scene == Scene.DEPARTURE:
 		train_db = trim - 14.0
 	train_player.volume_db = move_toward(train_player.volume_db, train_db, delta * 65.0)

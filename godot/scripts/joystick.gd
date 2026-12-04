@@ -23,7 +23,7 @@ var floating := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	origin = home()
 
 func home() -> Vector2:
@@ -41,8 +41,10 @@ func _draw() -> void:
 	var radius := size.x * .47
 	var center := origin if active else home()
 	draw_circle(center + Vector2(0, 2), radius + 3.0, Color("#040b1070"), true, -1.0, true)
-	var base_rect := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
-	draw_texture_rect(STICK_BASE, base_rect, false, Color(1, 1, 1, 0.96 if active else 0.84))
+	draw_circle(center, radius, Color("#17242edb"), true, -1.0, true)
+	draw_arc(center, radius, 0, TAU, 96, Color("#a6b7c155"), 1.0, true)
+	for axis: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(center + axis * (radius - 8), center + axis * (radius - 4), Color("#c5b38e88"), 1.0, true)
 	if direction != Vector2i.ZERO:
 		var base_angle := Vector2(direction).angle()
 		var wedge := PackedVector2Array([center])
@@ -54,8 +56,8 @@ func _draw() -> void:
 	var knob_pos := center + offset
 	var knob_r := radius * .36
 	draw_circle(knob_pos + Vector2(0, 2), knob_r * .92, Color("#03090d80"), true, -1.0, true)
-	var knob_rect := Rect2(knob_pos - Vector2.ONE * knob_r, Vector2.ONE * knob_r * 2.0)
-	draw_texture_rect(STICK_KNOB, knob_rect, false, Color(1.12, 1.08, 0.98, 1.0) if active else Color(0.94, 0.94, 0.96, 0.94))
+	draw_circle(knob_pos, knob_r, Color("#34424a") if active else Color("#24333d"), true, -1.0, true)
+	draw_arc(knob_pos, knob_r, 0, TAU, 64, Color("#ead8b4aa") if active else Color("#a6b7c166"), 1.0, true)
 
 func clear() -> void:
 	pending = Vector2i.ZERO

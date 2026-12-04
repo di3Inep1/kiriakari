@@ -52,7 +52,7 @@ func run() -> void:
 		"Returning from the ending book advances all nine title silhouettes and wraps")
 	require(game.hud.title_cast_frames == GameHUD.TITLE_CAST,
 		"The first title screen uses the everyday portraits for the four classmates")
-	require(game.profile.change("bookmark", null), "Starts the save tests without an existing manual slot")
+	require(game.profile.change("slots", PlayerProfile.empty_slots()), "Starts the save tests without an existing manual slot")
 	game.start_fresh()
 	rules = game.rules
 	await process_frame
@@ -194,7 +194,7 @@ func run() -> void:
 	game.on_action("saves")
 	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
 		require(child.text != "手动存档", "The always-available save menu cannot write a manual save")
-	require(game.load_json(game.MANUAL_PATH) == null, "Opening the save menu does not create a manual save")
+	require(game.profile.most_recent_slot() < 0, "Opening the save menu does not create a manual save")
 	game.handle_back()
 	inspect("station-clock")
 	inspect("station-sign")
@@ -475,12 +475,36 @@ func run() -> void:
 	require("井东边亮着一盏存档灯" in rules.objective(), "The nearby save point is signposted before the first blackout")
 	# Stage 2 Murder 1 (Riku): after drawing water, talk to Riku -> blackout -> swirling Fog Hunt -> find companions -> collective Present well discovery!
 	inspect("save-lantern", false)
-	press("记下此刻的旅途")
-	var fog_bookmark: Dictionary = game.load_json(game.MANUAL_PATH)
+	write_slot(0)
+	var fog_bookmark: Dictionary = game.profile.data.slots[0].state
 	require(fog_bookmark.zone == "town" and "town-save-lantern" in fog_bookmark.seen,
 		"Investigating the street lantern writes a manual save")
+	inspect("save-lantern", false)
+	write_slot(1)
+	require(game.profile.data.slots[0].state == fog_bookmark
+		and game.profile.data.slots[1].saved_at_ms > game.profile.data.slots[0].saved_at_ms,
+		"Saving slot 2 preserves slot 1 and records the new save time")
+	require("灯见街" in game.slot_caption(1) and "旧版存档" not in game.slot_caption(1),
+		"A save slot displays its map and recorded time")
+	inspect("save-lantern", false)
+	write_slot(11)
+	require(game.profile.data.slots.size() == 12 and game.profile.most_recent_slot() == 11
+		and game.profile.data.slots[0].state == fog_bookmark,
+		"The twelfth slot can be saved independently and becomes the newest save")
+	game.on_action("saves")
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		if child.get_meta("save_slot", -1) == 11:
+			require(child.icon != null, "An occupied save card includes Mio's portrait")
+	var previous_auto: Dictionary = game.profile.data.journey.duplicate(true)
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		if child.get_meta("save_slot", -1) == 1:
+			child.pressed.emit()
+			break
+	press("取消")
+	require(game.profile.data.journey == previous_auto, "Canceling a load preserves the running journey")
+	game.hud.close()
 	require("井东边亮着一盏存档灯" not in rules.objective(), "The save point hint clears after making a bookmark")
-	require(game.profile.change("bookmark", null), "Exercises the first timeout without a manual save")
+	require(game.profile.change("slots", PlayerProfile.empty_slots()), "Exercises the first timeout without a manual save")
 	inspect("town-riku")
 	require(rules.flag("rikuMissing") and rules.flag("fogTownRiku") and rules.in_fog_hunt()
 		and not rules.visible_object(object("town-riku"))
@@ -511,7 +535,7 @@ func run() -> void:
 	press("重试雾中搜寻")
 	require(rules.state.ending.is_empty() and game.from == retry_tile and rules.fog_remaining().size() == 3
 		and rules.fog_time() > 45.0, "Retry returns to the blackout with all companions still to find")
-	require(game.profile.change("bookmark", fog_bookmark), "Exercises the next timeout with a lantern save")
+	require(game.profile.save_slot(0, fog_bookmark), "Exercises the next timeout with a lantern save")
 	rules.state.fog_time = 1.0
 	game._process(2.0)
 	press("重试雾中搜寻")
@@ -519,7 +543,7 @@ func run() -> void:
 		"A lantern bookmark still allows an immediate fog retry")
 	rules.state.fog_time = 1.0
 	game._process(2.0)
-	press("读取手动存档")
+	read_saved_slot()
 	require(rules.state.player == fog_bookmark.player and not rules.in_fog_hunt() and rules.state.ending.is_empty(),
 		"After death the lantern save restores its position and story progress")
 	inspect("town-riku")
@@ -760,12 +784,12 @@ func run() -> void:
 		"Re-inspecting tower lectern after reading the intact ticket unlocks hidden 5th era (07·17) in Run 1")
 	# Verify Early Bad Ending III (nameless) directly on the clocktower core + manual save reload!
 	inspect("save-lantern", false)
-	press("记下此刻的旅途")
+	write_slot(0)
 	inspect("puzzle-tower")
 	press("打碎钟芯，结束被困住的时间")
 	drain()
 	require("nameless" in game.gallery, "Smashing the solved clocktower core triggers Early Bad Ending III (nameless)")
-	press("读取手动存档")
+	read_saved_slot()
 	require(rules.state.zone == "tower" and rules.state.ending.is_empty(), "Reloading manual save restores gameplay inside tower")
 	game.select_era_index(4)
 	require(rules.active_era() == "0717", "Selecting era index 4 tunes Guide Lantern straight to hidden 07·17 crimson dawn")
@@ -799,7 +823,7 @@ func run() -> void:
 	inspect("river-mio-lantern")
 	# Save at the in-world bridgehead stone lantern save point before stepping into the point-of-no-return!
 	inspect("river-save-lantern", false)
-	press("记下此刻的旅途")
+	write_slot(0)
 	require("river-save-lantern" in rules.state.seen and rules.can_end("seventeenth"),
 		"Bridgehead stone lantern records checkpoint and all single-run True Ending V conditions are met")
 	# Trigger Single-Run True Ending V (rear-view CG + stone stele hair-ornament epilogue)!
@@ -814,7 +838,7 @@ func run() -> void:
 		"Returning to the title from the true ending shows Saya's obscured portrait")
 	for echo in GameHUD.TITLE_CAST_ECHOES.values():
 		require(echo in game.hud.title_cast_frames, "The true ending reveals " + echo.resource_path)
-	press("读取手动存档")
+	read_saved_slot()
 	# Now bring Saya from Present station (Condition D locks out V -> enables normal bridge choice for I, II, IV)!
 	inspect("go-town")
 	game.select_era("present")
@@ -826,7 +850,7 @@ func run() -> void:
 	inspect("go-town")
 	inspect("go-river")
 	inspect("river-save-lantern", false)
-	press("记下此刻的旅途")
+	write_slot(0)
 	# Ending I (departure — since 'names' memory is not collected yet, not can_end('dawn'))
 	inspect("finale")
 	press("摇摇头，走过渡灯桥")
@@ -842,13 +866,13 @@ func run() -> void:
 	require(GameHUD.TITLE_SAYA in game.hud.title_cast_frames
 		and GameHUD.TITLE_SAYA_ECHO not in game.hud.title_cast_frames,
 		"Returning to the title after Saya escapes shows her everyday portrait")
-	press("读取手动存档")
+	read_saved_slot()
 	# Ending II (keeper — accepting the lantern at the bridgehead)
 	inspect("finale")
 	press("接过引灯，留下来守住今夜")
 	drain()
 	require("keeper" in game.gallery, "Accepting the bridgehead lantern resolves to Ending II (keeper)")
-	press("读取手动存档")
+	read_saved_slot()
 	# Collect final 'names' memory in Echo and resolve to Ending IV (dawn)!
 	game.select_era("0716")
 	inspect("names")
@@ -859,7 +883,7 @@ func run() -> void:
 	press("摇摇头，走过渡灯桥")
 	drain()
 	require("dawn" in game.gallery, "Crossing the bridge with all memories and bonds resolves to Ending IV (dawn)")
-	press("读取手动存档")
+	read_saved_slot()
 	require(game.gallery.size() == 6 and "cg-escapeWitness" in rules.state.seen and "cg-trueEnding" in rules.state.seen,
 		"All five state-driven endings are collected via in-world save points in a single run")
 	var saved: Variant = game.load_json(game.SAVE_PATH)
@@ -1015,7 +1039,7 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	game.handle_back()
 	require(not game.hud.panel_open, "Back from bag returns to gameplay")
 
-	# Gameplay back stack: CG replay -> journal -> map -> journal -> play
+	# Gameplay back stack: CG replay -> journal -> map -> profiles -> journal -> play
 	game.show_journal("memories")
 	press("重看 · 第一簇火")
 	require(game.hud.panel_open and game.hud.on_back.is_valid(), "CG replay from journal sets back target")
@@ -1024,16 +1048,22 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	game.show_map()
 	game.handle_back()
 	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from map returns to journal")
+	press("人物")
+	press("葵  ·  元气辣妹 · 怪谈摄影迷")
+	require(game.hud.on_back.is_valid(), "Character profile detail sets back target to profile list")
+	press("返回人物列表")
+	game.handle_back()
+	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from journal profiles returns to journal")
 	game.handle_back()
 	require(not game.hud.panel_open, "Back from journal closes panel")
 
 	# Gameplay back stack: play -> pause -> saves -> backup -> saves -> play
 	game.handle_back()
 	require(game.hud.panel_open, "Back during gameplay opens pause menu")
-	press("旅途存档")
+	press("读取存档")
 	press("存档备份")
 	game.handle_back()
-	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from backup returns to the save menu")
+	require(game.hud.panel_open and game.hud.on_back.is_valid(), "Back from backup returns to the save menu")
 	game.handle_back()
 	require(not game.hud.panel_open, "Back from the save menu resumes gameplay")
 
@@ -1046,6 +1076,10 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	require(game.hud.on_back.is_valid(), "Gallery sets back target to title")
 	game.handle_back()
 	require(not game.playing and not game.hud.on_back.is_valid(), "Back from gallery returns to title")
+	press("人物档案")
+	require(game.hud.on_back.is_valid(), "Title character profiles sets back target to title")
+	game.handle_back()
+	require(not game.playing and not game.hud.on_back.is_valid(), "Back from title profiles returns to title")
 	game.handle_back()
 	require(game.hud.on_back.is_valid(), "Back on title root opens quit confirmation")
 	game.handle_back()
@@ -1071,7 +1105,35 @@ func verify_recovery(saved: Dictionary) -> void:
 	require(restored is Dictionary and "qa-recovery" in restored.seen, "Repaired snapshot can be read")
 
 func verify_backup(saved: Dictionary) -> void:
-	require(game.profile.change("bookmark", saved), "Includes the manual bookmark in the player profile")
+	require(game.profile.save_slot(0, saved), "Includes the manual bookmark in the player profile")
+	require(game.profile.save_slot(1, saved), "Includes a second manual slot in the player profile")
+	var legacy := {"format": PlayerProfile.FORMAT, "version": 1, "journey": saved,
+		"bookmark": saved, "endings": ["departure"]}
+	var migrated: Dictionary = game.profile.parse_text(JSON.stringify(legacy))
+	var serialized_save: Variant = JSON.parse_string(JSON.stringify(saved))
+	var three_slots: Dictionary = game.profile.data.duplicate(true)
+	three_slots.slots.resize(3)
+	var expanded: Dictionary = game.profile.parse_text(JSON.stringify(three_slots))
+	require(expanded.slots.size() == 12 and expanded.slots[0].state == serialized_save
+		and expanded.slots[11] == null,
+		"Three-slot version 2 backups expand to twelve slots while preserving their records")
+	require(migrated.version == 2 and migrated.slots[0].state == serialized_save
+		and migrated.slots[0].saved_at_ms == 0 and migrated.slots[1] == null,
+		"Version 1 backups migrate the old bookmark to slot 1 without inventing a timestamp")
+	var malformed := migrated.duplicate(true)
+	malformed.slots[0].saved_at_ms = "invalid"
+	require(game.profile.parse_text(JSON.stringify(malformed)).is_empty(), "Rejects malformed save slot metadata")
+	var persisted := PlayerProfile.new(rules.maps)
+	require(persisted.data.slots == game.profile.parse_text(game.profile.export_text()).slots,
+		"All manual slots survive restarting the profile")
+	var current_profile: Dictionary = game.profile.data.duplicate(true)
+	require(SaveFile.write(PlayerProfile.PATH, legacy, game.profile.is_valid),
+		"Writes a version 1 profile for migration coverage")
+	var old_install := PlayerProfile.new(rules.maps)
+	require(old_install.data.version == 2 and old_install.data.slots[0].state == serialized_save
+		and old_install.data.journey == serialized_save and "departure" in old_install.data.endings,
+		"An installed version 1 profile preserves its journey, bookmark and endings on upgrade")
+	require(game.profile.save(current_profile), "Restores the current multi-slot profile after migration coverage")
 	var text: String = game.profile.export_text()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 		game.show_backup_menu()
@@ -1080,10 +1142,10 @@ func verify_backup(saved: Dictionary) -> void:
 		text = DisplayServer.clipboard_get()
 		require(not text.is_empty(), "Backup menu writes to the platform clipboard")
 	var incoming: Dictionary = game.profile.parse_text(text)
-	var serialized_save: Variant = JSON.parse_string(JSON.stringify(saved))
 	require(not incoming.is_empty() and incoming.journey == serialized_save
-		and incoming.bookmark == serialized_save and incoming.endings.size() == 6,
-		"Portable backup contains both saves and all six endings")
+		and incoming.slots[0].state == serialized_save and incoming.slots[1].state == serialized_save
+		and incoming.endings.size() == 6,
+		"Portable backup contains the automatic save, manual slots and all six endings")
 	if incoming.is_empty():
 		return
 	require(game.profile.parse_text('{"format":"something-else"}').is_empty(), "Rejects unrelated clipboard content")
@@ -1112,6 +1174,27 @@ func screenshot(name: String) -> void:
 	if image:
 		image.save_png(ProjectSettings.globalize_path("res://build/" + name + ".png"))
 
+func write_slot(index: int) -> void:
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		if child.get_meta("save_slot", -1) == index and not child.disabled:
+			child.pressed.emit()
+			press("确认存档")
+			return
+	require(false, "Missing writable save slot")
+
+func read_saved_slot() -> void:
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		if child.text == "读取最近存档":
+			child.pressed.emit()
+			return
+	press("读取存档")
+	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
+		if child.get_meta("save_slot", -1) == 0:
+			child.pressed.emit()
+			press("确认读取")
+			return
+	require(false, "Missing readable save slot")
+
 func press(text: String) -> void:
 	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
 		if (child.text == text or child.tooltip_text == text) and not child.disabled:
@@ -1120,7 +1203,7 @@ func press(text: String) -> void:
 	require(false, "Missing enabled button: " + text)
 
 func drain() -> void:
-	for count: int in range(20):
+	for count: int in range(80):
 		if not game.hud.panel_open:
 			return
 		if game.hud.dialog and game.dialogue_has_choices(game.active_dialogue[game.dialogue_at]):

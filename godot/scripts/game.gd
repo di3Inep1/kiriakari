@@ -1,11 +1,11 @@
 extends Node2D
 
 const SAVE_PATH := "user://journey.json"
-const MANUAL_PATH := "user://bookmark.json"
 const GALLERY_PATH := "user://endings.json"
 const PREF_PATH := "user://preferences.json"
-const PROFILE_FIELDS := {SAVE_PATH: "journey", MANUAL_PATH: "bookmark", GALLERY_PATH: "endings"}
+const PROFILE_FIELDS := {SAVE_PATH: "journey", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
+const REVEALED_PORTRAIT := preload("res://content/portrait-mio-revealed.png")
 const PORTRAIT_EXPRESSIONS := {
 	"worried": preload("res://content/portraits-worried.png"),
 	"startled": preload("res://content/portraits-startled.png")
@@ -147,7 +147,7 @@ func write_json(path: String, data: Variant) -> bool:
 	return false
 
 func validator_for(path: String) -> Callable:
-	if path in [SAVE_PATH, MANUAL_PATH]:
+	if path == SAVE_PATH:
 		return func(raw: Variant) -> bool: return StoryRules.new(rules.maps).restore(raw)
 	if path == GALLERY_PATH:
 		return func(raw: Variant) -> bool: return raw is Array
@@ -188,11 +188,7 @@ func show_home() -> void:
 				begin_play(false)
 			else:
 				hud.paragraph("无法读取这份存档，可以开始新的旅程。"))
-	var manual_home: Variant = load_json(MANUAL_PATH)
-	if manual_home != null:
-		hud.option("读取手动存档", func():
-			if not restore_manual_save(manual_home):
-				hud.paragraph("无法读取这份手动存档。"))
+	hud.option("读取存档", show_save_menu)
 	hud.option("踏入雾中", func():
 		if loaded == null:
 			start_fresh()
@@ -203,6 +199,7 @@ func show_home() -> void:
 			hud.option("开始新旅程", start_fresh)
 			hud.option("返回标题", show_home))
 	hud.option("结局之书", show_gallery)
+	hud.option("人物档案", func(): show_profiles(false))
 	hud.option("存档备份", show_backup_menu)
 
 func show_quit_confirm() -> void:
@@ -221,7 +218,7 @@ func show_backup_menu() -> void:
 	hud.option("复制备份", func():
 		if not save():
 			hud.paragraph("保存失败，请检查可用空间后重试。")
-		elif profile.data.journey == null and profile.data.bookmark == null and profile.data.endings.is_empty():
+		elif profile.data.journey == null and profile.most_recent_slot() < 0 and profile.data.endings.is_empty():
 			hud.paragraph("目前还没有存档或结局可备份。")
 		else:
 			DisplayServer.clipboard_set(profile.export_text())
@@ -451,6 +448,7 @@ func doorway_slide(axis: Vector2i) -> Vector2i:
 func _process(delta: float) -> void:
 	score.heart_active = playing and not app_paused and not hud.panel_open and not in_cutscene
 	score.rain_under_dialogue = playing and hud.dialog
+	score.dialogue_active = playing and hud.dialog
 	if not playing or app_paused:
 		return
 	if rules.in_fog_hunt() and rules.state.ending.is_empty() and not hud.panel_open and not in_cutscene:
@@ -794,7 +792,7 @@ func render_line() -> void:
 	if frame >= 0:
 		var expression: String = line[2] if line.size() > 2 and line[2] is String else ""
 		var sheet: Texture2D = PORTRAIT_EXPRESSIONS.get(expression, PORTRAITS)
-		portrait = MapView.cropped(sheet, 3, 4, frame % 3, floori(frame / 3.0))
+		portrait = REVEALED_PORTRAIT if frame == 9 else MapView.cropped(sheet, 3, 4, frame % 3, floori(frame / 3.0))
 	var heading := str(line[0]) if not str(line[0]).is_empty() else ("" if cinematic_dialogue else str(current_zone().name))
 	var has_choices := dialogue_has_choices(line)
 	hud.panel(heading, true, false, false, portrait, has_choices, cinematic_dialogue)
@@ -935,10 +933,13 @@ func show_journal(tab := "journey") -> void:
 	hud.panel("手记")
 	var bar := HBoxContainer.new()
 	hud.body.add_child(bar)
-	for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"]]:
+	for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"], ["profiles", "人物"]]:
 		var section: String = pair[0]
 		puzzles.key(bar, pair[1], func(): show_journal(section), tab == section)
 	match tab:
+		"profiles":
+			show_profiles(true)
+			return
 		"journey":
 			hud.paragraph(rules.objective(), GameHUD.GOLD)
 			if rules.flag("lantern"):
@@ -967,6 +968,68 @@ func show_journal(tab := "journey") -> void:
 			for key: String in StoryRules.DAWN_FLAGS:
 				hud.paragraph(("已完成 · " if rules.flag(key) else "待完成 · ") + StoryRules.DAWN_FLAGS[key])
 
+func show_profiles(from_journal: bool, selected_id := "") -> void:
+	var truth_unlocked := "seventeenth" in gallery
+	if selected_id.is_empty():
+		hud.panel("人物档案")
+		hud.on_back = (func(): show_journal("journey")) if from_journal else show_home
+		if from_journal:
+			var bar := HBoxContainer.new()
+			hud.body.add_child(bar)
+			for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"], ["profiles", "人物"]]:
+				var section: String = pair[0]
+				puzzles.key(bar, pair[1], func(): show_journal(section), section == "profiles")
+		hud.paragraph("同行伙伴与雾灯町众人的档案记录。随着调查推进，档案中会记录下更多细节。", GameHUD.GOLD)
+		for entry: Dictionary in CharacterProfiles.ENTRIES:
+			var eid: String = entry.id
+			var tag: String = entry.get("truth_tag", entry.tag) if (truth_unlocked and entry.has("truth_tag")) else entry.tag
+			var btn := hud.option("%s  ·  %s" % [entry.name, tag], func(): show_profiles(from_journal, eid))
+			btn.custom_minimum_size.y = 66
+			var slot := int(entry.slot)
+			btn.icon = MapView.cropped(PORTRAITS, 3, 4, slot % 3, floori(slot / 3.0))
+			btn.expand_icon = true
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			btn.add_theme_constant_override("icon_max_width", 48)
+			btn.add_theme_constant_override("h_separation", 14)
+		hud.option("返回手记" if from_journal else "返回标题", hud.on_back)
+		return
+	var target: Dictionary = {}
+	for entry: Dictionary in CharacterProfiles.ENTRIES:
+		if entry.id == selected_id:
+			target = entry
+			break
+	if target.is_empty():
+		show_profiles(from_journal)
+		return
+	var display_tag: String = target.get("truth_tag", target.tag) if (truth_unlocked and target.has("truth_tag")) else target.tag
+	hud.panel(target.name + " · " + display_tag)
+	hud.on_back = func(): show_profiles(from_journal)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	hud.body.add_child(row)
+	var bust_path: String = str(target.get("truth_bust", target.bust) if (truth_unlocked and target.has("truth_bust")) else target.bust)
+	var bust_tex: Texture2D = load(bust_path)
+	var pic := TextureRect.new()
+	pic.texture = bust_tex
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(180, 240)
+	row.add_child(pic)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info.add_theme_constant_override("separation", 8)
+	row.add_child(info)
+	hud.paragraph(target.bio, GameHUD.IVORY, info)
+	hud.paragraph(target.detail, GameHUD.GOLD, info)
+	if target.has("clues"):
+		for pair: Array in target.clues:
+			var clue_id: String = str(pair[0])
+			if clue_id in rules.state.clues or truth_unlocked:
+				hud.paragraph("【调查记录】" + str(pair[1]), GameHUD.IVORY, info)
+	if truth_unlocked and target.has("truth_note"):
+		hud.paragraph("【07·17 真相】" + str(target.truth_note), Color("#f2a6b0"), info)
+	hud.option("返回人物列表", hud.on_back, false, hud.footer)
+
 func show_map() -> void:
 	hud.panel("雾灯町地图")
 	hud.on_back = show_journal
@@ -991,30 +1054,70 @@ func restore_manual_save(manual_data: Variant) -> bool:
 	begin_play(false)
 	return true
 
-func show_save_menu() -> void:
-	hud.panel("旅途存档")
-	var manual: Variant = load_json(MANUAL_PATH)
-	if manual is Dictionary:
-		var zone: Dictionary = story.zones.get(manual.zone, {})
-		var era: Dictionary = StoryRules.ERA_INFO.get(manual.get("era", "present"), {})
-		hud.paragraph("上次存档 · " + str(zone.get("name", "雾灯町")) + " · " + str(era.get("short", "现世")), GameHUD.GOLD)
-	else:
-		hud.paragraph("还没有在存档灯下记下旅途。", GameHUD.GOLD)
-	hud.paragraph("调查地图上的存档灯，可以记下当前位置。")
-	hud.option("读取手动存档", func():
-		hud.panel("回到存档的时刻")
-		hud.on_back = show_save_menu
-		hud.paragraph("读取后，当前的自动存档将更新为这份进度。")
-		hud.option("读取存档", func():
-			if not restore_manual_save(manual):
-				hud.paragraph("无法读取这份存档。"))
-		hud.option("取消", show_save_menu), manual == null)
+func slot_caption(index: int) -> String:
+	var slot: Variant = profile.data.slots[index]
+	var caption := "存档 %d" % (index + 1)
+	if slot == null:
+		return caption + "  ·  空"
+	var zone: Dictionary = story.zones.get(slot.state.zone, {})
+	var era: Dictionary = StoryRules.ERA_INFO.get(slot.state.get("era", "present"), {})
+	var recorded := "旧版存档"
+	if slot.saved_at_ms > 0:
+		var local_seconds := int(slot.saved_at_ms / 1000.0) + int(Time.get_time_zone_from_system().bias) * 60
+		recorded = Time.get_datetime_string_from_unix_time(local_seconds).replace("T", " ")
+	return caption + "  ·  " + str(zone.get("name", "雾灯町")) + "  ·  " + str(era.get("short", "现世")) + "\n" + recorded
+
+func show_save_menu(save_point: Dictionary = {}) -> void:
+	hud.panel("选择存档位置" if not save_point.is_empty() else "读取存档")
+	var return_to: Callable = hud.close if playing else show_home
+	hud.on_back = return_to
+	if not save_point.is_empty():
+		hud.paragraph(str(save_point.get("sceneText", "在灯下记下此刻的旅途。")), GameHUD.GOLD)
+	for index in PlayerProfile.SLOT_COUNT:
+		var slot: Variant = profile.data.slots[index]
+		var button := hud.option(slot_caption(index), func():
+			confirm_save_slot(index, save_point), slot == null and save_point.is_empty())
+		button.custom_minimum_size.y = 76
+		if slot != null:
+			button.icon = MapView.cropped(PORTRAITS, 3, 4, 0, 0)
+			button.expand_icon = true
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			button.add_theme_constant_override("icon_max_width", 54)
+			button.add_theme_constant_override("h_separation", 16)
+		button.set_meta("save_slot", index)
 	hud.option("存档备份", show_backup_menu)
+	hud.option("返回", return_to)
+
+func confirm_save_slot(index: int, save_point: Dictionary) -> void:
+	var slot: Variant = profile.data.slots[index]
+	var writing := not save_point.is_empty()
+	var back := func(): show_save_menu(save_point)
+	hud.panel("写入存档 %d" % (index + 1) if writing else "读取存档 %d" % (index + 1))
+	hud.on_back = back
+	hud.paragraph(slot_caption(index), GameHUD.GOLD)
+	if writing:
+		hud.paragraph("将替换这个位置的存档。" if slot != null else "在这里记下当前的旅途。")
+		hud.option("确认存档", func():
+			var snapshot := rules.state.duplicate(true)
+			rules.add_unique(snapshot.seen, save_point.id)
+			if not profile.save_slot(index, snapshot):
+				hud.paragraph("保存失败，请检查可用空间后重试。")
+				return
+			rules.add_unique(rules.state.seen, save_point.id)
+			hud.close()
+			map.play_vfx("flame", Vector2(from), 1.2)
+			changed("已写入存档 %d。" % (index + 1)))
+	else:
+		hud.paragraph("读取后，自动存档将更新为这份进度。")
+		hud.option("确认读取", func():
+			if not restore_manual_save(slot.state):
+				hud.paragraph("无法读取这份存档。"))
+	hud.option("取消", back)
 
 func show_pause() -> void:
 	hud.panel("暂停")
 	hud.option("回到游戏", hud.close)
-	hud.option("旅途存档", show_save_menu)
+	hud.option("读取存档", show_save_menu)
 	hud.option("声音 · " + score.ambience_label(), func():
 		score.cycle_ambience_mode()
 		save_preferences()
@@ -1107,10 +1210,11 @@ func show_ending(id: String) -> void:
 	if id == "fog_consumed":
 		score.play_sfx("whisper", -7.0)
 	ending_text(id)
-	var manual_end: Variant = load_json(MANUAL_PATH)
-	if manual_end != null:
-		var reload_button := hud.option("读取手动存档", func():
-			restore_manual_save(manual_end))
+	var latest_slot := profile.most_recent_slot()
+	if latest_slot >= 0:
+		var reload_button := hud.option("读取最近存档", func():
+			restore_manual_save(profile.data.slots[latest_slot].state))
+		hud.option("选择存档", show_save_menu)
 		if id in ["fog_consumed", "nameless"]:
 			reload_button.grab_focus()
 	if id == "fog_consumed":
@@ -1120,7 +1224,7 @@ func show_ending(id: String) -> void:
 			rules.state.player = rules.state.fog_origin.duplicate()
 			rules.reset_fog_search()
 			begin_play(false))
-		if manual_end == null:
+		if latest_slot < 0:
 			retry_button.grab_focus()
 	hud.option("返回标题", show_home)
 
