@@ -205,10 +205,17 @@ func run() -> void:
 	require(not game.map.markers.has("old-lantern"), "Collecting the lamp clears its world marker")
 	require(game.actions.display_name(object("old-lantern")) == "已经取空的引灯柜",
 		"Collected lantern cabinet updates its display name")
+	require(rules.has("guideLamp") and rules.has("lockerKey") and not rules.flag("lantern"),
+		"Lantern cabinet provides both the unlit guide lamp and the maintenance shed key")
+	inspect("office-window")
+	require(not rules.flag("uneaseWindow"), "First office window inspection shows eerie mist without triggering left-hand unease")
+	inspect("office-window")
+	require(rules.flag("uneaseWindow"), "Second office window inspection quietly records left-hand unease #1")
 	inspect("office-route")
 	inspect("office-empty-shelf")
 	inspect("go-station")
-	require(rules.has("guideLamp") and not rules.flag("lantern"), "The lamp starts unlit")
+	require(is_equal_approx(float(game.map.atmosphere.get_shader_parameter("storm")), 0.0),
+		"Present outdoor station has still dry mist without rainfall")
 	inspect("ren")
 	# Enter the new indoor track maintenance shed on the east end of the station platform!
 	inspect("go-station-shed")
@@ -277,11 +284,13 @@ func run() -> void:
 		"In 07·16 station-shed, parcel stays hidden while the storm note foreshadows 07·15")
 	inspect("shed-crate-0716")
 	inspect("go-station")
+	require("station-0716-uncanny" in rules.state.seen,
+		"Stepping out onto the 07·16 platform triggers the companions' reaction to the lingering drizzle and Ren's calm shift")
 	inspect("date")
-	# 07·16 Ren punches the 0716 cardboard ticket, solves "station", and opens the south ticket gate in 07·16!
+	# 07·16 Ren punches the 0716 cardboard ticket, returns the punched stub, solves "station", and opens the south ticket gate in 07·16!
 	inspect("ren")
-	require("station" in rules.state.solved and not rules.has("ticket0716"),
-		"07·16 Ren punches the 0716 ticket, consumes it, and solves station")
+	require("station" in rules.state.solved and rules.has("ticket0716") and rules.flag("ticketPunched"),
+		"07·16 Ren punches the 0716 ticket, returns the punched stub, and solves station")
 	require(rules.is_open("station", Vector2i(23, 13)),
 		"South ticket gate [23,13] opens in 07·16 once Ren punches the ticket")
 	require(game.actions.display_name(object("station-gate")) == "已打开的检票闸门",
@@ -535,6 +544,11 @@ func run() -> void:
 	inspect("go-school-classroom")
 	inspect("cls-shiori-desk")
 	require(rules.flag("checkedClassroom"), "Inspecting Shiori's desk records the mandatory classroom check")
+	inspect("cls-mio-desk")
+	require(not rules.flag("uneaseDesk"), "First Mio desk inspection shows right-side pencil groove without unease")
+	inspect("cls-mio-desk")
+	require(rules.flag("uneaseDesk") and rules.has_all_unease(),
+		"Second Mio desk inspection quietly records left-hand unease #2 (completing 2/2)")
 	inspect("go-school-corridor")
 	inspect("go-school-infirmary")
 	inspect("inf-records")
@@ -636,22 +650,29 @@ func run() -> void:
 	await screenshot("tower-mechanism")
 	press("确认")
 	drain()
-	# Stage 3 Hidden 07·17 Era Unlock at clocktower lectern!
-	require(not rules.can_unlock_0717(), "The hidden date stays sealed on the first visit even with all evidence")
+	# Single-Run Hidden 07·17 Era Unlock via intact 07·15 ticket + clocktower lectern!
+	require(not rules.can_unlock_0717(), "Hidden 07·17 stays sealed before inspecting the intact pre-punch ticket")
 	inspect("clockMarks")
-	require("0717" not in rules.available_eras(), "First inspection does not reveal the hidden date")
-	inspect("go-river")
-	inspect("finale")
-	press("牵起纱夜的手，登上始发列车")
+	require("0717" not in rules.available_eras(), "Lectern alone does not reveal 07·17 before reading the intact ticket corner")
+	# Switch to 07·15 (before Ren punched the ticket on 07·16) and inspect the intact ticket corner in the bag!
+	game.select_era("0715")
+	game.show_item("ticket0716")
+	press("细看票角")
 	drain()
-	require(rules.flag("noticedTicketTime") and rules.can_unlock_0717() and "departure" in game.gallery,
-		"The ordinary ending's ticket prompts a return to the lectern")
-	press("回去核对车票")
-	inspect("go-tower")
+	require(rules.flag("noticedTicketTime") and rules.can_unlock_0717(),
+		"Inspecting the intact 0716 ticket in 07·15 reveals the clipped-off 07·17 00:15 note in a single run")
 	inspect("clockMarks")
 	require("0717" in rules.available_eras() and game.hud.era_row.get_child_count() == 5
 		and "towerLockEvidence" in rules.state.clues,
-		"Re-inspecting tower lectern after solving clockwork unlocks hidden 5th era (07·17)")
+		"Re-inspecting tower lectern after reading the intact ticket unlocks hidden 5th era (07·17) in Run 1")
+	# Verify Early Bad Ending III (nameless) directly on the clocktower core + manual save reload!
+	require(game.write_json(game.MANUAL_PATH, rules.state), "Saves manual checkpoint before testing clock-core destruction")
+	inspect("puzzle-tower")
+	press("打碎钟芯，结束被困住的时间")
+	drain()
+	require("nameless" in game.gallery, "Smashing the solved clocktower core triggers Early Bad Ending III (nameless)")
+	press("读取手动存档")
+	require(rules.state.zone == "tower" and rules.state.ending.is_empty(), "Reloading manual save restores gameplay inside tower")
 	game.select_era_index(4)
 	require(rules.active_era() == "0717", "Selecting era index 4 tunes Guide Lantern straight to hidden 07·17 crimson dawn")
 	# Investigate 07·17 Archive Side-B recording & 07·17 Station Ren confession!
@@ -666,6 +687,13 @@ func run() -> void:
 	require(rules.flag("renConfessed") and "renTruth" in rules.state.clues
 		and "cg-renConfession" in rules.state.seen,
 		"Confronting Ren in 07·17 plays Ren confession CG and triggers his 7-year confession")
+	# Verify Condition D: Saya waits in Present station, but declining to bring her preserves lone-bridge True Ending V!
+	game.select_era("present")
+	require(rules.visible_object(object("st-saya-depart")), "Post-tower Saya waits at the Present station platform")
+	inspect("st-saya-depart")
+	press("我还有点事想先去确认")
+	require(not rules.flag("sayaJoinedAtStation"), "Declining to bring Saya keeps protagonist alone for True Ending V")
+	game.select_era("0716")
 	inspect("go-town")
 	inspect("go-river")
 	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
@@ -673,26 +701,57 @@ func run() -> void:
 	require(game.map.world.has_node("WaterShimmer"), "River loads the tile-masked water effect")
 	game._process(.35)
 	await screenshot("river")
-	inspect("river-saya")
-	press("先去桥头看看栞")
-	drain()
 	inspect("river-white-lamp")
 	inspect("river-mio-lantern")
+	# Save at the in-world bridgehead stone lantern save point before stepping into the point-of-no-return!
+	inspect("river-save-lantern", false)
+	press("记下此刻的旅途")
+	require("river-save-lantern" in rules.state.seen and rules.can_end("seventeenth"),
+		"Bridgehead stone lantern records checkpoint and all single-run True Ending V conditions are met")
+	# Trigger Single-Run True Ending V (rear-view CG + stone stele hair-ornament epilogue)!
+	inspect("finale")
+	require("seventeenth" in game.gallery and "cg-trueEnding" in rules.state.seen
+		and rules.flag("sayaSilenced") and StoryRules.cell(rules.state.player) == Vector2i(18, 5),
+		"Single-run True Ending V plays rear-view CG and places Saya's hair ornament before the stone stele")
+	press("读取手动存档")
+	# Now bring Saya from Present station (Condition D locks out V -> enables normal bridge choice for I, II, IV)!
+	inspect("go-town")
+	game.select_era("present")
+	inspect("go-station")
+	inspect("st-saya-depart")
+	press("好，我和你一起走")
+	require(rules.flag("sayaJoinedAtStation") and not rules.can_end("seventeenth"),
+		"Bringing Saya along from Present station locks out lone-bridge True Ending V")
+	inspect("go-town")
+	inspect("go-river")
+	inspect("river-save-lantern", false)
+	press("记下此刻的旅途")
+	# Ending I (departure — since 'names' memory is not collected yet, not can_end('dawn'))
+	inspect("finale")
+	press("摇摇头，走过渡灯桥")
+	drain()
+	require("departure" in game.gallery and "cg-escapeWitness" in rules.state.seen,
+		"Crossing the bridge before all memories are gathered resolves to Ending I (departure)")
+	press("读取手动存档")
+	# Ending II (keeper — accepting the lantern at the bridgehead)
+	inspect("finale")
+	press("接过引灯，留下来守住今夜")
+	drain()
+	require("keeper" in game.gallery, "Accepting the bridgehead lantern resolves to Ending II (keeper)")
+	press("读取手动存档")
+	# Collect final 'names' memory in Echo and resolve to Ending IV (dawn)!
+	game.select_era("0716")
 	inspect("names")
 	inspect("river-mio-lantern")
+	require(rules.missing_for_dawn().is_empty() and rules.can_end("dawn"),
+		"All four memories and three promises are complete for Ending IV (dawn)")
 	inspect("finale")
-	require(rules.missing_for_dawn().is_empty() and rules.can_end("seventeenth"),
-		"All four memories, three promises, and hidden 07·17 true ending are reachable")
-	for choice: String in [
-		"接过引灯，留下来守住今夜",
-		"打碎钟芯，结束被困住的时间", "叫出她的名字，让所有灯一起渡河",
-		"撕开时之茧，面对 07·17 的真相"
-	]:
-		press(choice)
-		drain()
-		press("回到最后的选择")
+	press("摇摇头，走过渡灯桥")
+	drain()
+	require("dawn" in game.gallery, "Crossing the bridge with all memories and bonds resolves to Ending IV (dawn)")
+	press("读取手动存档")
 	require(game.gallery.size() == 5 and "cg-escapeWitness" in rules.state.seen and "cg-trueEnding" in rules.state.seen,
-		"All five endings (including True Ending V cutscene + CGs) can be collected and rewound")
+		"All five state-driven endings are collected via in-world save points in a single run")
 	var saved: Variant = game.load_json(game.SAVE_PATH)
 	var reloaded := StoryRules.new(rules.maps)
 	require(reloaded.restore(saved) and reloaded.state.solved == StoryRules.PUZZLES, "Autosave restores chapter progression")

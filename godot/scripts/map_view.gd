@@ -857,7 +857,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		previous_era = cur_era
 		reveal = 0.0 if reduced_motion else 1.0
 	var target_tint := PRESENT
-	var target_storm := 0.72
+	var target_storm := 0.0
 	var target_veil := Vector3(0.18, 0.123, 0.066)
 	var target_wave := Vector3(0.48, 0.82, 0.94)
 	if current_zone_id == "prologue-school":
@@ -871,7 +871,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	match cur_era:
 		"0716":
 			target_tint = ECHO_0716
-			target_storm = 1.38
+			target_storm = 0.62
 			target_veil = Vector3(0.19, 0.115, 0.062)
 			target_wave = Vector3(0.95, 0.66, 0.34)
 		"0715":

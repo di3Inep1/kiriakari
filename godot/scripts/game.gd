@@ -26,14 +26,14 @@ const CG := {
 	"broadcastSeal": ["红灯未熄的密室", "cg-broadcast-seal", "调音台的红灯还亮着。碎眼镜就在灯下。"],
 	"renConfession": ["七年的缄默", "cg-ren-confession", "绯灰晨雾下，莲死死攥紧冰冷的检票钳，终于说出了那句压在心底七年的真相。"],
 	"escapeWitness": ["幸存者的证词", "cg-escape-witness", "纱夜靠在你肩上。直到列车开动，她才松了一口气。"],
-	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "「别回头，纱夜。这一晚的秘密，就永远留在这里吧。」"]
+	"trueEnding": ["时之茧 · 破茧", "cg-true-ending", "薄雾尽头的长桥上，你背着手，从容跟上了她的脚步。"]
 }
 const LOCKS := [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP]
 const KEYS := [KEY_S, KEY_A, KEY_D, KEY_W]
 const ARROWS := [KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_UP]
 const BAG_DESCRIPTIONS := {
 	"guideLamp": "姐姐留下的引灯。点亮后，可以照见小镇的旧事。",
-	"lockerKey": "莲借出的黄铜钥匙。钥匙柄上刻着「保线」。",
+	"lockerKey": "从站房矮柜铜钩上取下的黄铜小钥匙，柄上刻着「保线」。",
 	"dryMatches": "油纸包里还有干燥的火柴，可以点燃引灯。",
 	"redThread": "线细而结实，和婆婆纸灯上松开的那一截是同一种红色。",
 	"waterJar": "从街南石井提上来的清水。小罐一晃，能听见水响。",
@@ -174,6 +174,13 @@ func show_home() -> void:
 				begin_play(false)
 			else:
 				hud.paragraph("无法读取这份存档，可以开始新的旅程。"))
+	var manual_home: Variant = load_json(MANUAL_PATH)
+	if manual_home != null:
+		hud.option("读取手动存档", func():
+			if rules.restore(manual_home):
+				begin_play(false)
+			else:
+				hud.paragraph("无法读取这份手动存档。"))
 	hud.option("踏入雾中", func():
 		if loaded == null:
 			start_fresh()
@@ -641,7 +648,9 @@ func change_zone(id: String) -> void:
 	map.begin_arrival()
 	map.update_view(Vector2(from), facing, -1.0, rules, 0.0)
 	var arrival_key := "arrival-" + id
-	if ARRIVAL_STORIES.has(id) and arrival_key not in rules.state.seen:
+	if id == "station" and previous_id in ["station-shed", "station-office"] and rules.active_era() == "0716" and "station" not in rules.state.solved and "station-0716-uncanny" not in rules.state.seen:
+		actions.play_station_0716_uncanny()
+	elif ARRIVAL_STORIES.has(id) and arrival_key not in rules.state.seen:
 		talk([["澪", ARRIVAL_STORIES[id]]], func():
 			rules.add_unique(rules.state.seen, arrival_key)
 			save())
@@ -807,12 +816,25 @@ func show_bag() -> void:
 		var detail: String = BAG_CAPTIONS[index]
 		if item == "guideLamp":
 			detail += " · " + ("已点亮" if rules.flag("lantern") else "熄灭")
+		elif item == "ticket0716" and rules.flag("ticketPunched"):
+			detail += " · " + ("完好" if rules.active_era() in ["0715", "0712"] else "已剪角")
 		hud.item_slot(grid, detail, item_art(index), func(): show_item(item))
 	if rules.flag("shelteredFlame"):
 		hud.paragraph("学会护火 · 在屋外试火后，独自于室内点亮引灯。", GameHUD.GOLD)
 
 func show_item(id: String) -> void:
-	hud.panel(StoryRules.ITEMS[id], false, true, true)
+	var item_title: String = StoryRules.ITEMS[id]
+	var item_desc: String = BAG_DESCRIPTIONS[id]
+	var intact_pre_punch := false
+	if id == "ticket0716" and rules.flag("ticketPunched"):
+		if rules.active_era() in ["0715", "0712"]:
+			intact_pre_punch = true
+			item_title = "尚未检票的 0716 车票"
+			item_desc = "在七月十六日检票之前的夜色里，这张车票右下角的缺口竟完好如初。原本被剪掉的那一角背面，似乎有一行极淡的铅笔小字。"
+		else:
+			item_title = "剪过角的 0716 票根"
+			item_desc = "右下角被检票钳剪掉了一块缺口。翻到背面时，缺口边缘残留着半个模糊的铅笔字迹，可惜关键的部分已经被剪掉了。"
+	hud.panel(item_title, false, true, true)
 	hud.on_back = show_bag
 	var icon: int = StoryRules.ITEMS.keys().find(id)
 	var row := HBoxContainer.new()
@@ -825,14 +847,19 @@ func show_item(id: String) -> void:
 	picture.texture = item_art(icon)
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	art.add_child(picture)
-	var detail := GameHUD.text_label(BAG_DESCRIPTIONS[id])
+	var detail := GameHUD.text_label(item_desc)
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(detail)
 	hud.option("返回背包", show_bag, false, hud.footer)
-	hud.option("使用", func():
-		hud.close()
-		actions.use_item(id), false, hud.footer)
+	if intact_pre_punch:
+		hud.option("细看票角", func():
+			hud.close()
+			actions.inspect_intact_ticket(), false, hud.footer)
+	else:
+		hud.option("使用", func():
+			hud.close()
+			actions.use_item(id), false, hud.footer)
 
 func item_art(index: int) -> AtlasTexture:
 	return MapView.cropped(load("res://content/item-icons-48.png"), 4, 3, index % 4, floori(index / 4.0))
@@ -921,90 +948,68 @@ func show_pause() -> void:
 
 func finale() -> void:
 	if rules.can_end("seventeenth"):
-		talk([
-			["栞", "第十三声钟响了。可你手里握着的，早已不再是当年那个妹妹的秘密了。"],
-			["", "绯红晨雾在桥面缓缓停滞。身后传来纱夜急促而发颤的脚步声——这一晚的「时之茧」，该在天亮前收口了。"]
-		], show_choices)
-	else:
-		talk([["栞", "第十三声钟响起的时候，这个夜晚就要结束了。\n澪，你想把明天，留成什么样子？"]], show_choices)
+		play_true_ending_cutscene()
+		return
+	talk([
+		["", "第十三声钟响越过漆黑的河面。桥头那道红白身影静静伫立在晨雾边缘，朝你轻轻递出了手中的旧引灯。"],
+		["", "灯火在微风里轻轻摇晃。只要伸手接过它，今夜就会永远停在 23:59；若不接过，长桥尽头便是天亮后的站台。", [
+			["摇摇头，走过渡灯桥", func(): resolve_bridge_crossing()],
+			["接过引灯，留下来守住今夜", func(): show_ending("keeper")]
+		]]
+	])
 
-func show_choices() -> void:
-	hud.panel("天亮以前的选择")
-	for pair: Array in [
-		["departure", "牵起纱夜的手，登上始发列车"],
-		["keeper", "接过引灯，留下来守住今夜"],
-		["nameless", "打碎钟芯，结束被困住的时间"],
-		["dawn", "叫出她的名字，让所有灯一起渡河"],
-		["seventeenth", "撕开时之茧，面对 07·17 的真相"]
-	]:
-		var id: String = pair[0]
-		if id == "seventeenth" and not rules.can_end(id):
-			continue
-		hud.option(pair[1], func():
-			if id == "departure":
-				show_cg("escapeWitness", func(): show_ending("departure"))
-			elif id == "seventeenth":
-				play_true_ending_cutscene()
-			else:
-				show_ending(id), not rules.can_end(id))
-	var missing_dawn := rules.missing_for_dawn()
-	if not missing_dawn.is_empty():
-		hud.paragraph("还有些回忆和约定没有找齐。\n" + "\n".join(missing_dawn), GameHUD.GOLD)
+func resolve_bridge_crossing() -> void:
+	if rules.can_end("dawn"):
+		show_ending("dawn")
+	else:
+		show_cg("escapeWitness", func(): show_ending("departure"))
 
 func play_true_ending_cutscene() -> void:
-	var scissors_line := "左手衣袖轻轻一沉，一柄冰凉锋利的医用长剪无声滑入掌心——保健室药柜托盘里「不知何时不见了」的那把长剪，原来一直安静地躺在我自己的袖口里。" if rules.flag("tookScissors") else "左手衣袖轻轻一沉，一柄早已从旧校保健室取出的医用长剪无声滑入掌心，泛起一抹冷白寒光。"
 	var lines := [
-		["纱夜", "澪！我一直在整理刚才捡到的碎纸和苍真留下的线索……你听我说，这里根本没有什么吃人的红白巫女！"],
-		["纱夜", "井里的挂饰、落石下的手机，还有广播室的门……我想起了葵拍的那段录像。那个人一直在叫我们快走。"],
-		["纱夜", "澪，这一切好像都是人为，我们快离开这里报警吧！"],
-		["", "纱夜脸色惨白、眼眶通红，声音抖得几乎不成调。她急切地转身朝薄雾尽头的桥口迈出几步，又慌张回头向你伸出手，催促你快点跟上逃离这里——浑然不觉自己的后背已毫无防备。"],
-		["", "……风声、水声、远处残余的钟鸣，在这一秒骤然死寂。"],
-		["", "记忆如倒转的胶片轰然倒卷——站房里左手划燃火柴的瞬间，七年前被哄骗换上巫女服、在铁栓外绝望拍门的妹妹，还有今晚枯井、南巷与广播室里一次次清醒而冰冷的转身。"],
-		["「栞」", "……真是的，纱夜。明明只要像以前一样乖乖相信鬼怪传说，你就能作为最完美的幸存者证人，陪我一起走出这座山村了。"],
-		["「栞」", "可惜啊——你太聪明了，也靠得太近了。七年前好不容易才替自己织好的这只「时之茧」，怎么能让你带去警局拆穿呢？"],
-		["", scissors_line],
-		["「栞」", "别回头，纱夜。这一晚的秘密，就和真正死在七年前的「澪」一起，永远留在雾灯町吧。"]
+		["纱夜", "澪……你总算来了。我刚才把一路捡到的碎纸和苍真留下的线索全对了一遍，手一直在抖……"],
+		["纱夜", "井里的挂饰、落石底下的手机、从外面钉死的广播室……还有葵拍到的那段录像，那道红白影子明明一直在叫我们快走！"],
+		["纱夜", "这里根本没有什么吃人的鬼怪，是有人把大家都留在了这儿……澪，趁现在雾散了，我们快走过这座桥去报警吧！"],
+		["", "纱夜声音发颤，说完便匆匆转过身，低着头朝薄雾尽头的桥口急步走去。"],
+		["", "四周的水声与风声忽然安静下来。你没有出声应答，只是将双手自然背到身后——左手腕的编织表带下，冰凉的医用长剪正安静地贴在掌心，从容地快步跟上了她的背影。"]
 	]
 	var on_line := func(idx: int) -> void:
-		if idx == 4:
+		if idx == 3:
+			score.set_duck(0.85)
+		elif idx == 4:
 			score.set_duck(1.0)
 			score.play_sfx("whisper")
-			map.set_dread(0.88, instant_cinematics())
-			map.pulse_shake(2.2)
-		elif idx == 5:
-			score.play_sfx("era")
-			map.play_vfx("ring", Vector2(from), 1.85, Color(0.96, 0.36, 0.44, 1.0))
-		elif idx == 6:
-			score.play_sfx("tick")
-			map.set_dread(0.95, instant_cinematics())
-		elif idx == 8:
-			score.play_sfx("whisper")
-			map.pulse_shake(1.8)
+			map.set_dread(0.82, instant_cinematics())
 	talk(lines, func():
 		score.set_duck(0.0)
 		map.set_dread(0.0, instant_cinematics())
-		show_cg("trueEnding", func(): show_ending("seventeenth")), on_line, true)
+		show_cg("trueEnding", func():
+			flash_blackout(0.95, func():
+				rules.state.flags.sayaSilenced = true
+				rules.state.player = [18, 5]
+				rules.state.facing = 3
+				reposition()
+				refresh()
+				map.update_view(Vector2(from), facing, -1.0, rules, 0.0), func():
+				map.play_vfx("ring", Vector2(18, 4), 1.4, Color(0.82, 0.90, 1.0, 0.78))
+				talk([
+					["", "不知过了多久，河面只剩下纸流灯擦过石桥墩的轻响。"],
+					["", "你独自站在桥畔那座刻着姓名的石碑前，弯下腰，将一枚灰青色的发饰轻轻放在冰凉的石座上。"],
+					["", "天边泛起一点清冷的晨白。你理了理左手腕上的深色编织表带，转身朝始发列车停靠的站台走去。"]
+				], func(): show_ending("seventeenth"), Callable(), true))), on_line, true)
 
 func show_ending(id: String) -> void:
 	if not rules.can_end(id):
 		return
 	rules.state.ending = id
-	if id == "departure":
-		rules.state.flags.noticedTicketTime = true
 	score.cue()
 	rules.add_unique(gallery, id)
 	save()
 	ending_text(id)
-	if id == "departure" and "0717" not in rules.available_eras():
-		hud.option("回去核对车票", func():
-			rules.state.ending = ""
-			save()
-			hud.close()
-			refresh())
-	hud.option("回到最后的选择", func():
-		rules.state.ending = ""
-		save()
-		show_choices())
+	var manual_end: Variant = load_json(MANUAL_PATH)
+	if manual_end != null:
+		hud.option("读取手动存档", func():
+			if rules.restore(manual_end):
+				begin_play(false))
 	hud.option("返回标题", show_home)
 
 func ending_text(id: String) -> void:

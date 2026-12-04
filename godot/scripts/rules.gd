@@ -4,11 +4,11 @@ extends RefCounted
 const PUZZLES := ["station", "shrine", "archive", "tower"]
 const ERAS := ["present", "0716", "0715", "0712", "0717"]
 const ERA_INFO := {
-	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的雾夜。一切归于沉寂，南巷已被当年的山石封死。"},
-	"0716": {"short": "07·16", "label": "07·16 · 祭典暴雨夜", "desc": "七月十六日暴雨倾盆的祭典之夜。山石滚落截断南巷，残影与旧字在雨雾中浮现。"},
+	"present": {"short": "现世", "label": "现世 · 七年后", "desc": "时钟停在 23:59 的干冷雾夜。四周死寂无雨，南巷早已被山石封死。"},
+	"0716": {"short": "07·16", "label": "07·16 · 祭典雨夜", "desc": "七月十六日暴雨初歇的深夜。细雨仍在飘落，山石滑坡已封断南巷，石井里的水也涨到了井沿。"},
 	"0715": {"short": "07·15", "label": "07·15 · 祭典前夜", "desc": "七月十五日，灯见祭的前一晚。风还是暖的，雨还没有下。"},
 	"0712": {"short": "07·12", "label": "07·12 · 初夏月夜", "desc": "七月十二日，暴雨前第四晚。月色清透、夜樱飘落，旧闸异变最初的源头。"},
-	"0717": {"short": "07·17", "label": "07·17 · 被抹去的凌晨", "desc": "七月十七日凌晨 00:15。暴雨骤歇、绯雾停滞，怪谈表象褪尽后露出的人为真相。"}
+	"0717": {"short": "07·17", "label": "07·17 · 被抹去的凌晨", "desc": "七月十七日凌晨 00:15。细雨彻底停歇、绯雾停滞，怪谈表象褪尽后露出的人为真相。"}
 }
 const ARCHIVE_GRID := [
 	"BBMPM",
@@ -138,6 +138,10 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 		var blocked := false
 		if gate.has("untilSolved") and str(gate.untilSolved) in state.solved:
 			blocked = false
+		elif gate.has("requiresSolved"):
+			blocked = (str(gate.requiresSolved) in state.solved
+				and (not gate.has("eras") or check_era in gate.eras)
+				and (not gate.has("untilFlag") or not flag(str(gate.untilFlag))))
 		elif gate.has("eras"):
 			blocked = check_era in gate.eras
 		elif gate.has("phase"):
@@ -362,6 +366,9 @@ func missing_for_0717() -> Array[String]:
 		missing.append("在 07·12 旧校书库索引柜找到借阅卡")
 	return missing
 
+func has_all_unease() -> bool:
+	return flag("uneaseWindow") and flag("uneaseDesk")
+
 func can_unlock_0717() -> bool:
 	return flag("noticedTicketTime") and missing_for_0717().is_empty()
 
@@ -381,7 +388,7 @@ func can_end(id: String) -> bool:
 	if id == "dawn":
 		return missing_for_dawn().is_empty()
 	if id == "seventeenth":
-		return missing_for_seventeenth().is_empty()
+		return missing_for_seventeenth().is_empty() and has_all_unease() and not flag("sayaJoinedAtStation")
 	return true
 
 func classmates_to_talk_to() -> PackedStringArray:
@@ -489,8 +496,12 @@ func restore(raw: Variant) -> bool:
 		add_item("routeCard")
 	if flag("threadTaken") and not flag("helpedNagi"):
 		add_item("redThread")
-	if flag("ticketFound") and "station" not in state.solved:
+	if flag("keyFound"):
+		add_item("lockerKey")
+	if flag("ticketFound"):
 		add_item("ticket0716")
+	if "station" in state.solved:
+		state.flags.ticketPunched = true
 	if flag("bucketFound") and not flag("waterDrawn") and not has("waterJar") and not has("ricePaste") and not flag("helpedNagi"):
 		add_item("wellBucket")
 	if not can_visit(state.zone):
