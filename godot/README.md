@@ -1,6 +1,6 @@
 # 雾灯町：时之茧
 
-Godot 4.7.2 + GDScript 原生版，支持 Windows 和 Android 横屏离线游玩。2026-12-04 本地 Windows x64 试玩包位于 `build/windows/Kiriakari-Windows-x64-Art-Continuity.zip`，解压后运行 `Kiriakari.exe`。
+Godot 4.7.2 + GDScript 原生版，支持 Windows 和 Android 横屏离线游玩。2026-12-04 本地 Windows x64 试玩包位于 `build/windows/Kiriakari-Windows-x64-Aoi-Unified.zip`，解压后运行 `Kiriakari.exe`。
 
 开发进展见 [项目总览（含剧透）](../docs/COCOON-PROJECT-SUMMARY.md)。本地试玩验证见 [QA](../docs/QA.md)。
 

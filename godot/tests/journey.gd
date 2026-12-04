@@ -81,6 +81,13 @@ func run() -> void:
 	require(game.hud.dialog and long_dialogue_scroll.scroll_vertical > 0,
 		"Continue scrolls unread dialogue before advancing")
 	drain()
+	for expression: String in ["", "worried", "startled"]:
+		game.talk([["葵", "澪，你来得正好！", expression]])
+		var uses_new_portrait := false
+		for avatar: TextureRect in game.hud.overlay.find_children("*", "TextureRect", true, false):
+			uses_new_portrait = uses_new_portrait or avatar.texture == game.AOI_PORTRAITS[expression]
+		require(uses_new_portrait, "Aoi dialogue uses her independent portrait for expression: " + expression)
+		drain()
 	# Verify full playable Prologue: sunset classroom -> midnight commuter train -> misty Kiriakari station!
 	require(rules.state.zone == "prologue-school" and game.map.actors.size() == 4,
 		"New game starts in prologue-school with all 4 classmates visible")
@@ -1049,6 +1056,9 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	game.handle_back()
 	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from map returns to journal")
 	press("人物")
+	for button: Button in game.hud.overlay.find_children("*", "Button", true, false):
+		if button.text.begins_with("葵  ·"):
+			require(button.icon == game.AOI_PORTRAITS[""], "The character archive uses Aoi's new portrait instead of the old atlas")
 	press("葵  ·  元气辣妹 · 怪谈摄影迷")
 	require(game.hud.on_back.is_valid(), "Character profile detail sets back target to profile list")
 	press("返回人物列表")

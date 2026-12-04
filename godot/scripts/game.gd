@@ -10,6 +10,11 @@ const PORTRAIT_EXPRESSIONS := {
 	"worried": preload("res://content/portraits-worried.png"),
 	"startled": preload("res://content/portraits-startled.png")
 }
+const AOI_PORTRAITS := {
+	"": preload("res://content/portrait-aoi.png"),
+	"worried": preload("res://content/portrait-aoi-worried.png"),
+	"startled": preload("res://content/portrait-aoi-startled.png")
+}
 const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", "纱夜", "葵", "「栞」"]
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
@@ -785,14 +790,21 @@ func talk(lines: Array, after := Callable(), on_line := Callable(), cinematic :=
 static func dialogue_has_choices(line: Array) -> bool:
 	return line.size() > 2 and line[2] is Array
 
+static func character_portrait(frame: int, expression := "") -> Texture2D:
+	if frame < 0 or frame >= SPEAKERS.size():
+		return null
+	if frame == 8:
+		return AOI_PORTRAITS.get(expression, AOI_PORTRAITS[""])
+	if frame == 9:
+		return REVEALED_PORTRAIT
+	var sheet: Texture2D = PORTRAIT_EXPRESSIONS.get(expression, PORTRAITS)
+	return MapView.cropped(sheet, 3, 4, frame % 3, floori(frame / 3.0))
+
 func render_line() -> void:
 	var line: Array = active_dialogue[dialogue_at]
 	var frame := SPEAKERS.find(line[0])
-	var portrait: Texture2D
-	if frame >= 0:
-		var expression: String = line[2] if line.size() > 2 and line[2] is String else ""
-		var sheet: Texture2D = PORTRAIT_EXPRESSIONS.get(expression, PORTRAITS)
-		portrait = REVEALED_PORTRAIT if frame == 9 else MapView.cropped(sheet, 3, 4, frame % 3, floori(frame / 3.0))
+	var expression: String = line[2] if line.size() > 2 and line[2] is String else ""
+	var portrait := character_portrait(frame, expression)
 	var heading := str(line[0]) if not str(line[0]).is_empty() else ("" if cinematic_dialogue else str(current_zone().name))
 	var has_choices := dialogue_has_choices(line)
 	hud.panel(heading, true, false, false, portrait, has_choices, cinematic_dialogue)
@@ -986,7 +998,7 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 			var btn := hud.option("%s  ·  %s" % [entry.name, tag], func(): show_profiles(from_journal, eid))
 			btn.custom_minimum_size.y = 66
 			var slot := int(entry.slot)
-			btn.icon = MapView.cropped(PORTRAITS, 3, 4, slot % 3, floori(slot / 3.0))
+			btn.icon = character_portrait(slot)
 			btn.expand_icon = true
 			btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.add_theme_constant_override("icon_max_width", 48)
@@ -1028,7 +1040,7 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 				hud.paragraph("【调查记录】" + str(pair[1]), GameHUD.IVORY, info)
 	if truth_unlocked and target.has("truth_note"):
 		hud.paragraph("【07·17 真相】" + str(target.truth_note), Color("#f2a6b0"), info)
-	hud.option("返回人物列表", hud.on_back, false, hud.footer)
+	hud.option("返回人物列表", hud.on_back, false, hud.footer).custom_minimum_size.x = 144
 
 func show_map() -> void:
 	hud.panel("雾灯町地图")
