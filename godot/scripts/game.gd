@@ -630,7 +630,13 @@ func _notification(what: int) -> void:
 		save()
 
 func on_action(name: String) -> void:
-	if name == "close" and hud.panel_open and not hud.dialog and playing and rules.state.ending.is_empty():
+	if name == "close" and hud.panel_open and not hud.dialog and rules.state.ending.is_empty():
+		if not playing:
+			if hud.on_back.is_valid():
+				hud.on_back.call()
+			else:
+				show_home()
+			return
 		hud.close()
 		return
 	if name == "inspect" and hud.dialog and not active_dialogue.is_empty():
@@ -1003,7 +1009,7 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 			btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			btn.add_theme_constant_override("icon_max_width", 48)
 			btn.add_theme_constant_override("h_separation", 14)
-		hud.option("返回手记" if from_journal else "返回标题", hud.on_back)
+		hud.option("返回手记" if from_journal else "返回标题", hud.on_back, false, hud.footer)
 		return
 	var target: Dictionary = {}
 	for entry: Dictionary in CharacterProfiles.ENTRIES:
@@ -1098,7 +1104,7 @@ func show_save_menu(save_point: Dictionary = {}) -> void:
 			button.add_theme_constant_override("h_separation", 16)
 		button.set_meta("save_slot", index)
 	hud.option("存档备份", show_backup_menu)
-	hud.option("返回", return_to)
+	hud.option("返回", return_to, false, hud.footer)
 
 func confirm_save_slot(index: int, save_point: Dictionary) -> void:
 	var slot: Variant = profile.data.slots[index]

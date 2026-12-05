@@ -655,7 +655,14 @@ func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 			title_cast_frames[i] = TITLE_CAST_ECHOES.get(frame, frame)
 		if saya_fate_revealed:
 			title_cast_frames[title_cast_frames.find(TITLE_SAYA)] = TITLE_SAYA_ECHO
-	title_cast_index = (title_cast_index + 1) % title_cast_frames.size()
+	var cast_count := title_cast_frames.size()
+	if cast_count <= 1:
+		title_cast_index = 0
+	else:
+		var next_index := randi() % cast_count
+		if next_index == title_cast_index:
+			next_index = (title_cast_index + 1 + (randi() % (cast_count - 1))) % cast_count
+		title_cast_index = next_index
 	var silhouette := ShaderMaterial.new()
 	silhouette.shader = TITLE_SILHOUETTE
 	var figure := TextureRect.new()
