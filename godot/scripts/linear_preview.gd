@@ -4,6 +4,7 @@ extends RefCounted
 const SAVE_PATH := "user://linear-preview.json"
 const Terraces := preload("res://scripts/village_terraces.gd")
 const NightTrain := preload("res://scripts/night_train.gd")
+const Evidence := preload("res://scripts/linear_evidence.gd")
 const FILM_APPROACH := Vector2i(15, 18)
 const FULL_WELL := preload("res://content/dv-linear-full.png")
 const DRY_WELL := preload("res://content/dv-linear-dry.png")
@@ -276,14 +277,22 @@ func before_travel(target: String) -> bool:
 			closed_workshop()
 		return true
 	elif rules.state.zone == "town" and target == "station":
-		game.hud.show_notice("山道上看不清台阶。先留在下街找人。")
+		if not rules.flag("linearReturnBlocked"):
+			game.talk([
+				["", "石阶往上延伸，到了第三盏灯的位置就只剩白雾。连刚才的铁栏也看不见了。"],
+				["", "再往前一步，脚下就是湿滑的石沿。只好退回来。"],
+			], func():
+				rules.state.flags.linearReturnBlocked = true
+				game.changed(rules.objective()))
+		else:
+			game.hud.show_notice("山道仍被白雾遮住。")
 		return true
 	return false
 
 func after_travel(previous: String) -> void:
 	if previous == "station" and rules.state.zone == "town":
 		game.talk([
-			["苍真", "图上这条街直通东河。要回车站，得原路爬那段石阶。"],
+			["苍真", "图上这条街直通东河。回车站的石阶已经看不清了，先去问问有没有别的路。"],
 			["澪", "北边这段坡……我小时候在这儿摔过一跤。"],
 			["纱夜", "那边窗户里有人在糊灯。咱们去避一会儿雨，好不好？"],
 		])
@@ -343,7 +352,7 @@ func photo_aftermath() -> void:
 		rules.state.zone = "town"
 		place_player(Vector2i(15,17),0)
 		game.changed()
-		game.map.update_view(Vector2(game.from),0,-1,rules,0.0),
+		game.map.update_view(Vector2(game.from),0,-1,rules,0.0,0.0,game.hud.stage_bottom()),
 		func(): game.talk([["陆","一条街都找遍了……咦，井上那根绳子怎么垂下去了？"]])))
 
 func ask_nagi() -> void:
@@ -464,7 +473,10 @@ func interact(action: String) -> bool:
 		"village-basin": game.note("石槽里落满了杉叶。竹勺倒扣在边上。")
 		"trn-riku", "trn-soma", "trn-saya", "trn-aoi": train_talk(action)
 		"trn-window":
-			game.note("澪用袖口擦出一小块亮处。玻璃那头，站台的灯一动不动。" if rules.flag("linearTrainArrived") else "雨丝斜着划过玻璃。隔一会儿，杉林间就有一点灯光掠过去。")
+			if rules.flag("linearTrainArrived"):
+				game.note("澪用袖口擦出一小块亮处。玻璃那头，站台的灯一动不动。")
+			else:
+				train_talk("trn-riku")
 		"go-station-from-train": arrive()
 		"ticket-0716": ticket()
 		"date": timetable()
@@ -549,13 +561,29 @@ func board_train() -> void:
 	])
 
 func train_talk(action: String) -> void:
-	var scene: Array = NightTrain.TALKS[action]
-	if rules.flag("linearTrainArrived") or rules.flag(scene[0]):
+	if rules.flag("linearTrainArrived"):
 		game.hud.show_notice(rules.objective())
 		return
-	game.talk(scene[2], func():
-		rules.state.flags[scene[0]] = true
-		rules.add_unique(rules.state.seen, action)
+	# One group conversation, with the approached classmate joining first.
+	var opening: Dictionary = {
+		"trn-aoi": ["澪", "葵，刚才那个帖子还有人回吗？"],
+		"trn-saya": ["纱夜", "澪，刚才葵说的那个茧……"],
+		"trn-riku": ["陆", "你看取景框。外头一黑，窗上又是咱们几个。"],
+		"trn-soma": ["苍真", "雾灯站没有信号。葵，帖子先别关。"],
+	}
+	var lines: Array = [opening[action]]
+	lines.append_array([
+		["葵", "帖子里说，有人在雾里等了一整晚。来接他的人却说他刚进站就出来了。"],
+		["纱夜", "像蚕结茧一样？我小时候天天守着纸盒，连它什么时候长出翅膀都没看见。"],
+		["陆", "那我一直录着。谁要说我们只进去了一分钟，就放给他看。"],
+		["澪", "可你的 DV 也在车上啊。"],
+		["陆", "……也是。"],
+		["苍真", "我把发车时间抄在图背面了。到站再对一下钟吧。"],
+	])
+	game.talk(lines, func():
+		for id: String in NightTrain.TALKS:
+			rules.state.flags[NightTrain.TALKS[id][0]] = true
+			rules.add_unique(rules.state.seen, id)
 		game.changed()
 		check_train_arrival())
 
@@ -749,7 +777,7 @@ func hand_over(next: String, tile: Vector2i, face: int, notice: String) -> void:
 		advance(next)
 		place_player(tile, face)
 		game.changed()
-		game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 0.0),
+		game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 0.0, 0.0, game.hud.stage_bottom()),
 		func(): game.hud.show_notice(notice))
 
 func place_player(tile: Vector2i, face: int) -> void:
@@ -813,15 +841,18 @@ func replay_well() -> void:
 		else:
 			calendar_departure(), false, hud.footer)
 	done.hide()
+	done.disabled = true
 	play.pressed.connect(func():
 		play.disabled = true
-		done.show()
-		done.grab_focus()
+		done.disabled = true
 		var pause := func():
 			tape.stop()
 			caption.text = "暂停 · 井边没有雨声" if at_well else "暂停 · 窗外没有雨声"
 			play.disabled = false
 			play.text = "再听一次"
+			done.disabled = false
+			done.show()
+			done.grab_focus()
 		if DisplayServer.get_name() == "headless" or not game.is_processing():
 			pause.call()
 			return
@@ -879,7 +910,7 @@ func well() -> void:
 						rules.state.flags.linearPendantFound = true
 						advance("complete")
 						game.changed()
-						show_complete()), true))
+						end_chapter()), true))
 		"aftermath":
 			search_well()
 		_:
@@ -910,7 +941,7 @@ func viewfinder_panel(title: String, shots: Array) -> Array[Label]:
 		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.custom_minimum_size.y = clampf(hud.root.size.y - 211.0, 124.0, 300.0)
+		picture.custom_minimum_size.y = clampf(hud.root.size.y * 0.30, 88.0, 170.0) if shots.size() > 1 else clampf(hud.root.size.y - 211.0, 124.0, 300.0)
 		column.add_child(picture)
 		var label := hud.text_label(shot[0], 14, GameHUD.GOLD)
 		labels.append(label)
@@ -944,14 +975,15 @@ func record_full_well() -> void:
 			advance("search_riku")
 			place_player(Vector2i(7,9),0)
 			game.changed()
-			game.map.update_view(Vector2(game.from),0,-1,rules,0.0),
+			game.map.update_view(Vector2(game.from),0,-1,rules,0.0,0.0,game.hud.stage_bottom()),
 			func(): game.talk([
 				["纱夜","灯纸都贴完一圈了，陆还没回来。出去看看？"],
 				["澪","嗯。我也想走走那段坡。"],
 			],func(): game.hud.show_notice("澪 · 制灯铺门外"))))
 
 func well_comparison() -> void:
-	show_viewfinder("DV · 画面对照", [["上一段 · 井里有水", FULL_WELL], ["现在 · 井底干了", DRY_WELL]], "继续", compare_well)
+	var labels := viewfinder_panel("DV · 画面对照", [["上一段 · 井里有水", FULL_WELL], ["现在 · 井底干了", DRY_WELL]])
+	Evidence.comparison(game.hud, labels, compare_well)
 
 func compare_well() -> void:
 	if rules.flag("linearPhotoTouched"):
@@ -1012,7 +1044,7 @@ func enter_fog() -> void:
 	advance("fog")
 	place_player(Vector2i(7, 9), 0)
 	game.actions.begin_fog_search("fogTownRiku", "linear-riku-fog")
-	game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 0.0)
+	game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 0.0, 0.0, game.hud.stage_bottom())
 
 func wake_in_fog() -> void:
 	game.talk([
@@ -1097,7 +1129,7 @@ func search_handover(by_well: bool) -> void:
 			advance("discovery")
 			place_player(StoryRules.AOI_AT_WELL if by_well else StoryRules.AOI_AT_SHUTTER,0)
 			game.changed()
-			game.map.update_view(Vector2(game.from),game.facing,-1.0,rules,0.0),
+			game.map.update_view(Vector2(game.from),game.facing,-1.0,rules,0.0,0.0,game.hud.stage_bottom()),
 			func(): game.hud.show_notice("葵 · 石井旁" if by_well else "葵 · 制灯铺外")))
 
 func fog_timeout() -> void:
@@ -1115,9 +1147,33 @@ func fog_timeout() -> void:
 	retry.grab_focus()
 	game.hud.option("返回标题", game.show_home)
 
+func end_chapter() -> void:
+	if game.instant_cinematics():
+		show_complete()
+		return
+	game.in_cutscene = true
+	game.clear_input()
+	game.score.set_duck(1.0)
+	game.score.set_scene(GameScore.Scene.CHAPTER_SILENCE)
+	game.score.set_environment(0.0, 0.0)
+	game.map.set_blackout(1.0)
+	game.wait_beat(1.25, func():
+		game.in_cutscene = false
+		show_complete()
+		game.hud.fade_in_overlay(0.7))
+
 func show_complete() -> void:
+	game.map.set_blackout(1.0, true)
+	game.score.set_duck(1.0)
+	game.score.set_scene(GameScore.Scene.CHAPTER_SILENCE)
+	game.score.set_environment(0.0, 0.0)
 	game.hud.panel("第二章 · 试玩结束", false, false)
 	game.hud.on_back = game.show_home
-	game.hud.paragraph("葵攥住那枚小相机，又喊了一遍陆的名字。")
-	game.hud.paragraph("山雾尚未散去。第二章试玩到此告一段落。", GameHUD.GOLD)
+	var title: Label = game.hud.text_label("不应该存在的水", 26, GameHUD.GOLD)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.custom_minimum_size.y = 90
+	game.hud.body.add_child(title)
+	var ending: Label = game.hud.text_label("葵攥住那枚小相机，又喊了一遍陆的名字。\n\n山雾尚未散去。\n\n未完待续", 16, GameHUD.IVORY)
+	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game.hud.body.add_child(ending)
 	game.hud.option("返回标题", game.show_home)

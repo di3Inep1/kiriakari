@@ -652,7 +652,7 @@ func objective() -> String:
 			if flag("linearTrainArrived"):
 				return "雾灯站到了。从车厢中间的门下车。"
 			var waiting := preload("res://scripts/night_train.gd").remaining(state.flags)
-			return "列车正在减速。" if waiting.is_empty() else "和车厢里的同学聊聊「时之茧」。还没聊过：" + "、".join(waiting) + "。"
+			return "列车正在减速。" if waiting.is_empty() else "看看车窗，或和同伴聊聊「时之茧」。"
 		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
 	if not flag("lampFound"):
 		return "找一找姐姐留在车站的东西。"

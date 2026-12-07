@@ -24,7 +24,7 @@ const TRAIN_TUNNEL := preload("res://content/train-tunnel.wav")
 const TITLE_PIANO := preload("res://content/title-flaxen-hair.ogg")
 const TRUE_TITLE_PIANO := preload("res://content/title-gnossienne-1.ogg")
 
-enum Scene { TITLE, CLASSROOM, TRAIN, EXPLORATION, DEPARTURE, END_CARD, ENDING }
+enum Scene { TITLE, CLASSROOM, TRAIN, EXPLORATION, DEPARTURE, END_CARD, ENDING, CHAPTER_SILENCE }
 const AMBIENCE_MODES := ["normal", "soft", "off"]
 const AMBIENCE_LABELS := {"normal": "正常", "soft": "轻声", "off": "关闭"}
 const SFX_POOL_SIZE := 6

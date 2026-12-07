@@ -11,6 +11,7 @@ const MIO_FRAME_COUNT := 25 # Idle + 24 samples, 4 world pixels per sample.
 const MIO_SEATED_HEIGHT := 52.0
 const BASE_ZOOM := Vector2(1.18, 1.18)
 const DOCK_RATIO := 112.0 / 416.0
+const LINEAR_MARKER_RANGE := 2.5 # tiles from any valid interaction cell
 const HERO := preload("res://content/mio-stride.png")
 const STRIDES := {0: HERO, 5: preload("res://content/riku-stride.png"), 8: preload("res://content/aoi-stride.png")}
 const GRIPS := preload("res://content/stride-hands.json")
@@ -777,6 +778,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			marker.set_meta("is_exit", is_exit)
 			marker.set_meta("exit_dir", exit_dir)
 			marker.set_meta("exit_locked", exit_locked)
+			marker.set_meta("interaction_cells", object.cells)
 			var halo := Sprite2D.new()
 			halo.texture = glow_texture
 			halo.centered = true
@@ -1243,7 +1245,8 @@ func party_frame(actor: int, direction: int, frame: int) -> Texture2D:
 		party_frames[actor] = stride_frames(actor)
 	return party_frames[actor][direction * MIO_FRAME_COUNT + frame]
 
-func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float, walked := 0.0) -> void:
+func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float, walked := 0.0,
+	stage_bottom := 1.0 - DOCK_RATIO) -> void:
 	var time := Time.get_ticks_msec() * .001
 	var cur_era: String = rules.active_era()
 	var is_echo: bool = cur_era != "present"
@@ -1442,15 +1445,31 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		if marker.has_meta("save_marker"):
 			continue
 		var is_focused: bool = id == focus_id
-		marker.visible = not (is_focused and is_instance_valid(npc_cue) and npc_cue.visible)
 		var base_pos: Vector2 = marker.get_meta("base_pos", marker.position)
 		var is_exit: bool = marker.get_meta("is_exit", false)
+		var quiet_marker := rules.linear_active() and not is_exit and not is_focused and not rules.in_fog_hunt()
+		var nearby := not quiet_marker
+		if quiet_marker:
+			for pair: Array in marker.get_meta("interaction_cells", []):
+				if cell.distance_squared_to(Vector2(StoryRules.cell(pair))) <= LINEAR_MARKER_RANGE * LINEAR_MARKER_RANGE:
+					nearby = true
+					break
+		marker.visible = nearby and not (is_focused and is_instance_valid(npc_cue) and npc_cue.visible)
+		if not marker.visible:
+			continue
 		var exit_dir: int = int(marker.get_meta("exit_dir", 0))
 		var exit_locked: bool = marker.get_meta("exit_locked", false)
 		var frames: Array = exit_arrow_frames[exit_dir] if is_exit else star_frames
 		var alpha_mul := 0.48 if (is_exit and exit_locked and not is_focused) else 1.0
 		var halo: Variant = marker.get_meta("halo", null)
-		if reduced_motion:
+		if quiet_marker:
+			# Keep nearby props readable without constantly blinking over the scenery.
+			marker.position = base_pos
+			marker.texture = frames[0]
+			marker.self_modulate.a = 0.68
+			if halo != null and is_instance_valid(halo):
+				(halo as Sprite2D).self_modulate.a = 0.12
+		elif reduced_motion:
 			marker.position = base_pos
 			marker.texture = frames[0]
 			marker.self_modulate.a = (1.0 if is_focused else .88) * alpha_mul
@@ -1485,8 +1504,9 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		var base_cue: Vector2 = npc_cue.get_meta("base_pos", npc_cue.position)
 		npc_cue.position = (base_cue + Vector2(0, 0.0 if reduced_motion else sin(time * 4.2) * 1.8)).round()
 	var view_size := get_viewport_rect().size
-	var dock_h := view_size.y * DOCK_RATIO
-	var stage_h := maxf(64.0, view_size.y - dock_h)
+	# The HUD owns the split. All framing and effects use the same visible height.
+	var stage_h := clampf(view_size.y * stage_bottom, minf(64.0, view_size.y), view_size.y)
+	var dock_h := view_size.y - stage_h
 	var frame_class := current_zone_id == "prologue-school" and rules.linear_active() and not cam_override_active
 	var frame_station := rules.linear_active() and not cam_override_active and current_zone_id in ["station","station-office","station-shed"]
 	var frame_workshop := current_zone_id == "town-workshop" and rules.linear_active() and not cam_override_active
@@ -1539,6 +1559,6 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var hero_uv := Vector2(clampf(hero_screen.x / maxf(1.0, view_size.x), 0.0, 1.0), clampf(hero_screen.y / maxf(1.0, view_size.y), 0.0, 1.0))
 	atmosphere.set_shader_parameter("hero_uv", hero_uv)
 	atmosphere.set_shader_parameter("aspect", maxf(1.0, view_size.x) / maxf(1.0, view_size.y))
-	atmosphere.set_shader_parameter("stage_bottom", 1.0 - DOCK_RATIO)
+	atmosphere.set_shader_parameter("stage_bottom", stage_h / maxf(1.0, view_size.y))
 	if is_instance_valid(vfx):
 		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)

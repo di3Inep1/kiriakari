@@ -16,7 +16,7 @@ pwsh godot/tools/godot.ps1 doctor              # 引擎 / 导出模板 / Android
 pwsh godot/tools/godot.ps1 import              # 无头导入，刷新 .godot/ 与资源索引
 pwsh godot/tools/godot.ps1 run                 # 有窗口运行
 pwsh godot/tools/godot.ps1 editor              # 打开编辑器
-pwsh godot/tools/godot.ps1 test                # 原版与三套线性试玩回归，独立用户目录
+pwsh godot/tools/godot.ps1 test                # 原版、三套线性试玩回归及界面专项，独立用户目录
 pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"
 node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 ~~~
@@ -95,3 +95,19 @@ godot --headless --path . --script res://tests/journey.gd
 ~~~
 
 测试覆盖移动与调查、序章触发、雾中搜寻、存档恢复、日期线索、四个机关、六条结局及标题插画切换。
+
+阶段 1.5 新增 `tests/linear_dock.gd`（已纳入本地 test 与 CI）以及需要真实窗口的 `tests/linear_cinematics.gd`。在 `godot/` 下使用全新的独立 QA 目录运行正常时序测试：
+
+~~~powershell
+$qaDir = Join-Path (Resolve-Path .godot).Path ('qa-cinematics-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $qaDir | Out-Null
+$previousAppData = $env:APPDATA
+try {
+    $env:APPDATA = $qaDir
+    & ./.godot-bin/Godot_v4.7.2-stable_win64_console.exe --path . --windowed --resolution 960x540 --script res://tests/linear_cinematics.gd
+} finally {
+    $env:APPDATA = $previousAppData
+}
+~~~
+
+专项测试覆盖电车等待与焦点丢失、DV 首次播放完整时序、章末黑幕与恢复存档，使用正常游戏处理和静音测试输出。详见 [阶段 1.5 精修记录](../docs/LINEAR-PREVIEW-POLISH.md) 与 [线性故事总纲](../docs/LINEAR-STORY-OUTLINE.md)（全篇剧透）。

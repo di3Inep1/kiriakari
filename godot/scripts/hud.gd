@@ -52,6 +52,9 @@ const UI_ORB_IDLE := preload("res://content/pl-ui-orb-idle.png")
 const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
 const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
 const STAGE_SPLIT := 304.0 / 416.0
+const LINEAR_DESKTOP_DOCK_HEIGHT := 76.0
+const LINEAR_TOUCH_DOCK_HEIGHT := 92.0
+const LINEAR_DIALOG_SPLIT := 0.66
 
 class LacquerPanel extends Control:
 	var folio := false
@@ -101,6 +104,7 @@ var hint: Label
 var hint_plate: PanelContainer
 var dock_text_box: VBoxContainer
 var dock_status: Label
+var play_dock: Panel
 var toast: Label
 var toast_plate: PanelContainer
 var phase: Button
@@ -114,6 +118,7 @@ var close_button: Button
 var dialog_card: Control
 var dialog_scroll: ScrollContainer
 var desktop_mode := false
+var linear_mode := false
 var key_badges: Array[Control] = []
 var phase_badge: PanelContainer
 var inspect_badge: PanelContainer
@@ -219,7 +224,7 @@ func _ready() -> void:
 	journal_badge = add_key_badge(journal_btn, "J", Vector2(0, 6))
 
 	# Permanent Split-Stage Bottom Narrative & Control Deck (strictly below the 73% pure game viewport!)
-	var play_dock := Panel.new()
+	play_dock = Panel.new()
 	play_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	play_dock.add_theme_stylebox_override("panel", dock_skin(0, 0))
 	play.add_child(play_dock)
@@ -356,6 +361,56 @@ func set_desktop_mode(enabled: bool) -> void:
 		badge.offset_right = -4
 		badge.offset_top = -8
 		badge.offset_bottom = 8
+	update_dock_layout()
+
+func set_linear_mode(enabled: bool) -> void:
+	if linear_mode == enabled:
+		return
+	linear_mode = enabled
+	phase.visible = not enabled
+	update_dock_layout()
+
+func update_dock_layout() -> void:
+	if not is_instance_valid(play_dock):
+		return
+	var dock_height := LINEAR_DESKTOP_DOCK_HEIGHT if desktop_mode else LINEAR_TOUCH_DOCK_HEIGHT
+	play_dock.anchor_top = 1.0 if linear_mode else STAGE_SPLIT
+	play_dock.offset_top = -dock_height if linear_mode else 0.0
+	stick.offset_right = 90 if linear_mode else 112
+	stick.offset_top = -38 if linear_mode else -49
+	stick.offset_bottom = 38 if linear_mode else 49
+	stick.queue_redraw()
+	dock_text_box.offset_left = 22 if desktop_mode else (102 if linear_mode else 124)
+	dock_text_box.offset_right = -108 if linear_mode else -182
+	dock_text_box.offset_top = 6 if linear_mode else 8
+	dock_text_box.offset_bottom = -6 if linear_mode else -8
+	dock_text_box.add_theme_constant_override("separation", 3 if linear_mode else 6)
+	hint_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if linear_mode else Control.SIZE_SHRINK_BEGIN
+	hint_plate.add_theme_stylebox_override("panel", pill_skin(Color("#c5b38e12"), Color("#c5b38e30"), 3, 10, 2 if linear_mode else 4))
+	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if linear_mode else TextServer.OVERRUN_NO_TRIMMING
+	dock_status.add_theme_font_size_override("font_size", 13 if linear_mode else 14)
+	dock_status.max_lines_visible = 2 if linear_mode else -1
+	dock_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if linear_mode else TextServer.OVERRUN_NO_TRIMMING
+	inspect.offset_left = -92 if linear_mode else -88
+	inspect.offset_right = -18 if linear_mode else -16
+	inspect.offset_top = -23 if linear_mode else -41
+	inspect.offset_bottom = 23 if linear_mode else 31
+	if is_instance_valid(toast_plate):
+		toast_plate.anchor_top = play_dock.anchor_top
+		toast_plate.anchor_bottom = play_dock.anchor_top
+		toast_plate.offset_top = play_dock.offset_top - 45
+		toast_plate.offset_bottom = play_dock.offset_top - 13
+
+# Use the visible deck edge, including a fitted dialogue and Android safe insets.
+# The original route keeps its established camera framing.
+func stage_bottom() -> float:
+	if not linear_mode:
+		return STAGE_SPLIT
+	var deck: Control = dialog_card if dialog and is_instance_valid(dialog_card) else play_dock
+	if not is_instance_valid(deck):
+		return STAGE_SPLIT
+	var edge := root.position.y + root.size.y * deck.anchor_top + deck.offset_top
+	return clampf(edge / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.15, 1.0)
 
 func set_location(place: String, full_label := "") -> void:
 	location_title.text = place
@@ -364,11 +419,13 @@ func set_location(place: String, full_label := "") -> void:
 
 func set_hint(text: String) -> void:
 	hint.text = text
+	hint.tooltip_text = text if linear_mode else ""
 	hint_plate.visible = not text.is_empty()
 
 func set_dock_status(text: String) -> void:
 	if is_instance_valid(dock_status):
 		dock_status.text = text
+		dock_status.tooltip_text = text if linear_mode else ""
 
 func set_phase_visual(lit: bool, is_echo: bool, era_id := "present") -> void:
 	phase.disabled = false
@@ -567,7 +624,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
 			for button: Button in touch_actions:
-				if button.get_global_rect().has_point(event.position) and not button.disabled:
+				if button.is_visible_in_tree() and button.get_global_rect().has_point(event.position) and not button.disabled:
 					pressed[event.index] = button
 					set_touch_highlight(button, true)
 					get_viewport().set_input_as_handled()
@@ -577,7 +634,7 @@ func _input(event: InputEvent) -> void:
 			pressed.erase(event.index)
 			set_touch_highlight(button, false)
 			get_viewport().set_input_as_handled()
-			if not event.canceled and button.get_global_rect().has_point(event.position) and not button.disabled:
+			if not event.canceled and button.is_visible_in_tree() and button.get_global_rect().has_point(event.position) and not button.disabled:
 				action.emit(touch_actions[button])
 	elif event is InputEventScreenDrag and pressed.has(event.index):
 		var button: Button = pressed[event.index]
@@ -861,7 +918,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if dialogue:
-		card.anchor_top = 0.59 if has_choices else STAGE_SPLIT
+		card.anchor_top = 0.59 if has_choices else (LINEAR_DIALOG_SPLIT if linear_mode else STAGE_SPLIT)
 		card.anchor_bottom = 1.0
 		card.anchor_left = 0.0
 		card.anchor_right = 1.0

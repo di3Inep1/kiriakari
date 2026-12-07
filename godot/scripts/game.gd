@@ -195,6 +195,7 @@ func save() -> bool:
 func show_home() -> void:
 	save()
 	playing = false
+	hud.set_linear_mode(false)
 	map.hide()
 	score.set_duck(0.0)
 	score.set_environment(0.0, 0.0)
@@ -285,7 +286,7 @@ func begin_play(prologue: bool) -> void:
 	hud.close()
 	reposition()
 	refresh()
-	map.update_view(Vector2(from), facing, -1.0, rules, 1.0)
+	map.update_view(Vector2(from), facing, -1.0, rules, 1.0, 0.0, hud.stage_bottom())
 	save()
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
@@ -455,12 +456,13 @@ func current_zone() -> Dictionary:
 	return linear_preview.zone_overlay(zone) if rules.linear_active() else zone
 
 func refresh() -> void:
+	hud.set_linear_mode(rules.linear_active())
 	map.rebuild(rules.layout(rules.state.zone), current_zone(), rules, actions.completed)
 	# Resolve the actor pose, camera and light before the rebuilt map is drawn.
 	var position_on_grid := Vector2(from)
 	if progress >= 0.0:
 		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
-	map.update_view(position_on_grid, facing, progress, rules, 0.0)
+	map.update_view(position_on_grid, facing, progress, rules, 0.0, 0.0, hud.stage_bottom())
 	var place: String = current_zone().name
 	hud.set_location(place, linear_preview.area_label(place) if rules.linear_active() else "")
 	hud.set_dock_status(rules.objective())
@@ -614,7 +616,7 @@ func _process(delta: float) -> void:
 	var position_on_grid := Vector2(from)
 	if progress >= 0.0:
 		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
-	map.update_view(position_on_grid, facing, progress, rules, delta, walked)
+	map.update_view(position_on_grid, facing, progress, rules, delta, walked, hud.stage_bottom())
 	if not hud.panel_open and not in_cutscene and map.update_studio_glimpse(position_on_grid, delta):
 		rules.state.flags.linearStudioGlimpsed = true
 		walk_save_dirty = true
@@ -731,9 +733,13 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		handle_back()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and playing:
-		if not is_instance_valid(viewpoint_cover):
+		# Do not invalidate a pending cinematic callback when focus changes.
+		# Its committed story checkpoint will be saved without moving the actor.
+		if not in_cutscene and not is_instance_valid(viewpoint_cover):
 			reposition()
 			update_focus()
+		else:
+			clear_input()
 		save()
 
 func on_action(name: String) -> void:
@@ -826,7 +832,7 @@ func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := fa
 	changed("" if rules.linear_active() else arriving.sub)
 	if not under_cover:
 		map.begin_arrival()
-	map.update_view(Vector2(from), facing, -1.0, rules, 0.0)
+	map.update_view(Vector2(from), facing, -1.0, rules, 0.0, 0.0, hud.stage_bottom())
 	if rules.linear_active():
 		linear_preview.after_travel(previous_id)
 		return
@@ -1097,26 +1103,7 @@ func item_art(index: int) -> AtlasTexture:
 func show_journal(tab := "journey") -> void:
 	hud.panel("手记")
 	if rules.linear_active():
-		hud.paragraph(rules.objective(), GameHUD.GOLD)
-		if rules.flag("linearTimetableRead") or rules.flag("linearFestivalNoticeRead") or rules.flag("linearWorkshopDate"):
-			hud.paragraph("祭典在七月十六日。站务室里那张车票也是这一天。")
-		if rules.flag("linearFirstRecording"):
-			hud.paragraph("陆用 DV 拍下了涨水的井。井绳断了，附近没有桶。")
-		if rules.state.get("linear_step") == "search_riku":
-			hud.option("问问纱夜", func(): linear_preview.ask_saya())
-		if rules.flag("linearPhotoTouched"):
-			hud.paragraph("澪指给纱夜看树后的红屋顶时，雨停了。")
-			if not linear_preview.date_uncertain():
-				hud.paragraph("婆婆说，明晚才是十六号。今天其实是七月十五日，还没下雨。")
-		elif rules.flag("linearRainReplayed"):
-			hud.paragraph("垫灯骨的旧历页不见了，墙上的日历从十六变成了十五。DV 一停，雨声也停了。")
-		if rules.flag("linearComparedWell"):
-			hud.paragraph("DV 里还听得见雨声。井里的水没了，绳子却是完整的，底下还拴着一只桶。")
-		if rules.flag("linearBridgeChecked"):
-			hud.paragraph("渡灯桥头的细沙上，陆只看见自己的鞋印。")
-		if rules.flag("linearPendantFound"):
-			hud.paragraph("葵在井里找到了陆的挂饰。")
-		hud.option("设置与存档", show_pause)
+		preload("res://scripts/linear_evidence.gd").journal(self)
 		return
 	var bar := HBoxContainer.new()
 	hud.body.add_child(bar)
@@ -1385,7 +1372,7 @@ func play_true_ending_cutscene() -> void:
 				rules.state.facing = 3
 				reposition()
 				refresh()
-				map.update_view(Vector2(from), facing, -1.0, rules, 0.0), func():
+				map.update_view(Vector2(from), facing, -1.0, rules, 0.0, 0.0, hud.stage_bottom()), func():
 				map.play_vfx("ring", Vector2(18, 4), 1.4, Color(0.82, 0.90, 1.0, 0.78))
 				show_bridge_memorial())), on_line, true)
 

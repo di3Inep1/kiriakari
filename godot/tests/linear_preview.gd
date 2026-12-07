@@ -34,14 +34,11 @@ func run() -> void:
 	inspect("go-prologue-train")
 	inspect("go-station-from-train")
 	require(rules.state.zone=="prologue-train" and not rules.flag("linearTrainArrived"),
-		"The train door stays closed before all four conversations")
-	for action: String in ["trn-saya","trn-riku","trn-aoi"]:
-		inspect(action)
-	inspect("trn-riku",false)
-	require(not game.hud.panel_open and not rules.flag("linearTrainArrived"), "Repeated conversation cannot start arrival")
-	inspect("trn-soma")
+		"The train door stays closed before the group conversation")
+	inspect("trn-window" if "--skip-notice" in OS.get_cmdline_user_args() else "trn-soma")
 	require(rules.flag("linearTrainArrived") and "cg-prologueTrain" in rules.state.seen
-		and game.score.train_muffled, "The fourth conversation triggers arrival before touching the door")
+		and game.score.train_muffled and rules.flag("trnTalkedAoi") and rules.flag("trnTalkedSaya")
+		and rules.flag("trnTalkedRiku") and rules.flag("trnTalkedSoma"), "One group conversation or window inspection triggers arrival")
 	check_refresh_pose()
 	await screenshot("linear-02-train")
 	game.show_home()
@@ -132,6 +129,9 @@ func run() -> void:
 	inspect("go-town")
 	require("日期未明" in game.hud.area.text, "Crossing into town does not confirm the date")
 	await screenshot("linear-05-town-rain")
+	game.change_zone("station")
+	drain()
+	require(rules.state.zone == "town" and rules.flag("linearReturnBlocked"), "The blocked return path is explained in a story beat")
 	var lower_stair: TileMapLayer = game.map.world.get_node("TileLayer_Granite")
 	require(lower_stair.get_cell_tile_data(Vector2i(18,6)) != null
 		and rules.is_open("town",Vector2i(18,6)) and not rules.is_open("town",Vector2i(16,6)),
@@ -249,8 +249,16 @@ func run() -> void:
 		await screenshot("linear-08-dv")
 		press("播放")
 		press("对照井口")
+		await screenshot("linear-08b-comparison")
+		check_evidence_comparison()
 		drain()
 		require(rules.has("wellBucket") and game.linear_preview.step()=="ask_water", "Riku checks his own footage and takes the empty bucket")
+		game.show_journal()
+		await screenshot("linear-08c-journal")
+		press("回看 · 涨水的井 · DV")
+		press("返回手记")
+		require(game.hud.panel_open and not game.hud.dialog and rules.has("wellBucket"), "Evidence replay returns to the journal without changing progress")
+		game.handle_back()
 		for action: String in ["go-town-workshop","linear-nagi","go-town"]:
 			inspect(action)
 		require(game.linear_preview.step()=="river_water" and "07·15" in game.hud.area.text, "Nagi confirms July 15 and sends Riku east")
@@ -340,7 +348,7 @@ func check_refresh_pose() -> void:
 func screenshot(name: String) -> void:
 	if not capture:
 		return
-	game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 1.0)
+	game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 1.0, 0.0, game.hud.stage_bottom())
 	await super.screenshot(name)
 
 func station_gate_sprite(open: bool) -> Sprite2D:
@@ -449,6 +457,16 @@ func check_legacy() -> void:
 		"The calendar anchors July 15 and hands control back to Riku")
 	inspect("go-town")
 	inspect("well")
+	check_evidence_comparison()
+	drain()
+
+func check_evidence_comparison() -> void:
+	require(not rules.flag("linearComparedWell"), "Opening the comparison does not confirm evidence")
+	press("水位")
+	press("井绳")
+	require(not rules.flag("linearComparedWell"), "Two observations do not complete the comparison")
+	press("石沿缺口")
+	press("确认物证")
 
 func check_walk(name: String) -> void:
 	var map: MapView = game.map
