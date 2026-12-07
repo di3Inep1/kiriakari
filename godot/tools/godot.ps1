@@ -137,8 +137,9 @@ function Get-ExportTemplates([string] $required) {
     foreach ($root in $roots) {
         if (!$root.Templates) { continue }
         if (!(Test-Path -LiteralPath $root.Templates)) { continue }
+        $prefix = '^' + [regex]::Escape($required) + '(?:\.|$)'
         $dir = Get-ChildItem -LiteralPath $root.Templates -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like "$required*" } | Select-Object -First 1 -ExpandProperty FullName
+            Where-Object { $_.Name -match $prefix } | Select-Object -First 1 -ExpandProperty FullName
         if ($dir) { return [pscustomobject]@{ Dir = $dir; AppData = $root.AppData } }
     }
     return $null
@@ -255,49 +256,61 @@ switch ($Command) {
     }
     'test' {
         $engine = Initialize-Engine
-        $userDir = Join-Path $project '.godot\qa-user'
-        New-Item -ItemType Directory -Force -Path $userDir | Out-Null
+        $testRoot = Join-Path $project ('.godot\qa-' + [guid]::NewGuid().ToString('N'))
+        $suites = @(
+            @{ Name = 'journey'; Script = 'res://tests/journey.gd'; Args = @() },
+            @{ Name = 'linear'; Script = 'res://tests/linear_preview.gd'; Args = @() },
+            @{ Name = 'linear-touch'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--skip-notice') },
+            @{ Name = 'linear-legacy'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--legacy') }
+        )
         $previousAppData = $env:APPDATA
         $previousXdg = $env:XDG_DATA_HOME
         try {
-            if ($IsWindows -or $env:OS -eq 'Windows_NT') {
-                $env:APPDATA = $userDir
-            } else {
-                $env:XDG_DATA_HOME = $userDir
+            foreach ($suite in $suites) {
+                $userDir = Join-Path $testRoot $suite.Name
+                New-Item -ItemType Directory -Force -Path $userDir | Out-Null
+                if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+                    $env:APPDATA = $userDir
+                } else {
+                    $env:XDG_DATA_HOME = $userDir
+                }
+                Write-Host ('测试：' + $suite.Name)
+                Invoke-Godot (@('--headless', '--path', $project, '--script', $suite.Script) + $suite.Args)
             }
-            Invoke-Godot @('--headless', '--path', $project, '--script', 'res://tests/journey.gd')
         } finally {
             $env:APPDATA = $previousAppData
             $env:XDG_DATA_HOME = $previousXdg
         }
-        Write-Host '端到端测试通过。' -ForegroundColor Green
+        Write-Host '四套端到端测试通过。' -ForegroundColor Green
         exit 0
     }
     'export' {
         $engine = Initialize-Engine
-        $build = Join-Path $project 'build'
-        New-Item -ItemType Directory -Force -Path $build | Out-Null
+        $presetFile = Join-Path $project 'export_presets.cfg'
+        $sections = [regex]::Matches((Get-Content -Raw -LiteralPath $presetFile), '(?ms)^\[preset\.\d+\]\r?\n(.*?)(?=^\[|\z)')
+        $presetSection = $sections | Where-Object {
+            [regex]::Match($_.Groups[1].Value, '(?m)^name="([^"]+)"').Groups[1].Value -ceq $Preset
+        } | Select-Object -First 1
+        if (!$presetSection) { throw "不存在导出预设：$Preset" }
+        $platform = [regex]::Match($presetSection.Value, '(?m)^platform="([^"]+)"').Groups[1].Value
         if (!$Out) {
-            $suffix = ($Preset -replace '[^A-Za-z0-9]+', '-').Trim('-').ToLowerInvariant()
-            $Out = Join-Path $build ("Kiriakari-$suffix.apk")
+            $Out = [regex]::Match($presetSection.Value, '(?m)^export_path="([^"]+)"').Groups[1].Value
         }
+        if (!$Out) { throw "预设未配置导出路径：$Preset" }
+        $Out = [IO.Path]::GetFullPath($Out, $project)
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
 
-        $templates = Get-ExportTemplates $engine.Required
+        $templateVersion = $engine.Required
+        if ($engine.Version.Patch) { $templateVersion += '.' + $engine.Version.Patch }
+        $templates = Get-ExportTemplates $templateVersion
         if (!$templates) {
-            Write-Host ('缺少 ' + $engine.Required + '.x 导出模板。' ) -ForegroundColor Red
-            Write-Host '  下载：https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz'
-            Write-Host ('  解压模板到：' + (Join-Path $project '.godot-home\Roaming\Godot\export_templates\4.7.2.stable\'))
-            exit 1
+            throw "缺少与当前 Godot 版本 ($templateVersion) 匹配的导出模板。请在编辑器管理导出模板后重试。"
         }
-        $sdk = Get-AndroidSdk
-        if (!$sdk) {
-            Write-Host '缺少 Android SDK（ANDROID_HOME 或 .android-sdk/），无法导出 APK。' -ForegroundColor Red
-            exit 1
-        }
-        $java = Get-JavaHome
-        if (!$java) {
-            Write-Host '缺少 JDK 17（JAVA_HOME），无法签名与生成 APK。' -ForegroundColor Red
-            exit 1
+        if ($platform -eq 'Android') {
+            $sdk = Get-AndroidSdk
+            if (!$sdk) { throw '缺少 Android SDK（ANDROID_HOME 或 .android-sdk/），无法导出 APK。' }
+            $java = Get-JavaHome
+            if (!$java) { throw '缺少 JDK 17（JAVA_HOME），无法签名与生成 APK。' }
         }
 
         $previous = @{
@@ -311,15 +324,16 @@ switch ($Command) {
         }
         $scratch = Join-Path $project '.godot-home\temp'
         New-Item -ItemType Directory -Force -Path $scratch | Out-Null
-        if ($templates.AppData) { $scratch = Join-Path $project '.godot-home\temp' }
         try {
             $env:TEMP = $scratch
             $env:TMP = $scratch
             if ($templates.AppData) { $env:APPDATA = $templates.AppData }
-            $env:ANDROID_HOME = $sdk
-            $env:ANDROID_SDK_ROOT = $sdk
-            $env:JAVA_HOME = $java
-            $mode = if ($Preset -like '*Release*') { '--export-release' } else { '--export-debug' }
+            if ($platform -eq 'Android') {
+                $env:ANDROID_HOME = $sdk
+                $env:ANDROID_SDK_ROOT = $sdk
+                $env:JAVA_HOME = $java
+            }
+            $mode = if ($platform -eq 'Android' -and $Preset -notlike '*Release*') { '--export-debug' } else { '--export-release' }
             Invoke-Godot @('--headless', '--path', $project, $mode, $Preset, $Out)
         } finally {
             $env:APPDATA = $previous.APPDATA
@@ -331,9 +345,9 @@ switch ($Command) {
             $env:JAVA_HOME = $previous.JAVA_HOME
         }
 
-        if (!(Test-Path -LiteralPath $Out)) { Write-Host '导出未生成文件。' -ForegroundColor Red; exit 1 }
+        if (!(Test-Path -LiteralPath $Out -PathType Leaf) -or (Get-Item -LiteralPath $Out).Length -eq 0) { throw '导出未生成有效文件。' }
         $size = [math]::Round((Get-Item -LiteralPath $Out).Length / 1MB, 2)
-        Write-Host ('APK: ' + $Out + '（' + $size + ' MB）') -ForegroundColor Green
+        Write-Host ('导出：' + $Out + '（' + $size + ' MB）') -ForegroundColor Green
         exit 0
     }
     'lint' {

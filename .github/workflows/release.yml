@@ -1,0 +1,214 @@
+name: Build a native release draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag on main, e.g. v0.5.1
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: native-release-${{ inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: 4.7.2
+  GODOT_CHANNEL: stable
+  ANDROID_BUILD_TOOLS: 36.0.0
+  RELEASE_TAG: ${{ inputs.tag }}
+
+jobs:
+  package:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: android-release
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Confirm and check out a release tag on the default branch
+        id: source
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          git merge-base --is-ancestor "$commit" "refs/remotes/origin/$DEFAULT_BRANCH"
+          git checkout --detach "$commit"
+          node godot/tools/check-release.cjs config "$RELEASE_TAG" --history > "$RUNNER_TEMP/release-config.json"
+          printf 'commit=%s\n' "$commit" >> "$GITHUB_OUTPUT"
+          node godot/tools/verify-content.cjs
+
+      - name: Install the pinned engine, export templates, and Android tools
+        run: |
+          engine="$RUNNER_TEMP/godot-bin"
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_CHANNEL}"
+          mkdir -p "$engine" "$tpl_dir" "$HOME/.config/godot"
+          release="Godot_v${GODOT_VERSION}-${GODOT_CHANNEL}"
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_CHANNEL}"
+          curl -fsSL --retry 3 "$base/${release}_linux.x86_64.zip" -o "$RUNNER_TEMP/godot.zip"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$engine"
+          mv "$engine/${release}_linux.x86_64" "$engine/godot"
+          chmod +x "$engine/godot"
+          version=$("$engine/godot" --version)
+          [[ "$version" == "${GODOT_VERSION}.${GODOT_CHANNEL}."* ]]
+          curl -fsSL --retry 3 "$base/${release}_export_templates.tpz" -o "$RUNNER_TEMP/templates.tpz"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" 'templates/android_release.apk' \
+            'templates/windows_release_x86_64.exe' 'templates/version.txt' -d "$tpl_dir"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;$ANDROID_BUILD_TOOLS"
+          cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          EOF
+          printf '%s\n' "$engine" >> "$GITHUB_PATH"
+
+      - name: Import game and run the end-to-end journey
+        run: |
+          godot --headless --path godot --import
+          XDG_DATA_HOME="$RUNNER_TEMP/journey-user" godot --headless --path godot --script res://tests/journey.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/linear-user" godot --headless --path godot --script res://tests/linear_preview.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/linear-touch-user" godot --headless --path godot --script res://tests/linear_preview.gd -- --skip-notice
+          XDG_DATA_HOME="$RUNNER_TEMP/linear-legacy-user" godot --headless --path godot --script res://tests/linear_preview.gd -- --legacy
+
+      - name: Export and verify the signed Android ARM64 APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          ANDROID_RELEASE_CERT_SHA256: ${{ vars.ANDROID_RELEASE_CERT_SHA256 }}
+        run: |
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_RELEASE_KEYSTORE_BASE64}"
+          : "${GODOT_ANDROID_KEYSTORE_RELEASE_USER:?Missing ANDROID_RELEASE_KEY_ALIAS}"
+          : "${GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD:?Missing ANDROID_RELEASE_KEY_PASSWORD}"
+          : "${ANDROID_RELEASE_CERT_SHA256:?Missing ANDROID_RELEASE_CERT_SHA256}"
+          umask 077
+          keystore=$(mktemp --suffix=.jks "$RUNNER_TEMP/kiriakari-signing.XXXXXX")
+          trap 'rm -f -- "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          unset ANDROID_KEYSTORE_BASE64
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$keystore"
+          assets="$RUNNER_TEMP/release-assets"
+          mkdir -p "$assets"
+          apk="$assets/Kiriakari-$RELEASE_TAG-android-arm64.apk"
+          godot --headless --path godot --export-release "Android ARM64 Release" "$apk"
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS"
+          "$tools/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/apk-signature.txt"
+          "$tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/apk-badging.txt"
+          node godot/tools/check-release.cjs apk "$RELEASE_TAG" "$RUNNER_TEMP/apk-badging.txt" \
+            "$RUNNER_TEMP/apk-signature.txt" > "$RUNNER_TEMP/apk-certificate.sha256"
+
+      - name: Package Windows x86_64 and write checksums
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          assets="$RUNNER_TEMP/release-assets"
+          windows="$RUNNER_TEMP/windows-package"
+          mkdir -p "$windows"
+          godot --headless --path godot --export-release "Windows Desktop" "$windows/Kiriakari.exe"
+          test -s "$windows/Kiriakari.exe"
+          cp godot/distribution/README.txt "$windows/README.txt"
+          cp godot/content/NotoSansSC-OFL.txt "$windows/NotoSansSC-OFL.txt"
+          {
+            printf 'tag=%s\ncommit=%s\ngodot=%s.%s\n' "$RELEASE_TAG" "$SOURCE_COMMIT" "$GODOT_VERSION" "$GODOT_CHANNEL"
+            printf 'android_signing_sha256=%s\n' "$(cat "$RUNNER_TEMP/apk-certificate.sha256")"
+            printf 'android_configuration=%s\n' "$(cat "$RUNNER_TEMP/release-config.json")"
+          } > "$assets/BUILD.txt"
+          cp "$assets/BUILD.txt" "$windows/BUILD.txt"
+          (cd "$windows" && zip -q "$assets/Kiriakari-$RELEASE_TAG-windows-x86_64.zip" Kiriakari.exe README.txt NotoSansSC-OFL.txt BUILD.txt)
+          (cd "$assets" && sha256sum "Kiriakari-$RELEASE_TAG-android-arm64.apk" "Kiriakari-$RELEASE_TAG-windows-x86_64.zip" BUILD.txt > SHA256SUMS)
+
+      - name: Preserve verified packages for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-release-assets
+          path: |
+            ${{ runner.temp }}/release-assets/*.apk
+            ${{ runner.temp }}/release-assets/*.zip
+            ${{ runner.temp }}/release-assets/BUILD.txt
+            ${{ runner.temp }}/release-assets/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
+
+  smoke-windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-release-assets
+          path: release-assets
+      - name: Start the packaged Windows executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = "release-assets/Kiriakari-$env:RELEASE_TAG-windows-x86_64.zip"
+          Expand-Archive -LiteralPath $package -DestinationPath windows-smoke
+          $dir = (Resolve-Path windows-smoke).Path
+          $log = Join-Path $dir 'smoke.log'
+          $process = Start-Process -FilePath (Join-Path $dir 'Kiriakari.exe') -WorkingDirectory $dir `
+            -ArgumentList @('--headless', '--quit-after', '10', '--log-file', ('"' + $log + '"')) -WindowStyle Hidden -PassThru
+          if (!$process.WaitForExit(30000)) {
+            Stop-Process -InputObject $process
+            throw 'Windows package did not exit after the smoke test.'
+          }
+          if (!(Test-Path -LiteralPath $log)) { throw 'Windows package did not write its startup log.' }
+          Get-Content -LiteralPath $log
+          if ($process.ExitCode -ne 0 -or (Select-String -LiteralPath $log -Pattern 'SCRIPT ERROR:|Parse Error:|Failed loading resource' -Quiet)) {
+            throw "Windows package startup failed (exit $($process.ExitCode))."
+          }
+
+  draft:
+    needs: [package, smoke-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-release-assets
+          path: release-assets
+      - name: Verify artifacts and create a draft without replacing an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_COMMIT: ${{ needs.package.outputs.commit }}
+        working-directory: release-assets
+        run: |
+          sha256sum --check SHA256SUMS
+          tag_ref=$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object | [.type,.sha] | @tsv')
+          read -r ref_type ref_sha <<< "$tag_ref"
+          while [[ "$ref_type" == tag ]]; do
+            tag_ref=$(gh api "repos/$GH_REPO/git/tags/$ref_sha" --jq '.object | [.type,.sha] | @tsv')
+            read -r ref_type ref_sha <<< "$tag_ref"
+          done
+          [[ "$ref_type" == commit && "$ref_sha" == "$SOURCE_COMMIT" ]]
+          gh release create "$RELEASE_TAG" --verify-tag --draft \
+            --title "雾灯町：时之茧 $RELEASE_TAG" --generate-notes \
+            --notes 'Windows x86_64 解压后运行 Kiriakari.exe；Android ARM64 下载 APK 安装。请先查看 SHA256SUMS 和 BUILD.txt。' \
+            "Kiriakari-$RELEASE_TAG-android-arm64.apk" "Kiriakari-$RELEASE_TAG-windows-x86_64.zip" BUILD.txt SHA256SUMS

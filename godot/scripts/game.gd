@@ -19,8 +19,12 @@ const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", 
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
+	"linearPhoto": ["坡顶的旧照片", "cg-village-photo", "树后面露出一角红屋顶。"],
+	"linearCalendar": ["灯骨下的旧历页", "cg-linear-torn-page", "墙上是十六号。撕下来的十五号垫在灯骨底下。"],
+	"linearCharm": ["石沿下的挂饰", "cg-linear-charm", "葵从水里提起一条快要烂断的带子。"],
+	"linearWorkshop": ["灯铺避雨", "cg-nagi-saya-mio-lantern-workshop", "凪婆婆把干布递给纱夜，澪按住了桌上的灯纸。"],
 	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在旧地图上，五个人约好在站台见。"],
-	"prologueTrain": ["23:59 的山间隧道", "cg-prologue-train", "电车驶入浓雾的那一秒，所有人的手表一起停住了。"],
+	"prologueTrain": ["23:59 的末班车", "cg-prologue-train", "电车驶入浓雾的那一秒，所有人的手表一起停住了。"],
 	"ignition": ["第一簇火", "cg-first-flame", "这一次，是你亲手护住了灯火。"],
 	"photo": ["长椅上的约定", "cg-sisters-platform", "如果迷了路，就在原地等我。"],
 	"crane": ["纸鹤的愿望", "cg-crane-wish", "那时，她说的以后，也包括她自己。"],
@@ -78,6 +82,7 @@ var map := MapView.new()
 var hud := GameHUD.new()
 var score := GameScore.new()
 var actions: StoryActions
+var linear_preview: LinearPreview
 var puzzles: PuzzlePanel
 var playing := false
 var app_paused := false
@@ -102,13 +107,20 @@ var focused := {}
 var sitting := false
 var in_cutscene := false
 var cutscene_token := 0
+var viewpoint_cover: ColorRect
+var viewpoint_fade: Tween
 
 func _ready() -> void:
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://content/world.json"))
 	story = content.story
-	rules = StoryRules.new(content.maps)
+	preload("res://scripts/village_terraces.gd").install(content.maps, story.zones)
+	preload("res://scripts/classroom.gd").install(content.maps)
+	preload("res://scripts/night_train.gd").install(content.maps)
+	preload("res://scripts/station_art.gd").install(content.maps)
+	rules = StoryRules.new(content.maps, story.zones)
 	profile = PlayerProfile.new(content.maps)
 	actions = StoryActions.new(self)
+	linear_preview = LinearPreview.new(self)
 	puzzles = PuzzlePanel.new(self)
 	add_child(map)
 	add_child(hud)
@@ -163,6 +175,13 @@ func validator_for(path: String) -> Callable:
 func save() -> bool:
 	if not playing:
 		return true
+	if rules.linear_active():
+		walk_save_elapsed = 0.0
+		if not SaveFile.write(LinearPreview.SAVE_PATH, rules.state, linear_preview.valid_save):
+			push_warning("Unable to save linear preview")
+			return false
+		walk_save_dirty = false
+		return true
 	var next := profile.data.duplicate(true)
 	next.journey = rules.state
 	next.endings = gallery
@@ -205,6 +224,7 @@ func show_home() -> void:
 			hud.option("返回标题", show_home))
 	hud.option("结局之书", show_gallery)
 	hud.option("人物档案", func(): show_profiles(false))
+	hud.option("线性章节试玩", linear_preview.show_menu)
 	hud.option("存档备份", show_backup_menu)
 
 func show_quit_confirm() -> void:
@@ -269,8 +289,24 @@ func begin_play(prologue: bool) -> void:
 	save()
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
+	elif rules.state.get("linear_step", "") == "complete":
+		linear_preview.show_complete()
+	elif rules.state.get("linear_step", "") == "search_riku" and rules.flag("linearPhotoTouched"):
+		linear_preview.photo_aftermath()
+	elif rules.linear_active() and rules.state.zone == "prologue-school" and not rules.flag("proAgreed") and rules.classmates_to_talk_to().is_empty():
+		linear_preview.classroom_agreement()
+	elif rules.linear_active() and rules.state.zone == "prologue-train":
+		linear_preview.check_train_arrival()
 	elif prologue:
 		var move_tip := "按 WASD 或方向键移动。面向人或物件，按 E 对话/调查。引灯点亮后，可按 Q 切换日期。" if hud.desktop_mode else "拖动摇杆移动。面向人或物件，按「调查」。引灯点亮后，可用「引灯」切换日期。"
+		if rules.linear_active():
+			move_tip = "WASD / 方向键移动，按 E 对话或调查。" if hud.desktop_mode else "拖动摇杆移动，面向人或物件按「调查」。"
+			talk([
+				["", "放学铃响过一阵了。窗外快下雨，教室里还有五个人。"],
+				["纱夜", "澪，先别收书包。葵说她有东西给我们看。"],
+				["陆", "等一下，DV 还开着。葵，你刚才说的是哪一站？"],
+			], func(): hud.show_notice(move_tip + "\n" + rules.objective(), 7.0))
+			return
 		if rules.state.zone == "prologue-school":
 			talk([
 				["", "七月中旬的傍晚，橘红色夕阳斜斜照进雾灯高校的旧教室。放学铃早就响过了，可教室里还留着五道不肯散去的身影。"],
@@ -335,9 +371,42 @@ func flash_blackout(hold := 0.72, on_dark := Callable(), on_done := Callable()) 
 				if on_done.is_valid():
 					on_done.call())))
 
-func reposition() -> void:
-	cutscene_token += 1
-	in_cutscene = false
+func change_viewpoint(on_dark: Callable, on_done: Callable, lead := 0.0) -> void:
+	if instant_cinematics():
+		on_dark.call()
+		on_done.call()
+		return
+	in_cutscene = true
+	clear_input()
+	viewpoint_cover = ColorRect.new()
+	viewpoint_cover.color = Color(0.0, 0.0, 0.0, 0.0)
+	viewpoint_cover.z_index = 100
+	hud.root.add_child(viewpoint_cover)
+	viewpoint_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	viewpoint_fade = create_tween()
+	if lead > 0.0:
+		viewpoint_fade.tween_interval(lead)
+	viewpoint_fade.tween_property(viewpoint_cover, "color:a", 1.0, 0.22)
+	viewpoint_fade.tween_callback(on_dark)
+	viewpoint_fade.tween_interval(0.14)
+	viewpoint_fade.tween_property(viewpoint_cover, "color:a", 0.0, 0.25)
+	viewpoint_fade.tween_callback(func():
+		viewpoint_cover.queue_free()
+		viewpoint_cover = null
+		viewpoint_fade = null
+		in_cutscene = false
+		on_done.call())
+
+func reposition(during_blackout := false) -> void:
+	if not during_blackout:
+		if is_instance_valid(viewpoint_fade):
+			viewpoint_fade.kill()
+			viewpoint_fade = null
+		if is_instance_valid(viewpoint_cover):
+			viewpoint_cover.queue_free()
+			viewpoint_cover = null
+		cutscene_token += 1
+		in_cutscene = false
 	sitting = false
 	map.set_seated(false, Vector2.ZERO, Vector2.ZERO, true)
 	map.reset_cinematics()
@@ -382,19 +451,32 @@ func clear_input() -> void:
 	hud.clear_pressed()
 
 func current_zone() -> Dictionary:
-	return rules.fog_zone(story.zones[rules.state.zone])
+	var zone := rules.fog_zone(story.zones[rules.state.zone])
+	return linear_preview.zone_overlay(zone) if rules.linear_active() else zone
 
 func refresh() -> void:
-	map.rebuild(content.maps[rules.state.zone], current_zone(), rules, actions.completed)
-	hud.area.text = current_zone().name
+	map.rebuild(rules.layout(rules.state.zone), current_zone(), rules, actions.completed)
+	# Resolve the actor pose, camera and light before the rebuilt map is drawn.
+	var position_on_grid := Vector2(from)
+	if progress >= 0.0:
+		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
+	map.update_view(position_on_grid, facing, progress, rules, 0.0)
+	var place: String = current_zone().name
+	hud.set_location(place, linear_preview.area_label(place) if rules.linear_active() else "")
 	hud.set_dock_status(rules.objective())
 	var cur_era := rules.active_era()
+	hud.phase.visible = not rules.linear_active()
 	hud.set_phase_visual(rules.flag("lantern"), cur_era != "present", cur_era)
 	hud.set_era_bar(rules.flag("lantern"), rules.available_eras(), cur_era)
+	if rules.linear_active():
+		hud.set_era_bar(false, [], cur_era)
 	score.echo = cur_era != "present"
 	match rules.state.zone:
 		"prologue-school": score.set_scene(GameScore.Scene.CLASSROOM)
-		"prologue-train": score.set_scene(GameScore.Scene.TRAIN)
+		"prologue-train":
+			score.set_scene(GameScore.Scene.TRAIN)
+			if rules.linear_active():
+				score.train_muffled = rules.flag("linearTrainArrived")
 		_: score.set_scene(GameScore.Scene.EXPLORATION)
 	sync_environment_audio()
 	update_focus()
@@ -416,6 +498,13 @@ func sync_environment_audio() -> void:
 func update_focus() -> void:
 	focused = {}
 	var front: Vector2i = destination + StoryRules.DIRECTIONS[facing] if progress >= 0.0 else rules.front_cell()
+	if rules.linear_active() and rules.active_fog_hunt() == "riku":
+		var tile := destination if progress >= 0.0 else from
+		for target: Dictionary in StoryRules.FOG_TARGETS.riku:
+			var nearby := StoryRules.cell(target.tile)
+			if not rules.flag(target.flag) and nearby.distance_squared_to(tile)==1:
+				front = nearby
+				break
 	for object: Dictionary in current_zone().objects:
 		if rules.can_investigate(object, front):
 			focused = object
@@ -428,12 +517,21 @@ func update_focus() -> void:
 				front = from
 				break
 	hud.set_hint("" if focused.is_empty() else actions.display_name(focused))
-	var action_label := "进入" if focused.get("mark") == "exit" else ("坐下" if focused.get("action") == "bench" else ("对话" if focused.has("character") else "调查"))
+	var action_label := "进入" if focused.get("mark") == "exit" else ("坐下" if focused.get("action") == "bench" and not rules.linear_active() else ("对话" if focused.has("character") else "调查"))
+	if rules.linear_active() and focused.get("mark") == "exit":
+		if focused.get("action") == "go-station-from-train":
+			action_label = "下车"
+		elif focused.get("action") == "go-prologue-train":
+			action_label = "出发"
+		elif focused.get("action") in ["go-station", "go-town", "go-village-lane", "go-village-upper", "go-village-shrine"]:
+			action_label = "前往"
 	hud.set_inspect_visual(not focused.is_empty(), "存档" if focused.get("mark") == "save" else action_label)
-	hud.set_lantern_resonance(not focused.is_empty() and actions.has_other_era_secret(focused))
+	hud.set_lantern_resonance(not rules.linear_active() and not focused.is_empty() and actions.has_other_era_secret(focused))
 	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
 
 func doorway_slide(axis: Vector2i) -> Vector2i:
+	if rules.linear_active() and rules.in_fog_hunt():
+		return Vector2i.ZERO
 	# Classic 2D RPG doorway corner-slide assist: if pushing into a wall right beside an exit doorway
 	# or a 1-tile framed passage (like the unlocked ticket gate), smoothly glide 1 tile sideways.
 	var perp := Vector2i(axis.y, axis.x)
@@ -472,13 +570,16 @@ func _process(delta: float) -> void:
 		if ceili(left) != ceili(before):
 			hud.set_dock_status(rules.objective())
 	var remaining := delta
+	var walked := 0.0
 	if progress >= 0.0:
 		var time_to_land := MOVE_TIME * (1.0 - progress)
 		if remaining >= time_to_land:
+			walked = 1.0 - progress
 			remaining -= time_to_land
 			land_step()
 		else:
-			progress += remaining / MOVE_TIME
+			walked = remaining / MOVE_TIME
+			progress += walked
 	if progress < 0.0 and not hud.panel_open and not in_cutscene:
 		var stick_axis := hud.stick.take_direction()
 		var from_stick := stick_axis != Vector2i.ZERO
@@ -496,6 +597,7 @@ func _process(delta: float) -> void:
 				if rules.is_open(rules.state.zone, from + axis):
 					destination = from + axis
 					progress = minf(remaining / MOVE_TIME, .999)
+					walked += progress
 				elif from_stick:
 					var slide := doorway_slide(axis)
 					if slide != Vector2i.ZERO:
@@ -503,6 +605,7 @@ func _process(delta: float) -> void:
 						rules.state.facing = facing
 						destination = from + slide
 						progress = minf(remaining / MOVE_TIME, .999)
+						walked += progress
 				update_focus()
 	if walk_save_dirty:
 		walk_save_elapsed += delta
@@ -511,7 +614,10 @@ func _process(delta: float) -> void:
 	var position_on_grid := Vector2(from)
 	if progress >= 0.0:
 		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
-	map.update_view(position_on_grid, facing, progress, rules, delta)
+	map.update_view(position_on_grid, facing, progress, rules, delta, walked)
+	if not hud.panel_open and not in_cutscene and map.update_studio_glimpse(position_on_grid, delta):
+		rules.state.flags.linearStudioGlimpsed = true
+		walk_save_dirty = true
 
 func land_step() -> void:
 	from = destination
@@ -625,8 +731,9 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		handle_back()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and playing:
-		reposition()
-		update_focus()
+		if not is_instance_valid(viewpoint_cover):
+			reposition()
+			update_focus()
 		save()
 
 func on_action(name: String) -> void:
@@ -655,6 +762,11 @@ func on_action(name: String) -> void:
 	clear_input()
 	match name:
 		"inspect":
+			if rules.linear_active() and rules.is_fog_target(focused.get("action","")):
+				var toward := StoryRules.DIRECTIONS.find(StoryRules.cell(focused.cells[0])-from)
+				if toward>=0:
+					facing = toward
+					rules.state.facing = facing
 			if sitting:
 				stand_up()
 			elif not focused.is_empty() and (rules.faces(focused)
@@ -666,7 +778,7 @@ func on_action(name: String) -> void:
 		"saves": show_save_menu()
 		"pause": show_pause()
 
-func change_zone(id: String) -> void:
+func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := false) -> void:
 	if rules.in_fog_hunt():
 		hud.show_notice("浓雾把出口彻底吞没了。先在雾里找到大家。")
 		return
@@ -678,6 +790,8 @@ func change_zone(id: String) -> void:
 			"river": "雾太浓了。先让钟楼重新转动。"
 		}.get(id, "此路暂时无法通行。"))
 		return
+	if rules.linear_active() and linear_preview.before_travel(id):
+		return
 	var previous_id: String = rules.state.zone
 	var previous := current_zone()
 	var arriving: Dictionary = story.zones[id]
@@ -685,6 +799,8 @@ func change_zone(id: String) -> void:
 	var arrival_facing: Dictionary = arriving.get("arrivalFacing", {})
 	var spawn: Array = arrival_from.get(previous_id,
 		previous.returnAt if previous.get("parent") == id else arriving.spawn)
+	if arrival_tile != Vector2i(-1, -1) and rules.is_open(id, arrival_tile):
+		spawn = [arrival_tile.x, arrival_tile.y]
 	if previous.get("parent") == id and not rules.is_open(id, StoryRules.cell(spawn)):
 		hud.show_notice("门外现世被落石塞住了。打开引灯回到回忆，门前的路才会重新通开。")
 		return
@@ -703,12 +819,17 @@ func change_zone(id: String) -> void:
 	elif id == "tower":
 		rules.state.flags.towerReached = true
 		rules.add_unique(rules.state.seen, "tower-reached")
-	reposition()
+	reposition(under_cover)
 	hud.close()
-	score.play_sfx("door")
-	changed(arriving.sub)
-	map.begin_arrival()
+	if not under_cover:
+		score.play_sfx("door")
+	changed("" if rules.linear_active() else arriving.sub)
+	if not under_cover:
+		map.begin_arrival()
 	map.update_view(Vector2(from), facing, -1.0, rules, 0.0)
+	if rules.linear_active():
+		linear_preview.after_travel(previous_id)
+		return
 	var arrival_key := "arrival-" + id
 	if id == "station" and previous_id in ["station-shed", "station-office"] and rules.active_era() == "0716" and "station" not in rules.state.solved and "station-0716-uncanny" not in rules.state.seen:
 		actions.play_station_0716_uncanny()
@@ -732,6 +853,9 @@ func select_era_index(index: int) -> void:
 
 func select_era(target_era: String) -> void:
 	if hud.panel_open or not playing or app_paused or in_cutscene:
+		return
+	if rules.linear_active():
+		hud.show_notice("引灯可以照路。日期随剧情推进。")
 		return
 	if rules.in_fog_hunt():
 		hud.show_notice("雾太厚了，引灯的光晕散不开。先在雾里找到同伴。")
@@ -846,7 +970,7 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 	rules.add_unique(rules.state.seen, "cg-" + id)
 	if id in ["photo", "crane", "shrine", "tape", "ignition"]:
 		score.play_sfx("chime", -4.0)
-	elif id == "wellDiscovery":
+	elif id in ["wellDiscovery", "linearCharm"]:
 		score.play_sfx("pickup", -5.0)
 	save()
 	var open_panel := func() -> void:
@@ -865,7 +989,16 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 						after.call())
 		var art: Texture2D = load("res://content/" + cg[1] + ".png")
 		if closeup:
-			hud.show_closeup(art, dismiss_cg)
+			var picture := hud.show_closeup(art, dismiss_cg)
+			if id == "linearPhoto" and not instant_cinematics():
+				var glass := ShaderMaterial.new()
+				glass.shader = preload("res://scripts/photo_glass.gdshader")
+				picture.material = glass
+				var wipe := picture.create_tween()
+				wipe.tween_interval(0.42)
+				wipe.tween_method(func(t: float): glass.set_shader_parameter("cleared",t),
+					0.0,1.0,0.85).set_trans(Tween.TRANS_SINE)
+				wipe.tween_callback(func(): picture.material = null)
 		else:
 			hud.panel(cg[0], false, false)
 			hud.illustration(art, clampf(hud.root.size.y * .53, 140, 430))
@@ -886,7 +1019,7 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 func show_bag() -> void:
 	hud.panel("背包", false, true, true)
 	if rules.state.items.is_empty():
-		hud.paragraph("背包里只有姐姐的来信。")
+		hud.paragraph("还没有收起什么东西。" if rules.linear_active() else "背包里只有姐姐的来信。")
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
@@ -897,6 +1030,9 @@ func show_bag() -> void:
 		if index < 0:
 			continue
 		var detail: String = BAG_CAPTIONS[index]
+		if rules.linear_active() and item == "waterJar":
+			index = StoryRules.ITEMS.keys().find("wellBucket")
+			detail = "半桶河水"
 		if item == "guideLamp":
 			detail += " · " + ("已点亮" if rules.flag("lantern") else "熄灭")
 		elif item == "ticket0716" and rules.flag("ticketPunched"):
@@ -917,9 +1053,20 @@ func show_item(id: String) -> void:
 		else:
 			item_title = "剪过角的 0716 票根"
 			item_desc = "右下角被检票钳剪掉了一块缺口。翻到背面时，缺口边缘残留着半个模糊的铅笔字迹，可惜关键的部分已经被剪掉了。"
+	if rules.linear_active():
+		intact_pre_punch = false
+		if id == "waterJar":
+			item_title = "半桶河水"
+			item_desc = "从东河浅水处提上来的半桶冷水，水面还晃着几粒细沙。"
+		elif id == "guideLamp":
+			item_desc = "从站务室取出的木框灯。提柄上的红结，澪小时候见姐姐打过。"
+		elif id == "lockerKey":
+			item_desc = "从站务室矮柜铜钩上取下的黄铜小钥匙，柄上刻着「保线」。"
+		elif id == "ticket0716" and rules.flag("ticketPunched"):
+			item_desc = "莲剪掉的那一角又回来了。" if rules.active_era() == "0715" else "右下角留着检票钳剪出的缺口。"
 	hud.panel(item_title, false, true, true)
 	hud.on_back = show_bag
-	var icon: int = StoryRules.ITEMS.keys().find(id)
+	var icon: int = StoryRules.ITEMS.keys().find("wellBucket" if rules.linear_active() and id == "waterJar" else id)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	hud.body.add_child(row)
@@ -949,6 +1096,28 @@ func item_art(index: int) -> AtlasTexture:
 
 func show_journal(tab := "journey") -> void:
 	hud.panel("手记")
+	if rules.linear_active():
+		hud.paragraph(rules.objective(), GameHUD.GOLD)
+		if rules.flag("linearTimetableRead") or rules.flag("linearFestivalNoticeRead") or rules.flag("linearWorkshopDate"):
+			hud.paragraph("祭典在七月十六日。站务室里那张车票也是这一天。")
+		if rules.flag("linearFirstRecording"):
+			hud.paragraph("陆用 DV 拍下了涨水的井。井绳断了，附近没有桶。")
+		if rules.state.get("linear_step") == "search_riku":
+			hud.option("问问纱夜", func(): linear_preview.ask_saya())
+		if rules.flag("linearPhotoTouched"):
+			hud.paragraph("澪指给纱夜看树后的红屋顶时，雨停了。")
+			if not linear_preview.date_uncertain():
+				hud.paragraph("婆婆说，明晚才是十六号。今天其实是七月十五日，还没下雨。")
+		elif rules.flag("linearRainReplayed"):
+			hud.paragraph("垫灯骨的旧历页不见了，墙上的日历从十六变成了十五。DV 一停，雨声也停了。")
+		if rules.flag("linearComparedWell"):
+			hud.paragraph("DV 里还听得见雨声。井里的水没了，绳子却是完整的，底下还拴着一只桶。")
+		if rules.flag("linearBridgeChecked"):
+			hud.paragraph("渡灯桥头的细沙上，陆只看见自己的鞋印。")
+		if rules.flag("linearPendantFound"):
+			hud.paragraph("葵在井里找到了陆的挂饰。")
+		hud.option("设置与存档", show_pause)
+		return
 	var bar := HBoxContainer.new()
 	hud.body.add_child(bar)
 	for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"], ["profiles", "人物"]]:
@@ -998,23 +1167,35 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 				var section: String = pair[0]
 				puzzles.key(bar, pair[1], func(): show_journal(section), section == "profiles")
 		hud.paragraph("同行伙伴与雾灯町众人的档案记录。随着调查推进，档案中会记录下更多细节。", GameHUD.GOLD)
+		var grid := GridContainer.new()
+		grid.columns = 4
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 12)
+		hud.body.add_child(grid)
 		for entry: Dictionary in CharacterProfiles.ENTRIES:
 			var eid: String = entry.id
 			var tag: String = entry.get("truth_tag", entry.tag) if (truth_unlocked and entry.has("truth_tag")) else entry.tag
-			var btn := hud.option("%s  ·  %s" % [entry.name, tag], func(): show_profiles(from_journal, eid))
-			btn.custom_minimum_size.y = 66
+			var btn := hud.option("%s  ·  %s" % [entry.name, tag], func(): show_profiles(from_journal, eid), false, grid)
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(0, 158)
 			var slot := int(entry.slot)
 			btn.icon = character_portrait(slot)
 			btn.expand_icon = true
-			btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-			btn.add_theme_constant_override("icon_max_width", 48)
-			btn.add_theme_constant_override("h_separation", 14)
+			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+			btn.add_theme_constant_override("icon_max_width", 82)
+			btn.add_theme_font_size_override("font_size", 14)
 		hud.option("返回手记" if from_journal else "返回标题", hud.on_back, false, hud.footer)
 		return
 	var target: Dictionary = {}
-	for entry: Dictionary in CharacterProfiles.ENTRIES:
+	var target_index := -1
+	for idx in CharacterProfiles.ENTRIES.size():
+		var entry: Dictionary = CharacterProfiles.ENTRIES[idx]
 		if entry.id == selected_id:
 			target = entry
+			target_index = idx
 			break
 	if target.is_empty():
 		show_profiles(from_journal)
@@ -1029,6 +1210,7 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 	var bust_tex: Texture2D = load(bust_path)
 	var pic := TextureRect.new()
 	pic.texture = bust_tex
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.custom_minimum_size = Vector2(180, 240)
@@ -1046,7 +1228,11 @@ func show_profiles(from_journal: bool, selected_id := "") -> void:
 				hud.paragraph("【调查记录】" + str(pair[1]), GameHUD.IVORY, info)
 	if truth_unlocked and target.has("truth_note"):
 		hud.paragraph("【07·17 真相】" + str(target.truth_note), Color("#f2a6b0"), info)
+	var prev_id: String = CharacterProfiles.ENTRIES[(target_index - 1 + CharacterProfiles.ENTRIES.size()) % CharacterProfiles.ENTRIES.size()].id
+	var next_id: String = CharacterProfiles.ENTRIES[(target_index + 1) % CharacterProfiles.ENTRIES.size()].id
+	hud.option("上一位", func(): show_profiles(from_journal, prev_id), false, hud.footer).custom_minimum_size.x = 110
 	hud.option("返回人物列表", hud.on_back, false, hud.footer).custom_minimum_size.x = 144
+	hud.option("下一位", func(): show_profiles(from_journal, next_id), false, hud.footer).custom_minimum_size.x = 110
 
 func show_map() -> void:
 	hud.panel("雾灯町地图")
@@ -1086,6 +1272,10 @@ func slot_caption(index: int) -> String:
 	return caption + "  ·  " + str(zone.get("name", "雾灯町")) + "  ·  " + str(era.get("short", "现世")) + "\n" + recorded
 
 func show_save_menu(save_point: Dictionary = {}) -> void:
+	if playing and rules.linear_active():
+		hud.close()
+		hud.show_notice("已保存试玩进度。" if save() else "试玩存档保存失败。")
+		return
 	hud.panel("选择存档位置" if not save_point.is_empty() else "读取存档")
 	var return_to: Callable = hud.close if playing else show_home
 	hud.on_back = return_to
@@ -1135,7 +1325,7 @@ func confirm_save_slot(index: int, save_point: Dictionary) -> void:
 func show_pause() -> void:
 	hud.panel("暂停")
 	hud.option("回到游戏", hud.close)
-	hud.option("读取存档", show_save_menu)
+	hud.option("保存试玩进度" if rules.linear_active() else "读取存档", show_save_menu)
 	hud.option("声音 · " + score.ambience_label(), func():
 		score.cycle_ambience_mode()
 		save_preferences()
@@ -1207,6 +1397,9 @@ func show_bridge_memorial() -> void:
 
 func show_ending(id: String) -> void:
 	if not rules.can_end(id):
+		return
+	if rules.linear_active() and id == "fog_consumed":
+		linear_preview.fog_timeout()
 		return
 	rules.state.ending = id
 	score.set_environment(0.0, 0.0)

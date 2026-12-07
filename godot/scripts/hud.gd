@@ -5,9 +5,9 @@ signal action(name: String)
 signal era_selected(era_id: String)
 
 const FONT := preload("res://content/KiriakariUI.ttf")
-const IVORY := Color("#e8e8e2")
-const GOLD := Color("#c5b38e")
-const GOLD_BRIGHT := Color("#ead8b4")
+const IVORY := Color("#f0e9d9")
+const GOLD := Color("#bc9861")
+const GOLD_BRIGHT := Color("#f1d5a0")
 const SLATE_BG := Color("#0c1a23f0")
 const SLATE_PANEL := Color("#0b1822f4")
 const TITLE := preload("res://content/title.png")
@@ -17,27 +17,30 @@ const DEPARTURE_NEWS := preload("res://content/cg-departure-newspaper.png")
 const TITLE_SILHOUETTE := preload("res://scripts/title_silhouette.gdshader")
 const TITLE_CHILD_MIO := preload("res://content/title-cast-child-mio.png")
 const TITLE_NAGI := preload("res://content/title-cast-nagi.png")
+const TITLE_SHIORI := preload("res://content/title-cast-shiori.png")
 const TITLE_ASUMI := preload("res://content/title-cast-asumi.png")
-const TITLE_RIKU := preload("res://content/title-cast-riku.png")
-const TITLE_AOI := preload("res://content/title-cast-aoi.png")
+const TITLE_REN := preload("res://content/title-cast-ren.png")
+const TITLE_RIKU := preload("res://content/title-cast-riku-viewfinder.png")
+const TITLE_AOI := preload("res://content/title-cast-aoi-silhouette.png")
 const TITLE_SOMA := preload("res://content/title-cast-soma.png")
-const TITLE_SAYA := preload("res://content/title-cast-saya.png")
-const TITLE_SAYA_ECHO := preload("res://content/title-cast-saya-echo.png")
+const TITLE_SAYA := preload("res://content/title-cast-saya-seated.png")
+const TITLE_SAYA_ECHO := preload("res://content/title-cast-saya-echo-seated.png")
 const TITLE_CAST: Array[Texture2D] = [
 	TITLE_NAGI,
 	TITLE_RIKU,
 	TITLE_CHILD_MIO,
-	preload("res://content/title-cast-shiori.png"),
+	TITLE_SHIORI,
 	TITLE_ASUMI,
 	TITLE_AOI,
 	TITLE_SOMA,
-	preload("res://content/title-cast-ren.png"),
+	TITLE_REN,
 	TITLE_SAYA,
 ]
 const TITLE_CAST_ECHOES: Dictionary[Texture2D, Texture2D] = {
-	TITLE_RIKU: preload("res://content/title-cast-riku-echo.png"),
-	TITLE_AOI: preload("res://content/title-cast-aoi-echo.png"),
-	TITLE_SOMA: preload("res://content/title-cast-soma-echo.png"),
+	TITLE_CHILD_MIO: preload("res://content/title-cast-child-mio-echo.png"),
+	TITLE_RIKU: preload("res://content/title-cast-riku-viewfinder-echo-soft-light.png"),
+	TITLE_AOI: preload("res://content/title-cast-aoi-silhouette-echo-soft-light.png"),
+	TITLE_SOMA: preload("res://content/title-cast-soma-echo-soft-light.png"),
 }
 const UI_PANEL := preload("res://content/pl-ui-panel.png")
 const UI_BTN_SLATE := preload("res://content/pl-ui-btn-slate.png")
@@ -50,39 +53,48 @@ const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
 const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
 const STAGE_SPLIT := 304.0 / 416.0
 
-class OrnateFrame extends Control:
-	var accent := Color("#d4b17088")
-	var corner := 8.0
-	var inset := 5.0
+class LacquerPanel extends Control:
+	var folio := false
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(queue_redraw)
 
 	func _draw() -> void:
-		if size.x < 24.0 or size.y < 24.0:
+		if size.x < 32.0 or size.y < 24.0:
 			return
-		var r := Rect2(Vector2(inset, inset), size - Vector2(inset * 2.0, inset * 2.0))
-		draw_rect(r, Color(accent.r, accent.g, accent.b, accent.a * .34), false, 1.0)
-		var c := Color(accent.r, accent.g, accent.b, minf(1.0, accent.a * 1.15))
-		var pts := [
-			[r.position, Vector2(corner, 0), Vector2(0, corner)],
-			[Vector2(r.end.x, r.position.y), Vector2(-corner, 0), Vector2(0, corner)],
-			[Vector2(r.position.x, r.end.y), Vector2(corner, 0), Vector2(0, -corner)],
-			[r.end, Vector2(-corner, 0), Vector2(0, -corner)]
-		]
-		for item: Array in pts:
-			var p: Vector2 = item[0]
-			var dx: Vector2 = item[1]
-			var dy: Vector2 = item[2]
-			draw_line(p, p + dx, c, 1.6)
-			draw_line(p, p + dy, c, 1.6)
+		var corners := PackedVector2Array([Vector2.ZERO, Vector2(size.x,0), size, Vector2(0,size.y)])
+		draw_polygon(corners, PackedColorArray([Color("#223533"),Color("#192725"),Color("#101a1b"),Color("#152322")]))
+		# Concentric water lines are confined to the far right, behind the controls.
+		var origin := Vector2(size.x - 18, size.y + 26)
+		for ring in range(4):
+			var radius := 42.0 + ring * 18.0
+			draw_arc(origin, radius, PI, TAU, 48, Color("#c0a77918"), 1.0, true)
+			draw_arc(origin, radius + 3, PI, TAU, 48, Color("#c0a7790c"), 1.0, true)
+		draw_line(Vector2.ZERO, Vector2(size.x,0), Color("#b79c70"), 2)
+		draw_line(Vector2(0,3), Vector2(size.x,3), Color("#ae9a7345"), 1)
+		if folio:
+			draw_rect(Rect2(Vector2(5,5),size-Vector2(10,10)),Color("#aa91624a"),false,1)
+		for side in [0.0, 1.0]:
+			var x: float = lerpf(14, size.x-14, side)
+			var dx: float = 1.0 if side == 0 else -1.0
+			draw_polyline(PackedVector2Array([Vector2(x,10),Vector2(x,6),Vector2(x+dx*14,6)]),Color("#d0ae73"),1)
+
+class WatchSeal extends Control:
+	func _draw() -> void:
+		var cx := size.x * .5
+		var cy := size.y * .5
+		var center := Vector2(cx,cy)
+		draw_circle(center, 8, Color("#ba995f"), false, 1, true)
+		draw_polyline(PackedVector2Array([center+Vector2(-3,2),center,center+Vector2(0,-5)]),Color("#f9dda0"),1.3,true)
+		draw_circle(center,1.2,Color("#f9dda0"))
 
 var root := Control.new()
 var play := Control.new()
 var overlay := Control.new()
 var stick := ThumbStick.new()
 var area: Label
+var location_title: Label
 var era_bar: PanelContainer
 var era_row: HBoxContainer
 var hint: Label
@@ -163,27 +175,30 @@ func _ready() -> void:
 	# Compact location label above the pixel scene.
 	var area_plate := PanelContainer.new()
 	area_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area_plate.add_theme_stylebox_override("panel", pill_skin(Color("#111d26eb"), Color("#a4b4bc30"), 5, 14, 7))
+	area_plate.add_theme_stylebox_override("panel", pill_skin(Color("#132321f5"), Color("#ac90618a"), 2, 10, 6))
 	play.add_child(area_plate)
 	area_plate.position = Vector2(14, 10)
 	var area_row := HBoxContainer.new()
 	area_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_theme_constant_override("separation", 8)
 	area_plate.add_child(area_row)
-	var dot := ColorRect.new()
-	dot.color = GOLD
-	dot.custom_minimum_size = Vector2(2, 14)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area_row.add_child(dot)
-	area = text_label("雾灯车站", 17, GOLD_BRIGHT)
+	var seal := WatchSeal.new()
+	seal.custom_minimum_size = Vector2(18, 18)
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_row.add_child(seal)
+	location_title = text_label("", 16, IVORY)
+	location_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	location_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	area_row.add_child(location_title)
+	area = text_label("", 13, GOLD_BRIGHT)
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(area)
+	set_location("雾灯车站")
 
 	# Top-left Guide Lantern Timeline Era Bar (appears once the lantern is lit, grows as dates unlock!)
 	era_bar = PanelContainer.new()
-	era_bar.add_theme_stylebox_override("panel", pill_skin(Color("#111d26eb"), Color("#a4b4bc30"), 5, 5, 4))
+	era_bar.add_theme_stylebox_override("panel", pill_skin(Color("#132321f5"), Color("#ac90618a"), 2, 5, 4))
 	play.add_child(era_bar)
 	era_bar.position = Vector2(14, 48)
 	era_row = HBoxContainer.new()
@@ -216,6 +231,7 @@ func _ready() -> void:
 	play_dock.offset_right = 0.0
 	play_dock.offset_top = 0.0
 	play_dock.offset_bottom = 0.0
+	add_lacquer(play_dock)
 
 	# Bottom-left virtual stick neatly seated inside the dedicated bottom deck (hidden on PC desktop)
 	play_dock.add_child(stick)
@@ -255,7 +271,7 @@ func _ready() -> void:
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_plate.add_child(hint)
 
-	dock_status = text_label("", 13, Color("#a0adb5"))
+	dock_status = text_label("", 14, Color("#d7d1bd"))
 	dock_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_status.custom_minimum_size.x = 1
 	dock_status.add_theme_constant_override("line_spacing", 2)
@@ -278,13 +294,14 @@ func _ready() -> void:
 	# Non-blocking notification ribbon.
 	toast_plate = PanelContainer.new()
 	toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_plate.add_theme_stylebox_override("panel", pill_skin(Color("#111d26eb"), Color("#a4b4bc30"), 5, 14, 7))
+	toast_plate.add_theme_stylebox_override("panel", pill_skin(Color("#162522f5"), Color("#b19a6c99"), 2, 14, 6))
 	play.add_child(toast_plate)
-	toast_plate.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	toast_plate.offset_left = 178
-	toast_plate.offset_right = -156
-	toast_plate.offset_top = 10
-	toast_plate.offset_bottom = 44
+	toast_plate.anchor_left = .5
+	toast_plate.anchor_right = .5
+	toast_plate.anchor_top = STAGE_SPLIT
+	toast_plate.anchor_bottom = STAGE_SPLIT
+	toast_plate.offset_top = -45
+	toast_plate.offset_bottom = -13
 	toast_plate.hide()
 	toast = text_label("", 13, GOLD_BRIGHT)
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -303,7 +320,7 @@ func _ready() -> void:
 func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> PanelContainer:
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel", pill_skin(Color("#17232cf2"), Color("#87969e50"), 4, 6, 1))
+	badge.add_theme_stylebox_override("panel", pill_skin(Color("#11201ef5"), Color("#a58a5999"), 2, 4, 0))
 	host.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	badge.offset_left = -12 + shift.x
@@ -331,6 +348,19 @@ func set_desktop_mode(enabled: bool) -> void:
 	for badge: Control in key_badges:
 		if is_instance_valid(badge):
 			badge.visible = enabled
+	for badge: Control in [bag_badge, journal_badge]:
+		if not is_instance_valid(badge): continue
+		(badge.get_parent() as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT if enabled else HORIZONTAL_ALIGNMENT_CENTER
+		badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+		badge.offset_left = -22
+		badge.offset_right = -4
+		badge.offset_top = -8
+		badge.offset_bottom = 8
+
+func set_location(place: String, full_label := "") -> void:
+	location_title.text = place
+	area.text = full_label.trim_prefix(place + " · ")
+	area.visible = not area.text.is_empty() and area.text != place
 
 func set_hint(text: String) -> void:
 	hint.text = text
@@ -403,25 +433,25 @@ func update_safe_area() -> void:
 	root.offset_bottom = (safe.end.y - display.y) * ratio.y
 
 static func button_skin(state := "normal", accent := false, pad_x := 14, pad_y := 8) -> StyleBoxFlat:
-	var background := Color("#17242ee8")
-	var edge := Color("#a6b7c12b")
+	var background := Color("#223330f5")
+	var edge := Color("#98846589")
 	match state:
 		"hover":
-			background = Color("#293a45f5")
-			edge = Color("#c5b38e99")
+			background = Color("#344740")
+			edge = Color("#dbc18e")
 		"pressed":
-			background = Color("#34424af5")
+			background = Color("#534535")
 			edge = GOLD
 		"disabled":
-			background = Color("#101a2266")
-			edge = Color("#a6b7c112")
+			background = Color("#172220bd")
+			edge = Color("#8b846345")
 		"focus":
 			background = Color.TRANSPARENT
 			edge = GOLD_BRIGHT
 	if accent and state == "normal":
-		background = Color("#b6a17a20")
-		edge = Color("#c5b38e77")
-	var box := skin(background, edge, 5, pad_y, 1)
+		background = Color("#504532")
+		edge = Color("#d3b17a")
+	var box := skin(background, edge, 2, pad_y, 1)
 	box.set_content_margin(SIDE_LEFT, pad_x)
 	box.set_content_margin(SIDE_RIGHT, pad_x)
 	return box
@@ -490,6 +520,12 @@ static func fill(parent: Control, child: Control) -> void:
 	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+static func add_lacquer(host: Control, folio := false) -> void:
+	var trim := LacquerPanel.new()
+	trim.folio = folio
+	trim.clip_contents = true
+	fill(host, trim)
+
 static func text_label(text: String, font_size := 16, color := IVORY) -> Label:
 	var result := Label.new()
 	result.text = text
@@ -552,6 +588,10 @@ func show_notice(message: String, duration := 3.8) -> void:
 	toast.text = message
 	toast_plate.visible = not message.is_empty()
 	if not message.is_empty():
+		var text_width := toast.get_theme_font("font").get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+		var width := minf(text_width + 34, root.size.x - 28)
+		toast_plate.offset_left = -width * .5
+		toast_plate.offset_right = width * .5
 		toast_timer.start(duration)
 
 func fade_in_overlay(duration := 0.32) -> void:
@@ -683,6 +723,9 @@ func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	figure.anchor_right = .40
 	figure.anchor_top = .023
 	figure.anchor_bottom = 1.01
+	if character == TITLE_SHIORI:
+		figure.anchor_right = .375
+		figure.anchor_bottom = .97
 
 	var shade := TextureRect.new()
 	var gradient := Gradient.new()
@@ -734,7 +777,7 @@ func show_departure_news(advance: Callable) -> void:
 	if not reduced_motion:
 		fade_in_overlay(0.45)
 
-func show_closeup(art: Texture2D, advance: Callable) -> void:
+func show_closeup(art: Texture2D, advance: Callable) -> TextureRect:
 	var stage := ending_stage()
 	var picture := TextureRect.new()
 	picture.name = "InvestigationCloseup"
@@ -745,6 +788,7 @@ func show_closeup(art: Texture2D, advance: Callable) -> void:
 	fill(stage, picture)
 	picture.offset_bottom = -57
 	ending_continue(stage, advance)
+	return picture
 
 func ending_continue(stage: Control, advance: Callable) -> void:
 	var controls := HBoxContainer.new()
@@ -804,7 +848,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	play.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0) if dialogue else Color("#050f16d4")
+	dim.color = Color.TRANSPARENT if dialogue else Color("#07120fb0")
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	if dialogue and not has_choices:
@@ -836,7 +880,10 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		card.offset_bottom = -10
 
 	var bg := PanelContainer.new()
-	bg.add_theme_stylebox_override("panel", dock_skin(22, 10) if dialogue else skin(Color("#101c26fa"), Color("#9aaeb844"), 8, 20, 1, 16))
+	var padding := dock_skin(22, 10) if dialogue else skin(Color("#162321"), Color("#b89c70"), 2, 20, 1)
+	padding.draw_center = false
+	bg.add_theme_stylebox_override("panel", padding)
+	add_lacquer(card, not dialogue)
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	if dialogue and not has_choices:
@@ -858,7 +905,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		if portrait:
 			var portrait_box := PanelContainer.new()
 			portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			portrait_box.add_theme_stylebox_override("panel", skin(Color("#182630"), Color("#c5b38e44"), 4, 3, 1))
+			portrait_box.add_theme_stylebox_override("panel", skin(Color("#192b28"), Color("#c7a46e99"), 1, 3, 1))
 			split.add_child(portrait_box)
 			var avatar := TextureRect.new()
 			avatar.texture = portrait
@@ -889,7 +936,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 			avatar.custom_minimum_size = Vector2(44, 44)
 			avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			header.add_child(avatar)
-		var heading := text_label(title, 14 if dialogue else 22, GOLD_BRIGHT)
+		var heading := text_label(title, 15 if dialogue else 22, GOLD_BRIGHT)
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(heading)
@@ -902,13 +949,14 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 			header.add_child(close_button)
 
 		var divider := ColorRect.new()
-		divider.color = Color("#a6b7c12b")
+		divider.color = Color("#ba9e6a63")
 		divider.custom_minimum_size.y = 1
 		structure.add_child(divider)
 
 	var scroll := ScrollContainer.new()
 	dialog_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	structure.add_child(scroll)
@@ -988,6 +1036,8 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 		result.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	result.disabled = disabled
 	result.pressed.connect(on_press)
+	if destination != footer and not destination.get_meta("title_actions", false):
+		result.mouse_filter = Control.MOUSE_FILTER_PASS
 	if destination == footer:
 		result.custom_minimum_size.x = 88 if dialog else 110
 		footer.show()

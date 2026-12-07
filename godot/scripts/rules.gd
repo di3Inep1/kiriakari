@@ -64,12 +64,33 @@ const FOG_TARGETS := {
 	]
 }
 const FOG_SECONDS := {"riku": 50.0, "aoi": 38.0, "soma": 23.0}
+const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete"]
+const LINEAR_ZONES := ["prologue-school", "prologue-train", "station", "station-office", "station-shed", "town", "town-workshop", "village-lane", "village-upper", "village-shrine"]
+const RIKU_AT_WORKSHOP := Vector2i(5, 7)
+const MIO_AT_WORKSHOP := Vector2i(4, 4)
+const AOI_AT_SHUTTER := Vector2i(8, 10)
+const AOI_AT_WELL := Vector2i(15, 18)
 
 var state := {}
 var maps: Dictionary
+var zone_defs: Dictionary
+var original_npc_cells := {}
+var fog_route := {}
+var fog_route_key := ""
 
-func _init(world_maps: Dictionary) -> void:
+func _init(world_maps: Dictionary, world_zones: Dictionary = {}) -> void:
 	maps = world_maps
+	zone_defs = world_zones
+	for zone: String in ["prologue-school","station", "town"]:
+		var occupants := {}
+		for object: Dictionary in zone_defs.get(zone, {}).get("objects", []):
+			if object.has("character"):
+				for pair: Array in object.cells:
+					var tile := cell(pair)
+					if not occupants.has(tile):
+						occupants[tile] = []
+					occupants[tile].append(str(object.action))
+		original_npc_cells[zone] = occupants
 	reset()
 
 static func cell(pair: Array) -> Vector2i:
@@ -84,6 +105,55 @@ func reset() -> void:
 
 func active_era() -> String:
 	return str(state.get("era", "0716" if state.get("phase", "present") == "echo" else "present"))
+
+func linear_active() -> bool:
+	return state.get("linear_step", "") in LINEAR_STEPS
+
+func controlled_actor() -> int:
+	match state.get("linear_step", ""):
+		"bucket_search", "dry_well", "ask_water", "river_water", "deliver", "film": return 5
+		"discovery", "complete": return 8
+	return 0
+
+func linear_base_actor_visible(zone: String, action: String, era: String) -> bool:
+	match zone:
+		"prologue-school":
+			return not flag("proAgreed")
+		"station":
+			if action == "ren":
+				return era == "0716"
+			return action != "st-saya-depart" and not flag("townReached")
+		"town":
+			if active_fog_hunt() == "riku":
+				return is_fog_target(action)
+			return state.linear_step == "workshop" and action in ["town-riku", "town-saya", "town-aoi", "town-soma"]
+	return true
+
+func linear_staged_actors(zone: String) -> Dictionary:
+	var stage: String = state.get("linear_step", "")
+	if stage == "film" and flag("linearPhotoTouched"):
+		if zone == "town":
+			return {"linear-mio":Vector2i(8,10),"linear-saya":Vector2i(6,10)}
+		if zone == "town-workshop":
+			return {"linear-nagi":Vector2i(6,5)}
+	if zone == "town-workshop" and (stage == "search_riku" or (flag("linearPhotoTouched") and stage in ["dry_well","ask_water","river_water","deliver"])):
+		return {"linear-nagi": Vector2i(6,5)}
+	if zone == "town-workshop" and stage in ["workshop", "bucket_search", "calendar", "dry_well", "river_water", "deliver", "film"]:
+		var actors := {"linear-nagi": Vector2i(6, 5), "linear-saya": Vector2i(7, 5)}
+		if controlled_actor() == 0:
+			actors["linear-riku"] = RIKU_AT_WORKSHOP
+		else:
+			actors["linear-mio"] = MIO_AT_WORKSHOP
+		return actors
+	if zone == "town":
+		if stage == "aftermath" and flag("linearShutterSearched"):
+			return {"linear-soma": Vector2i(6,10)}
+		if stage in ["discovery", "complete"]:
+			var by_well := flag("linearAoiByWell")
+			return {"linear-soma": Vector2i(6,10),
+				"linear-saya": Vector2i(16,18) if by_well else Vector2i(6,9),
+				"linear-mio": Vector2i(14,18) if by_well else Vector2i(7,10)}
+	return {}
 
 func available_eras() -> Array[String]:
 	var result: Array[String] = ["present"]
@@ -122,24 +192,46 @@ func pickup(key: String) -> void:
 	add_item(PICKUPS[key])
 
 func can_visit(zone: String) -> bool:
+	if zone.begins_with("village-") and not linear_active():
+		return false
+	if linear_active() and zone not in LINEAR_ZONES:
+		return false
 	return maps.has(zone) and state.solved.size() >= PARTS.get(zone, 0)
 
-func is_open(zone: String, tile: Vector2i, phase_override := "", era_override := "") -> bool:
+func layout(zone: String) -> Dictionary:
 	var map: Dictionary = maps[zone]
+	return map.get("linear_layout", map) if linear_active() else map
+
+func is_open(zone: String, tile: Vector2i, phase_override := "", era_override := "") -> bool:
+	var map := layout(zone)
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
-		return false
-	if int(map.solids[tile.y * width + tile.x]) != 0:
 		return false
 	var check_era: String = active_era() if era_override.is_empty() else era_override
 	if era_override.is_empty() and not phase_override.is_empty():
 		check_era = "0716" if phase_override == "echo" else "present"
 	var check_phase: String = ("present" if check_era == "present" else "echo") if not era_override.is_empty() else (state.phase if phase_override.is_empty() else phase_override)
 	var fog_targets: Array = FOG_TARGETS.get(active_fog_hunt(), []) if zone == state.zone else []
+	var original_actors: Array = original_npc_cells.get(zone, {}).get(tile, []) if linear_active() else []
+	# The classic layout reserves some NPC cells as solids and others as gates.
+	# Preview occupancy follows each actor's current position.
+	if int(map.solids[tile.y * width + tile.x]) != 0 and original_actors.is_empty():
+		return false
+	if linear_active():
+		if tile in linear_staged_actors(zone).values():
+			return false
+		if fog_targets.is_empty():
+			for action: String in original_actors:
+				if linear_base_actor_visible(zone, action, check_era):
+					return false
 	for target: Dictionary in fog_targets:
+		if linear_active() and flag(target.flag):
+			continue
 		if tile == cell(target.tile):
 			return false
 	for gate: Dictionary in map.gates:
+		if not original_actors.is_empty() and gate.has("untilFlag") and not gate.has("id") and gate.cells.size() == 1 and cell(gate.cells[0]) == tile:
+			continue
 		if gate.cells.size() == 1 and fog_targets.any(func(target: Dictionary) -> bool: return cell(gate.cells[0]) == cell(target.origin)):
 			continue
 		var blocked := false
@@ -183,6 +275,7 @@ func fog_time() -> float:
 	return float(state.get("fog_time", FOG_SECONDS.get(active_fog_hunt(), 0.0)))
 
 func reset_fog_search() -> void:
+	fog_route_key = ""
 	var hunt := active_fog_hunt()
 	state.fog_time = FOG_SECONDS[hunt]
 	for target: Dictionary in FOG_TARGETS[hunt]:
@@ -221,6 +314,13 @@ func first_fog_call() -> String:
 	if active_fog_hunt() != "riku":
 		return ""
 	var player := cell(state.player)
+	if linear_active():
+		var axis := fog_step(player)
+		if axis == Vector2i.ZERO:
+			return ""
+		if not is_open("town",player+axis):
+			return "就在身边。按「对话」回应。"
+		return "沿路往%s，呼喊声更近。" % ["南","西","东","北"][DIRECTIONS.find(axis)]
 	var next_call := Vector2i.ZERO
 	var distance := INF
 	for target: Dictionary in FOG_TARGETS.riku:
@@ -241,6 +341,28 @@ func first_fog_call() -> String:
 	else:
 		direction = "北" if next_call.y < 0 else "南"
 	return direction + "边传来一声呼喊。"
+
+# Trace sound back along walkable streets. Rebuild only when the party changes.
+func fog_step(at: Vector2i) -> Vector2i:
+	var key := active_era() + "/".join(fog_remaining())
+	if fog_route_key != key:
+		fog_route_key = key
+		fog_route.clear()
+		var queue: Array[Vector2i] = []
+		for target: Dictionary in FOG_TARGETS.riku:
+			if not flag(target.flag):
+				queue.append(cell(target.tile))
+				fog_route[cell(target.tile)] = Vector2i.ZERO
+		var index := 0
+		while index < queue.size():
+			var here := queue[index]
+			index += 1
+			for direction: Vector2i in DIRECTIONS:
+				var neighbor := here + direction
+				if not fog_route.has(neighbor) and is_open("town",neighbor):
+					fog_route[neighbor] = -direction
+					queue.append(neighbor)
+	return fog_route.get(at,Vector2i.ZERO)
 
 func is_fog_target(action: String) -> bool:
 	var hunt := active_fog_hunt()
@@ -285,7 +407,7 @@ func next_era_id() -> String:
 	return list[(idx + 1) % list.size()]
 
 func can_switch_era(target_era: String) -> bool:
-	if not flag("lantern") or in_fog_hunt():
+	if linear_active() or not flag("lantern") or in_fog_hunt():
 		return false
 	if target_era not in available_eras():
 		return false
@@ -440,6 +562,10 @@ func missing_for_seventeenth() -> Array[String]:
 		missing.append("在 07·17 的旧校书库收听磁带 B 面")
 	if not flag("renConfessed"):
 		missing.append("在 07·17 的雾灯车站向莲当面对质")
+	if not flag("uneaseWindow"):
+		missing.append("带着引灯回站务室，再看一眼旧窗里的倒影")
+	if not flag("uneaseDesk"):
+		missing.append("回旧校教室，再看看靠门那张刻着名字的旧课桌")
 	return missing
 
 func can_end(id: String) -> bool:
@@ -450,7 +576,7 @@ func can_end(id: String) -> bool:
 	if id == "dawn":
 		return missing_for_dawn().is_empty()
 	if id == "seventeenth":
-		return missing_for_seventeenth().is_empty() and has_all_unease() and not flag("sayaJoinedAtStation")
+		return missing_for_seventeenth().is_empty() and not flag("sayaJoinedAtStation")
 	return true
 
 func classmates_to_talk_to() -> PackedStringArray:
@@ -467,16 +593,66 @@ func objective() -> String:
 			var status := "灯火将熄 · %d 秒    还没找到：" % ceili(fog_time()) + "、".join(left)
 			var call := first_fog_call()
 			return status if call.is_empty() else status + "\n" + call
+	if linear_active():
+		match state.linear_step:
+			"arrival":
+				if state.zone == "station-office":
+					return "看看售票台上有没有返程车次。"
+				if state.zone in ["station", "station-office", "station-shed"]:
+					return "站台上没有人。去西边亮着灯的站务室看看。"
+			"station":
+				if flag("ticketPunched"):
+					return "通过南侧检票闸门，从石阶下到下街。"
+				if flag("matchesFound") and not flag("lantern"):
+					return "在背包里用防潮火柴点亮引灯。"
+				if flag("lampFound") and not flag("lantern"):
+					return "钥匙上刻着「保线」。去站台东边的小屋看看。"
+				if not flag("lantern"):
+					return "在站务室找一找纱夜说的那盏灯。"
+				return "回站台，把车票交给站务员。" if flag("renMet") else "提灯回站台，看看检票口有没有人。"
+			"workshop":
+				return "问问屋里糊灯的婆婆，这里还有没有别的路下山。" if state.zone == "town-workshop" else "去下街西侧的制灯铺避雨问路。"
+			"bucket_search":
+				if flag("linearFirstRecording"):
+					return "陆 · 回制灯铺问问有没有木桶。"
+				if flag("linearCheckedRope"):
+					return "陆 · 站在井北边，用 DV 拍下涨水的井。"
+				return "陆 · 去下街南边看看井绳和木桶。"
+			"calendar":
+				if active_era() == "0715":
+					return "澪 · 在窗边回放陆的 DV。" if not flag("linearRainReplayed") else "澪 · 把 DV 还给陆。"
+				return "澪 · 揭开窗边粘在灯骨上的垫纸。"
+			"search_riku": return "澪 · 和纱夜去北边的坡道走走，顺便找找陆（可在手记里问问纱夜）。"
+			"ask_water": return "陆 · 提着空桶回下街的制灯铺，问问婆婆。"
+			"dry_well": return "陆 · 回到上次拍摄的位置，用 DV 对照井口。"
+			"river_water": return "陆 · 带着木桶沿下街往东，到河边浅水处取水。"
+			"deliver": return "陆 · 把河水送回制灯铺。"
+			"film": return "陆 · 回井边，用 DV 拍下干涸的井。"
+			"aftermath":
+				if flag("linearWellSearched"):
+					return "澪 · 井边没人应。去制灯铺看看陆有没有回去拿手机。"
+				if flag("linearShutterSearched"):
+					return "澪 · 苍真守着制灯铺。去街南的井边找陆。"
+				return "澪 · 找陆。他去井边拍录像，手机还留在制灯铺。"
+			"discovery": return "葵 · 沿着井边的石栏，找找陆有没有落下东西。"
+			"complete": return "已找到陆的挂饰。线性试玩到此结束。"
 	if state.zone == "town" and flag("waterDrawn") and not flag("rikuMissing") and "town-save-lantern" not in state.seen:
 		return "陆还在井边。井东边亮着一盏存档灯。"
 	if state.zone == "prologue-school":
 		if flag("proAgreed"):
+			if linear_active():
+				return "纱夜在楼下等你。从右下方的教室门出去，今晚搭末班车。"
 			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
 		var remaining := classmates_to_talk_to()
 		if remaining.is_empty():
 			return "大家都聊过了。去看看后墙布告栏上的雾灯町旧地图吧。"
 		return "先和教室里的同学聊一聊。还没聊过：" + "、".join(remaining) + "。"
 	if state.zone == "prologue-train":
+		if linear_active():
+			if flag("linearTrainArrived"):
+				return "雾灯站到了。从车厢中间的门下车。"
+			var waiting := preload("res://scripts/night_train.gd").remaining(state.flags)
+			return "列车正在减速。" if waiting.is_empty() else "和车厢里的同学聊聊「时之茧」。还没聊过：" + "、".join(waiting) + "。"
 		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
 	if not flag("lampFound"):
 		return "找一找姐姐留在车站的东西。"
@@ -496,9 +672,12 @@ func objective() -> String:
 			return "旧校舍的线索已经找齐。回旧校书库查看记录柜吧。"
 		3: return "书库东侧有通往十三刻钟楼的小径。去看看停摆的钟芯吧。"
 	if "0717" in available_eras():
-		if not flag("tapeBHeard") or not flag("renConfessed"):
-			return "已铭刻隐藏刻度 07·17。去 07·17 的旧校书库听磁带 B 面，并回雾灯车站向莲对质。"
-		return "07·17 的全部真相已浮现。前往渡灯桥，与纱夜和桥头的影子了结一切。"
+		var missing := missing_for_seventeenth()
+		if not missing.is_empty():
+			return "还有细节没对上。" + missing[0] + "。"
+		if flag("sayaJoinedAtStation"):
+			return "纱夜打算和你一起离开。过桥前若还有事想确认，可以请她在渡灯桥等一等。"
+		return "线索已经对上了。去渡灯桥，和纱夜确认最后一件事。"
 	if flag("noticedTicketTime"):
 		return "车票上的时间和纱夜记得的不一样。回钟楼讲台核对旧记录。"
 	return "雾正在散去。沿渡灯桥去见纱夜和桥头的人影。"
@@ -530,6 +709,8 @@ func restore(raw: Variant) -> bool:
 	var loaded_memories: Array = raw.memories
 	var loaded_seen: Array = raw.seen
 	state = raw.duplicate(true)
+	if raw.has("linear_step") and not linear_active():
+		return false
 	state.items = []
 	for item: String in loaded_items:
 		if ITEMS.has(item):
@@ -584,7 +765,7 @@ func restore(raw: Variant) -> bool:
 		else:
 			state.fog_origin = maps[state.zone].spawn.duplicate()
 	state.facing = clampi(int(state.facing), 0, 3)
-	state.phase = "echo" if flag("lantern") and state.phase == "echo" else "present"
+	state.phase = "echo" if (linear_active() or flag("lantern")) and state.phase == "echo" else "present"
 	var unlocked: Array = []
 	if raw.get("unlocked_eras") is Array:
 		for e: Variant in raw.unlocked_eras:

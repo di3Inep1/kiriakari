@@ -1,6 +1,6 @@
 # 雾灯町：时之茧
 
-Godot 4.7.2 + GDScript 原生版，支持 Windows 和 Android 横屏离线游玩。2026-12-04 本地 Windows x64 试玩包位于 `build/windows/Kiriakari-Windows-x64-Aoi-Unified.zip`，解压后运行 `Kiriakari.exe`。
+Godot 4.7.2 + GDScript 原生版，支持 Windows 和 Android 横屏离线游玩。本地导出和 GitHub 正式版验收见 [发布流程](../docs/RELEASE.md)。Windows ZIP 解压后运行 `Kiriakari.exe`。
 
 开发进展见 [项目总览（含剧透）](../docs/COCOON-PROJECT-SUMMARY.md)。本地试玩验证见 [QA](../docs/QA.md)。
 
@@ -16,18 +16,22 @@ pwsh godot/tools/godot.ps1 doctor              # 引擎 / 导出模板 / Android
 pwsh godot/tools/godot.ps1 import              # 无头导入，刷新 .godot/ 与资源索引
 pwsh godot/tools/godot.ps1 run                 # 有窗口运行
 pwsh godot/tools/godot.ps1 editor              # 打开编辑器
-pwsh godot/tools/godot.ps1 test                # 用独立用户目录跑 tests/journey.gd
+pwsh godot/tools/godot.ps1 test                # 原版与三套线性试玩回归，独立用户目录
 pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"
 node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 ~~~
 
 `godot/**` 变更时 CI 会跑内容校验、无头导入和端到端流程测试（`.github/workflows/godot.yml`）。VS Code 装好推荐扩展（godot-tools）后，任务面板里也有同样的命令。
 
+线性试玩的范围、验收标准和分发说明见 [线性试玩基线](../docs/LINEAR-PREVIEW-BASELINE.md)。本地 `test` 与 CI 均覆盖原版全流程、照片主线、触屏与跳过可选提示、旧日历兼容路径；每套测试使用独立的用户数据目录。
+
 ## 运行
 
 用 Godot 4.7.2 标准版打开 `project.godot`，等待导入完成，按 F5 运行。触屏拖动摇杆走格，面朝物件时调查。桌面也支持方向键或 WASD、E 调查、Q 切换现世和回忆、B 背包、J 手记。
 
 短拨摇杆可以走一格。移动时，画面高亮的是这一格走完后能调查的位置。此时按调查会在到达后执行一次。
+
+在标题选择「线性章节试玩」进入新路线。日期由剧情与物件触发，不能通过 Q 或数字键手动切换。分头行动时会切换操控人物，进度自动保存至独立的 `user://linear-preview.json`，从试玩菜单继续；目前终点为第二章井边。原版完整故事及其存档、结局收藏保持独立。原版的多槽存档和跨设备备份不等同于线性试玩备份。
 
 ## Android 导出
 
@@ -40,7 +44,7 @@ pwsh godot/tools/setup-android.ps1
 还需要 JDK 17（`JAVA_HOME` 指向即可）。装完用 `pwsh godot/tools/godot.ps1 doctor` 确认，Android 一行会列出 platforms 与 build-tools 版本。
 
 ~~~powershell
-pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"          # 输出 build/Kiriakari-android-arm64.apk
+pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"          # 输出 build/Kiriakari-Godot-arm64.apk
 pwsh godot/tools/godot.ps1 export -Preset "Android"                # 含 x86_64，适合模拟器
 ~~~
 
@@ -52,7 +56,7 @@ pwsh godot/tools/godot.ps1 export -Preset "Android"                # 含 x86_64�
 pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 ~~~
 
-发布包需要先在 `export_presets.cfg` 里配好 `keystore/release`、`keystore/release_user`，口令写进不入库的 `export_credentials.cfg`；没配时会直接报「找不到发布密钥库」。签名文件和口令应单独保存，后续更新必须使用相同包名和证书。
+正式 APK 要配置发布密钥。推荐使用 Godot 的发布签名环境变量，或在本地编辑器配置。GitHub 环境的配置方法见 [发布流程](../docs/RELEASE.md#第一次配置)。后续覆盖安装必须使用相同包名和证书。
 
 ## 存档和换包
 

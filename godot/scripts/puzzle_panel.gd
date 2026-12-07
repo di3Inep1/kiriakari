@@ -100,7 +100,7 @@ func key(host: Container, text: String, callback: Callable, disabled := false) -
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if disabled:
 		button.add_theme_color_override("font_disabled_color", GameHUD.GOLD_BRIGHT)
-		button.add_theme_stylebox_override("disabled", GameHUD.skin(Color("#44331ce8"), Color("#e2be79d0"), 8, 7, 1, 2))
+		button.add_theme_stylebox_override("disabled", GameHUD.button_skin("normal", true, 12, 7))
 	button.pressed.connect(callback)
 	host.add_child(button)
 	return button

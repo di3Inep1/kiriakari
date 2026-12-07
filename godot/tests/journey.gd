@@ -36,9 +36,14 @@ func run() -> void:
 	require(game.hud.overlay.get_node("TitleSilhouette").texture == first_silhouette,
 		"The title keeps one silhouette while it is open")
 	var silhouettes := {}
-	for index in GameHUD.TITLE_CAST.size():
+	var prev_silhouette: Texture2D = null
+	var no_repeat := true
+	for index in 36:
 		var figure := game.hud.overlay.get_node("TitleSilhouette") as TextureRect
 		var silhouette := figure.texture
+		if prev_silhouette != null and silhouette == prev_silhouette:
+			no_repeat = false
+		prev_silhouette = silhouette
 		if silhouette == GameHUD.TITLE_AOI:
 			require(not figure.flip_h, "Aoi's inward-facing illustration is shown as drawn")
 		var grade := figure.material as ShaderMaterial
@@ -47,9 +52,8 @@ func run() -> void:
 		silhouettes[silhouette.resource_path] = true
 		press("结局之书")
 		game.handle_back()
-	require(silhouettes.size() == 9 and silhouettes.has("res://content/title-cast-child-mio.png")
-		and game.hud.overlay.get_node("TitleSilhouette").texture == first_silhouette,
-		"Returning from the ending book advances all nine title silhouettes and wraps")
+	require(no_repeat and silhouettes.size() >= 5,
+		"Returning from the ending book randomly rotates title silhouettes without consecutive repeats")
 	require(game.hud.title_cast_frames == GameHUD.TITLE_CAST,
 		"The first title screen uses the everyday portraits for the four classmates")
 	require(game.profile.change("slots", PlayerProfile.empty_slots()), "Starts the save tests without an existing manual slot")
@@ -169,8 +173,9 @@ func run() -> void:
 		"NPC sprites preserve their native aspect ratio at standard actor height")
 	require(absf(game.map.hero.scale.x - game.map.hero.scale.y) < 0.001,
 		"Hero sprite uses uniform aspect-preserving scale")
-	require(game.map.hero_frames.size() == 36,
-		"Hero sprite sheet provides 4 directions x (1 idle + 8 walk) frames")
+	require(game.map.hero_frames.size() == 4 * MapView.MIO_FRAME_COUNT,
+		"Hero provides four directions with distinct idle and walk sequences")
+	check_mio_walk()
 	game.on_action("phase")
 	require(game.hud.toast.text.contains("还没拿到引灯") and rules.state.phase == "present",
 		"Pressing unlit lantern shows guidance instead of failing silently")
@@ -465,6 +470,9 @@ func run() -> void:
 		"Asumi disappears cleanly when switching to 07·16 storm night")
 	game.select_era("0715")
 	inspect("shopMemo")
+	inspect("se-window-dishes")
+	require("se-window-dishes" in rules.state.seen and rules.is_open("town-se-shop",Vector2i(6,7)),
+		"The window display is reachable from the customer aisle")
 	inspect("go-town")
 	require(StoryRules.cell(rules.state.player) == Vector2i(27, 24), "Leaving southeast shop arrives at its doorstep [27,24]")
 	# Cross-era stone well puzzle: in 07·15 (dry well before storm), pull the wooden bucket up from the bottom;
@@ -571,8 +579,10 @@ func run() -> void:
 		"Inspecting the brimming Present well reveals Riku's 7-year rusted camera strap with companions reacting together")
 	game.select_era("0716")
 	inspect("go-town-workshop")
-	require(game.map.world.find_children("TileLayer_*", "TileMapLayer", false, false).size() >= 3,
-		"Chapter 2 town-workshop renders via native Godot 4.7 TileMapLayer nodes")
+	var workshop := game.map.world.get_node_or_null("TileLayer_LanternWorkshop") as TileMapLayer
+	require(rules.state.zone == "town-workshop" and workshop != null and workshop.get_used_cells().size() == 12*11
+		and workshop.get_cell_tile_data(Vector2i(6,8)) != null,
+		"The original route loads the full workshop tilemap, including the doorway")
 	inspect("paste-table")
 	inspect("workbench", false)
 	press("穿红线、补灯纸")
@@ -806,13 +816,26 @@ func run() -> void:
 	inspect("tape")
 	require(rules.flag("tapeBHeard") and "tapeBTruth" in rules.state.clues,
 		"Playing Archive tape in 07·17 reveals Side-B twin-swap recording")
+	require("向莲" in rules.objective() and "磁带" not in rules.objective(),
+		"After hearing the tape the objective only points to the remaining testimony")
 	inspect("go-town")
 	inspect("go-station")
 	inspect("ren")
 	require(rules.flag("renConfessed") and "renTruth" in rules.state.clues
 		and "cg-renConfession" in rules.state.seen,
 		"Confronting Ren in 07·17 plays Ren confession CG and triggers his 7-year confession")
-	# Verify Condition D: Saya waits in Present station, but declining to bring her preserves lone-bridge True Ending V!
+	# These flags were earned earlier. Exercise the objectives of saves which have not earned them yet.
+	var seen_window: bool = rules.flag("uneaseWindow")
+	var seen_desk: bool = rules.flag("uneaseDesk")
+	rules.state.flags.erase("uneaseWindow")
+	rules.state.flags.erase("uneaseDesk")
+	require("旧窗" in rules.objective() and not rules.can_end("seventeenth"),
+		"After both testimonies the objective points to the unverified reflection")
+	rules.state.flags.uneaseWindow = seen_window
+	require("旧课桌" in rules.objective() and not rules.can_end("seventeenth"),
+		"After checking the reflection the objective advances to the remaining desk detail")
+	rules.state.flags.uneaseDesk = seen_desk
+	# Saya can wait at the station or revise the plan with Mio before crossing the bridge.
 	game.select_era("present")
 	require(rules.visible_object(object("st-saya-depart")), "Post-tower Saya waits at the Present station platform")
 	inspect("st-saya-depart")
@@ -828,6 +851,20 @@ func run() -> void:
 	await screenshot("river")
 	inspect("river-white-lamp")
 	inspect("river-mio-lantern")
+	inspect("river-saya")
+	require(rules.state.ending.is_empty(), "Speaking to Saya with all evidence lets the player choose before starting the finale")
+	press("好，我和你一起走")
+	require(rules.flag("sayaJoinedAtStation") and not rules.can_end("seventeenth") and "等一等" in rules.objective(),
+		"Changing to the companion route at the bridge updates the objective and suspends the true ending")
+	inspect("river-save-lantern", false)
+	write_slot(0)
+	game.on_action("pause")
+	read_saved_slot()
+	require(rules.flag("sayaJoinedAtStation"), "Saving and reloading keeps the current companion choice")
+	inspect("river-saya")
+	press("我还有点事想先去确认")
+	require(not rules.flag("sayaJoinedAtStation") and rules.can_end("seventeenth"),
+		"Asking Saya to wait at the bridge restores the true ending route with the same evidence")
 	# Save at the in-world bridgehead stone lantern save point before stepping into the point-of-no-return!
 	inspect("river-save-lantern", false)
 	write_slot(0)
@@ -843,17 +880,20 @@ func run() -> void:
 	require(GameHUD.TITLE_SAYA_ECHO in game.hud.title_cast_frames
 		and GameHUD.TITLE_SAYA not in game.hud.title_cast_frames,
 		"Returning to the title from the true ending shows Saya's obscured portrait")
-	for echo in GameHUD.TITLE_CAST_ECHOES.values():
-		require(echo in game.hud.title_cast_frames, "The true ending reveals " + echo.resource_path)
+	for index in GameHUD.TITLE_CAST.size():
+		var everyday := GameHUD.TITLE_CAST[index]
+		var echo: Texture2D = GameHUD.TITLE_SAYA_ECHO if everyday == GameHUD.TITLE_SAYA else GameHUD.TITLE_CAST_ECHOES.get(everyday, everyday)
+		require(game.hud.title_cast_frames[index] == echo,
+			"The true ending uses the configured Echo illustration for " + everyday.resource_path)
 	read_saved_slot()
-	# Now bring Saya from Present station (Condition D locks out V -> enables normal bridge choice for I, II, IV)!
+	# Keep the companion choice active on the next run of the bridge finale to exercise I, II, and IV.
 	inspect("go-town")
 	game.select_era("present")
 	inspect("go-station")
 	inspect("st-saya-depart")
 	press("好，我和你一起走")
 	require(rules.flag("sayaJoinedAtStation") and not rules.can_end("seventeenth"),
-		"Bringing Saya along from Present station locks out lone-bridge True Ending V")
+		"Choosing to leave with Saya keeps the ordinary bridge route active")
 	inspect("go-town")
 	inspect("go-river")
 	inspect("river-save-lantern", false)
@@ -1088,8 +1128,12 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	require(not game.playing and not game.hud.on_back.is_valid(), "Back from gallery returns to title")
 	press("人物档案")
 	require(game.hud.on_back.is_valid(), "Title character profiles sets back target to title")
-	game.handle_back()
-	require(not game.playing and not game.hud.on_back.is_valid(), "Back from title profiles returns to title")
+	game.hud.close_button.pressed.emit()
+	require(not game.playing and not game.hud.on_back.is_valid(), "Close button from title profiles returns to title")
+	press("读取存档")
+	require(game.hud.on_back.is_valid(), "Title save list sets back target to title")
+	game.hud.close_button.pressed.emit()
+	require(not game.playing and not game.hud.on_back.is_valid(), "Close button from title save list returns to title")
 	game.handle_back()
 	require(game.hud.on_back.is_valid(), "Back on title root opens quit confirmation")
 	game.handle_back()
@@ -1204,6 +1248,42 @@ func read_saved_slot() -> void:
 			press("确认读取")
 			return
 	require(false, "Missing readable save slot")
+
+func check_mio_walk() -> void:
+	var map_view: MapView = game.map
+	var cell := Vector2(game.from)
+	for direction: int in range(4):
+		var idle: Image = map_view.hero_frames[direction * MapView.MIO_FRAME_COUNT].get_image()
+		var size := idle.get_size()
+		var head_end := 42
+		var waist := 82
+		var head := Rect2i(15, 12, size.x - 30, head_end - 12)
+		var upper := Rect2i(0, head_end, size.x, waist - head_end)
+		var lower := Rect2i(0, waist, size.x, size.y - waist)
+		var reference := idle.get_region(head).get_data()
+		var shoulders := {}
+		var stride_images := {}
+		var steady_head := true
+		var planted := true
+		for frame: int in range(1, MapView.MIO_FRAME_COUNT):
+			var pose := map_view.hero_frames[direction * MapView.MIO_FRAME_COUNT + frame].get_image()
+			var rise := roundi(2.0 * pow(sin((frame - 1) * PI / 12.0), 2))
+			steady_head = steady_head and pose.get_region(Rect2i(head.position - Vector2i(0, rise), head.size)).get_data() == reference
+			if (frame - 1) % 12 == 0:
+				planted = planted and pose.get_used_rect().end.y == idle.get_used_rect().end.y
+			shoulders[hash(pose.get_region(upper).get_data())] = true
+			stride_images[hash(pose.get_region(lower).get_data())] = true
+		require(steady_head and planted and shoulders.size() > 1 and stride_images.size() == MapView.MIO_FRAME_COUNT - 1,
+			"Mio's planted steps keep a stable head and coordinated upper body in facing " + str(direction))
+	map_view.update_view(cell, 3, 0.9, rules, 0.1, 0.9)
+	var before_boundary := map_view.walk_phase
+	map_view.update_view(cell, 3, 0.1, rules, 0.03, 0.2)
+	require(is_equal_approx(map_view.walk_phase - before_boundary, 0.2 / MapView.MIO_CYCLE_TILES),
+		"Mio's gait keeps its phase across movement tile boundaries")
+	map_view.update_view(cell, 3, -1.0, rules, 0.016)
+	require(map_view.walk_phase == 0.0 and map_view.hero.texture == map_view.hero_frames[3 * MapView.MIO_FRAME_COUNT],
+		"Releasing movement settles to idle and resets the next step")
+	map_view.update_view(cell, game.facing, -1.0, rules, 0.0)
 
 func press(text: String) -> void:
 	for child: Node in game.hud.overlay.find_children("*", "Button", true, false):

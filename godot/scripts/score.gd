@@ -249,6 +249,9 @@ func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> vo
 		"train_tunnel":
 			stream = TRAIN_TUNNEL
 			base_db = -12.0
+		"train_horn":
+			stream = preload("res://content/train-horn.wav")
+			base_db = -9.0
 		_:
 			stream = CHIME
 	if pitch_jitter >= 0.0:

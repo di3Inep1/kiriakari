@@ -4,12 +4,21 @@ extends Node2D
 const TILE := 32.0
 const ACTOR_HEIGHT := 56.0
 const ACTOR_COLS := 9
-const HERO_COLS := 9
+const FIRST_NPC_INDEX := 1
+const NPC_COLS := 8
+const MIO_CYCLE_TILES := 3.0
+const MIO_FRAME_COUNT := 25 # Idle + 24 samples, 4 world pixels per sample.
+const MIO_SEATED_HEIGHT := 52.0
 const BASE_ZOOM := Vector2(1.18, 1.18)
 const DOCK_RATIO := 112.0 / 416.0
-const HERO := preload("res://content/mio-walk-v2.png")
-const MIO_SIT := preload("res://content/pl-mio-sit.png")
+const HERO := preload("res://content/mio-stride.png")
+const STRIDES := {0: HERO, 5: preload("res://content/riku-stride.png"), 8: preload("res://content/aoi-stride.png")}
+const GRIPS := preload("res://content/stride-hands.json")
+const SAYA_FOLLOW := preload("res://content/saya-follow.png")
+const FOLLOW_CYCLE_TILES := 2.6
+const MIO_SIT := preload("res://content/mio-seated-cast.png")
 const ACTORS := preload("res://content/sprites.png")
+const NPC_ACTORS := preload("res://content/npc-actors-pixel-redrawn.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
 const ATMOSPHERE := preload("res://scripts/atmosphere.gdshader")
 const WATER := preload("res://scripts/water.gdshader")
@@ -21,10 +30,17 @@ const ECHO_0717 := Color("#e4ccd4")
 const PROLOGUE_SUNSET := Color("#f6dec0")
 const PROLOGUE_TRAIN := Color("#c4ceda")
 const INDOOR_ZONES := ["prologue-school", "prologue-train", "station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "shrine-hall", "archive", "school-corridor", "school-classroom", "school-infirmary", "school-broadcast", "tower"]
-const HANDS := [Vector2(8,-12), Vector2(-9,-12), Vector2(9,-12), Vector2(-7,-13)]
 var world := Node2D.new()
 var camera := Camera2D.new()
 var hero: Sprite2D
+var saya: Sprite2D
+var saya_shadow: Sprite2D
+var saya_frames: Array[Texture2D] = []
+var saya_lead: Vector2i
+var saya_cell := Vector2.ZERO
+var saya_trail: Array[Vector2i] = []
+var saya_facing := 0
+var saya_phase := 0.0
 var hero_shadow: Sprite2D
 var hero_reflect: Sprite2D
 var lamp: Sprite2D
@@ -32,6 +48,9 @@ var light: Sprite2D
 var actors := {}
 var actor_facings := {}
 var ghost_nodes: Array[Sprite2D] = []
+var studio_glimpse: Sprite2D
+var carriage_air: ColorRect
+var glimpse_time := -1.0
 var ghost_fade := 1.0
 var ghost_fading := false
 var ghost_agitated := 0.0
@@ -75,7 +94,8 @@ var exit_fade_textures := {}
 var focus_inspect_frames: Array[ImageTexture] = []
 var focus_exit_frames: Array[ImageTexture] = []
 var cue_texture: ImageTexture
-var hero_frames: Array[AtlasTexture] = []
+var hero_frames: Array[Texture2D] = []
+var party_frames := {}
 var lamp_frames: Array[AtlasTexture] = []
 var atmosphere := ShaderMaterial.new()
 var water_material: ShaderMaterial
@@ -87,8 +107,7 @@ var previous_era := "present"
 var reveal := 0.0
 var arrival := 0.0
 var walk_phase := 0.0
-var walk_stop_grace := 0.0
-var prev_step := -1.0
+var previous_actor := 0
 var vfx: VfxLayer
 
 func _ready() -> void:
@@ -106,9 +125,7 @@ func _ready() -> void:
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	atmosphere.shader = ATMOSPHERE
 	veil.material = atmosphere
-	for direction: int in range(4):
-		for frame: int in range(HERO_COLS):
-			hero_frames.append(cropped(HERO, HERO_COLS, 4, frame, direction))
+	hero_frames = stride_frames(0)
 	for frame: int in range(5):
 		lamp_frames.append(cropped(LAMP, 5, 1, frame, 0))
 	var gradient := Gradient.new()
@@ -467,8 +484,19 @@ func sprite(art: Texture2D, top_left: Vector2, depth: float, extent := Vector2.Z
 	return result
 
 func add_art(asset: Dictionary, art_name: String) -> Sprite2D:
-	var node := sprite(load("res://content/" + art_name + ".png"), point(asset.at), asset.depth,
+	var art: Texture2D = load("res://content/" + art_name + ".png")
+	if asset.has("region"):
+		var region: Array = asset.region
+		var cropped_art := AtlasTexture.new()
+		cropped_art.atlas = art
+		cropped_art.region = Rect2(region[0], region[1], region[2], region[3])
+		cropped_art.filter_clip = true
+		art = cropped_art
+	var node := sprite(art, point(asset.at), asset.depth,
 		point(asset.get("extent", [0,0])))
+	node.flip_h = asset.get("flip_h", false)
+	if asset.has("region"):
+		node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if asset.get("leaves", false):
 		node.self_modulate.a = .4
 	if asset.has("thread"):
@@ -496,8 +524,11 @@ func set_reduced_motion(value: bool) -> void:
 	if water_material != null:
 		water_material.set_shader_parameter("calm", float(reduced_motion))
 
-func draw_water(map: Dictionary) -> void:
+func draw_water(map: Dictionary, rainy: bool) -> void:
 	water_material = null
+	if map.has("east_river"):
+		water_material = preload("res://scripts/village_nature.gd").draw_river(world, map.east_river, rainy, reduced_motion)
+		return
 	if map.water.is_empty():
 		return
 	var width := int(map.width)
@@ -516,7 +547,11 @@ func draw_water(map: Dictionary) -> void:
 	ripples.material = shimmer
 
 func build_tilemap_layers(map: Dictionary) -> void:
-	var tm: Dictionary = map.tilemap
+	add_tile_layers(map.tilemap)
+	if map.has("tilemap_detail"):
+		add_tile_layers(map.tilemap_detail)
+
+func add_tile_layers(tm: Dictionary) -> void:
 	var tsize := int(tm.get("tile_size", 32))
 	var tile_set := TileSet.new()
 	tile_set.tile_size = Vector2i(tsize, tsize)
@@ -538,6 +573,9 @@ func build_tilemap_layers(map: Dictionary) -> void:
 		layer_node.tile_set = tile_set
 		layer_node.z_index = int(layer_entry.get("z", -4))
 		layer_node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		if tsize > TILE:
+			layer_node.scale = Vector2.ONE * (float(TILE) / tsize)
+			layer_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 		for cell_data: Array in layer_entry.cells:
 			layer_node.set_cell(
 				Vector2i(int(cell_data[0]), int(cell_data[1])),
@@ -570,6 +608,7 @@ func add_save_marker(id: String, anchor: Vector2) -> void:
 
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable) -> void:
 	var state: Dictionary = rules.state
+	var keep_trail: bool = is_instance_valid(saya) and state.zone == current_zone_id and saya_lead == StoryRules.cell(state.player)
 	if state.zone != current_zone_id:
 		current_zone_id = state.zone
 		actor_facings.clear()
@@ -580,6 +619,12 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	actors.clear()
 	markers.clear()
 	ghost_nodes.clear()
+	studio_glimpse = null
+	glimpse_time = -1.0
+	if state.zone == "village-upper" and state.get("linear_step") == "search_riku" and rules.active_era() == "0716" and not rules.flag("linearStudioGlimpsed"):
+		var glimpse_at := feet(Vector2(17, 9))
+		studio_glimpse = sprite(actor_frame(1, 2), glimpse_at - Vector2(18, 56), glimpse_at.y, Vector2(36, 56))
+		studio_glimpse.hide()
 	ghost_fade = 1.0
 	ghost_fading = false
 	ghost_agitated = 0.0
@@ -587,14 +632,45 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
 	if map.has("tilemap"):
 		build_tilemap_layers(map)
+		if rules.linear_active() and state.zone == "town" and rules.active_era() == "0716":
+			var cobbles := world.get_node_or_null("TileLayer_Cobbles") as TileMapLayer
+			if cobbles:
+				var wet_stone := ShaderMaterial.new()
+				wet_stone.shader = preload("res://scripts/village_wet_stone.gdshader")
+				cobbles.material = wet_stone
 	else:
 		var ground: Texture2D = load("res://content/" + state.zone + "-ground.png")
 		sprite(ground, Vector2.ZERO, -2.0)
-	draw_water(map)
+	draw_water(map, rules.active_era() == "0716")
+	if rules.linear_active() and state.zone in ["station","station-office","station-shed"]:
+		preload("res://scripts/station_art.gd").dress_weather(world,state.zone,rules.active_era()=="0716",reduced_motion)
+	carriage_air = null
+	if state.zone == "prologue-train" and rules.linear_active():
+		carriage_air = ColorRect.new()
+		carriage_air.size = map_size
+		carriage_air.z_index = roundi(map_size.y * 2)
+		carriage_air.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var mist := ShaderMaterial.new()
+		mist.shader = preload("res://scripts/train_mist.gdshader")
+		mist.set_shader_parameter("arrival", 1.0 if rules.flag("linearTrainArrived") else 0.0)
+		carriage_air.material = mist
+		world.add_child(carriage_air)
+	if state.zone == "prologue-school" and rules.linear_active():
+		preload("res://scripts/classroom.gd").pin_timetable(world)
+	var closed_shop: bool = state.zone == "town" and state.get("linear_step", "") in ["aftermath", "discovery", "complete"]
 	for entries: Array in [map.scenery, map.buildings]:
 		for asset: Dictionary in entries:
-			add_art(asset, asset.art)
+			if closed_shop and asset.has("closed_region"):
+				var shuttered := asset.duplicate()
+				shuttered.region = asset.closed_region
+				add_art(shuttered, asset.art)
+			else:
+				add_art(asset, asset.art)
 	for asset: Dictionary in map.props:
+		if rules.linear_active() and asset.id == "town-well-strap" and state.linear_step != "discovery":
+			continue
+		if rules.linear_active() and asset.id == "bench-ghost-miko":
+			continue
 		if asset.has("eras"):
 			if rules.active_era() not in asset.eras:
 				continue
@@ -610,12 +686,26 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			or (asset.get("echoVariant", false) and state.phase != "echo"))
 		if asset.has("closedInPresentUntil") and rules.active_era() == "present" and str(asset.closedInPresentUntil) not in state.solved:
 			variant = false
-		var prop_node := add_art(asset, asset.variant if variant else asset.art)
+		if rules.linear_active() and asset.id == "town-well-wet":
+			variant = false
+		var displayed_asset := asset
+		if variant and asset.has("variant_region"):
+			displayed_asset = asset.duplicate()
+			displayed_asset.region = asset.variant_region
+		var prop_node := add_art(displayed_asset, asset.variant if variant else asset.art)
+		if state.zone == "prologue-school" and rules.linear_active():
+			prop_node.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+			if asset.art == "class-mio":
+				preload("res://scripts/classroom.gd").mark_notebook(prop_node)
+			var width: float = asset.extent[0]
+			sprite(shadow_texture, Vector2(asset.at[0]-3,asset.depth-15), -1, Vector2(width+11,21))
 		if asset.get("ghost", false):
 			prop_node.self_modulate = Color(0.84, 0.93, 1.0, 0.38)
 			prop_node.set_meta("base_y", prop_node.position.y)
 			ghost_nodes.append(prop_node)
 	for source: Dictionary in map.lights:
+		if closed_shop and int(source.x) == 7 and int(source.y) == 8:
+			continue
 		if ((source.get("clockwork", false) and "tower" not in state.solved)
 			or (source.get("shrine", false) and "shrine" not in state.solved)
 			or (source.get("bridge", false) and "bridge-crossing" not in state.seen)):
@@ -631,7 +721,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var is_ghost_actor: bool = object.get("ghostActor", false) == true
 			var dir: int = int(actor_facings.get(object.id, object.get("facing", 0)))
 			actor_facings[object.id] = dir
-			var frame := cropped(ACTORS, ACTOR_COLS, 4, char_index, clampi(dir, 0, 3))
+			var frame := actor_frame(char_index, clampi(dir, 0, 3))
 			var frame_size := frame.get_size()
 			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
 			var npc_reflect: Sprite2D = null
@@ -640,16 +730,21 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 				npc_reflect.flip_v = true
 				npc_reflect.scale.y *= 0.48
 				npc_reflect.self_modulate = Color(0.74, 0.84, 0.96, 0.17)
+			var shadow: Sprite2D = null
 			if not is_ghost_actor:
-				sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
+				shadow = sprite(shadow_texture, anchor - Vector2(10, 4), anchor.y - 1.0)
 			var npc := sprite(frame, anchor - Vector2(extent.x * .5, extent.y), anchor.y, extent)
+			if STRIDES.has(char_index):
+				npc.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+				if npc_reflect:
+					npc_reflect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			if is_ghost_actor:
 				npc.self_modulate = Color(0.84, 0.93, 1.0, 0.44)
 				npc.set_meta("base_x", npc.position.x)
 				npc.set_meta("base_y", npc.position.y)
 				ghost_nodes.append(npc)
 			else:
-				actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "character": char_index, "anchor": anchor}
+				actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "shadow": shadow, "character": char_index, "anchor": anchor}
 		var hide_marker_in_fog := rules.in_fog_hunt() and not rules.is_fog_target(str(object.get("action", "")))
 		if not hide_marker_in_fog and not completed.call(object) and object.get("mark", "") != "scenery":
 			var anchor := point(object.focusAt)
@@ -669,6 +764,8 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 				var target_zone: String = str(object.get("action", "")).trim_prefix("go-")
 				if not target_zone.is_empty() and rules.maps.has(target_zone):
 					exit_locked = not rules.can_visit(target_zone)
+				if state.zone == "prologue-school" and rules.linear_active():
+					exit_locked = not rules.flag("proAgreed")
 				anchor.x = clampf(anchor.x, 12.0, map_size.x - 12.0)
 				anchor.y = clampf(anchor.y, 12.0, map_size.y - 12.0)
 			var half_sz := 8.5 if is_exit else 6.5
@@ -719,19 +816,104 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	focus_ring.hide()
 	npc_cue = sprite(cue_texture, Vector2.ZERO, map_size.y + 3)
 	npc_cue.hide()
-	hero_reflect = sprite(HERO, Vector2.ZERO, 0.0)
+	# A rebuild can be drawn before the next movement tick. Never expose the
+	# full stride sheet as a sprite, even for that first frame.
+	var initial_pose := actor_frame(rules.controlled_actor(), int(state.facing))
+	hero_reflect = sprite(initial_pose, Vector2.ZERO, 0.0)
 	hero_reflect.flip_v = true
 	hero_reflect.self_modulate = Color(0.76, 0.86, 0.96, 0.17)
 	hero_reflect.visible = is_outdoor
 	hero_shadow = sprite(shadow_texture, Vector2.ZERO, 0.0)
-	hero = sprite(HERO, Vector2.ZERO, 0.0)
+	hero = sprite(initial_pose, Vector2.ZERO, 0.0)
+	saya = null
+	if state.get("linear_step") == "search_riku":
+		if saya_frames.is_empty():
+			for dir: int in 4:
+				for frame: int in 5:
+					saya_frames.append(cropped(SAYA_FOLLOW,5,4,frame,dir))
+		saya_shadow = sprite(shadow_texture,Vector2.ZERO,0.0)
+		saya = sprite(saya_frames[0],Vector2.ZERO,0.0,Vector2(36,56))
+		saya.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		if not keep_trail:
+			reset_saya_trail(rules)
+		follow_mio(rules,0.0,0.0,Vector2.ZERO)
+	hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	hero_reflect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	lamp = sprite(cropped(LAMP, 5, 1, 0, 0), Vector2.ZERO, 0.0)
 	light = static_light(Vector2.ZERO, 52.0, 0.0, map_size.y + 1)
 	vfx = VfxLayer.new()
 	world.add_child(vfx)
 	vfx.configure(map_size)
-	prev_step = -1.0
-	walk_stop_grace = 0.0
+	walk_phase = 0.0
+
+func saya_steady_mio(instant: bool) -> void:
+	if instant or saya == null:
+		return
+	var reach := (Vector2(saya_lead)-saya_cell).limit_length(1.0)*14.0
+	var gesture := saya.create_tween()
+	gesture.tween_property(saya,"offset",reach,0.18)
+	gesture.tween_interval(0.26)
+	gesture.tween_property(saya,"offset",Vector2.ZERO,0.26)
+
+func reset_saya_trail(rules: StoryRules) -> void:
+	saya_lead = StoryRules.cell(rules.state.player)
+	saya_trail.assign([saya_lead])
+	saya_cell = Vector2(saya_lead)
+	saya_facing = int(rules.state.facing)
+	saya_phase = 0.125
+	for offset: Vector2i in [-StoryRules.DIRECTIONS[saya_facing],Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.UP]:
+		if rules.is_open(rules.state.zone,saya_lead+offset):
+			saya_cell += Vector2(offset)
+			saya_facing = StoryRules.DIRECTIONS.find(-offset)
+			break
+
+func follow_mio(rules: StoryRules, step: float, dt: float, leader_offset: Vector2) -> void:
+	var lead := StoryRules.cell(rules.state.player)
+	if lead != saya_lead:
+		if (lead-saya_lead).length_squared() == 1:
+			saya_trail.append(lead)
+			saya_lead = lead
+		else:
+			reset_saya_trail(rules)
+	# The trail contains only cells Mio has actually entered. Measure around
+	# corners so Saya turns at the same landing, even at a low frame rate.
+	var gap := maxf(0.0,step)
+	var cursor := saya_cell
+	for tile in saya_trail:
+		gap += cursor.distance_to(Vector2(tile))
+		cursor = Vector2(tile)
+	var excess := maxf(0.0,gap-1.0)
+	var budget := minf(excess,dt*8.6)
+	if excess > 0.02:
+		budget = minf(budget,excess*(1.0-exp(-dt*16.0)))
+	var traveled := 0.0
+	while budget > 0.00001 and not saya_trail.is_empty():
+		var target := Vector2(saya_trail[0])
+		var delta := target-saya_cell
+		var amount := minf(delta.length(),budget)
+		if amount > 0.00001:
+			saya_facing = StoryRules.DIRECTIONS.find(Vector2i(delta.sign()))
+			saya_cell = saya_cell.move_toward(target,amount)
+			traveled += amount
+			budget -= amount
+		if saya_cell.distance_to(target) < 0.00001:
+			saya_cell = target
+			saya_trail.pop_front()
+		else:
+			break
+	saya_phase = fposmod(saya_phase+traveled/FOLLOW_CYCLE_TILES,1.0)
+	var frame := 1+floori(saya_phase*4.0) if traveled > dt*0.55 else 0
+	saya.texture = saya_frames[saya_facing*5+frame]
+	var at := feet(saya_cell)
+	# When Mio doubles back on a narrow stair, let Saya pass on one side
+	# within the same two open cells, then settle on her regular foot anchor.
+	if step > 0.0 and leader_offset.dot(Vector2(StoryRules.DIRECTIONS[saya_facing])) < 0.0:
+		var separation := (Vector2(lead)+leader_offset).distance_to(saya_cell)
+		at += Vector2(StoryRules.DIRECTIONS[saya_facing]).orthogonal()*12.0*(1.0-smoothstep(0.12,0.86,separation))
+	saya.position = (at-Vector2(18,56)).round()
+	saya.z_index = roundi(at.y*2)-1
+	saya_shadow.position = (at-Vector2(10,4)).round()
+	saya_shadow.z_index = saya.z_index-2
 
 func play_vfx(kind: String, cell: Vector2, scale_mul := 1.0, tint_col := Color.WHITE) -> void:
 	if not is_instance_valid(vfx):
@@ -799,6 +981,38 @@ func pulse_shake(amount := 2.0) -> void:
 	if not reduced_motion:
 		cam_shake = maxf(cam_shake, amount)
 
+# Two fleeting poses, with no world object, focus prompt or collision.
+# Return true once, when the player reaches the open street below the maple.
+func update_studio_glimpse(cell: Vector2, dt: float) -> bool:
+	if studio_glimpse == null:
+		return false
+	var started := glimpse_time < 0.0
+	if started:
+		if cell.y > 9 or cell.y < 6 or cell.x < 12 or cell.x > 19:
+			return false
+		glimpse_time = 0.0
+		studio_glimpse.show()
+	var previous := glimpse_time
+	glimpse_time += dt
+	if reduced_motion or cell.distance_to(Vector2(17, 9)) < 1.6:
+		glimpse_time = maxf(glimpse_time, 1.2)
+	if previous < 1.2 and glimpse_time >= 1.2:
+		studio_glimpse.texture = actor_frame(1, 3)
+		var at := feet(Vector2(20, 8))
+		studio_glimpse.position = (at - Vector2(18, 56)).round()
+		studio_glimpse.z_index = roundi(at.y * 2.0)
+	var at_window := glimpse_time >= 1.2
+	var t := glimpse_time - 1.2 if at_window else glimpse_time
+	var duration := 1.8 if at_window else 1.2
+	if t >= duration or (at_window and cell.distance_to(Vector2(20, 8)) < 1.6):
+		studio_glimpse.hide()
+		studio_glimpse.queue_free()
+		studio_glimpse = null
+	else:
+		var fade := smoothstep(0.0, 0.3, t) * smoothstep(0.0, 0.46, duration - t)
+		studio_glimpse.self_modulate = Color(0.93, 1.11, 1.36, 0.58 * fade)
+	return started
+
 func agitate_ghosts(level: float) -> void:
 	ghost_agitated = clampf(level, 0.0, 1.0)
 
@@ -820,14 +1034,12 @@ func reset_cinematics() -> void:
 	dread_mix = 0.0
 	curtain_target = 0.0
 	curtain_mix = 0.0
-	blackout_target = 0.0
-	blackout_mix = 0.0
+	set_blackout(0.0, true)
 	ghost_agitated = 0.0
 	ghost_fading = false
 	ghost_fade = 1.0
 	atmosphere.set_shader_parameter("dread", 0.0)
 	atmosphere.set_shader_parameter("curtain", 0.0)
-	atmosphere.set_shader_parameter("blackout", 0.0)
 
 func face_actor(id: String, direction: int) -> void:
 	var dir := clampi(direction, 0, 3)
@@ -835,13 +1047,120 @@ func face_actor(id: String, direction: int) -> void:
 	if not actors.has(id):
 		return
 	var entry: Dictionary = actors[id]
-	var tex := cropped(ACTORS, ACTOR_COLS, 4, int(entry.character), dir)
+	var tex := actor_frame(int(entry.character), dir)
 	var npc: Sprite2D = entry.sprite
 	if is_instance_valid(npc):
 		npc.texture = tex
 	var refl: Variant = entry.get("reflect")
 	if refl != null and is_instance_valid(refl):
 		(refl as Sprite2D).texture = tex
+
+func mist_train(instant: bool) -> void:
+	var mist := carriage_air.material as ShaderMaterial
+	if instant:
+		mist.set_shader_parameter("arrival",1.0)
+	else:
+		carriage_air.create_tween().tween_property(mist,"shader_parameter/arrival",1.0,2.0)
+
+func stage_charm(player: Vector2i, instant: bool) -> Callable:
+	var actor: Dictionary = actors["pro-aoi"]
+	var npc: Sprite2D = actor.sprite
+	var offset_origin: Vector2 = npc.position - actor.anchor
+	# Detour through the empty aisle if Mio is standing to Riku's right.
+	var detour := player == Vector2i(9,5)
+	var path := Curve2D.new()
+	path.add_point(actor.anchor)
+	if detour:
+		path.add_point(feet(Vector2(11,6)))
+		path.add_point(feet(Vector2(7,6)))
+	path.add_point(feet(Vector2(7.12 if detour else 8.88,5)))
+	var length := path.get_baked_length()
+	set_focus("",Vector2i.ZERO)
+	for id in ["pro-aoi","pro-riku"]:
+		if markers.has(id):
+			markers[id].hide()
+			markers[id].get_meta("halo").hide()
+			markers.erase(id)
+	face_actor("pro-riku",1 if detour else 2)
+	var charm := Node2D.new()
+	world.add_child(charm)
+	charm.position = feet(Vector2(8,5)) + Vector2(-11 if detour else 11,-21)
+	charm.z_index = npc.z_index + 1
+	charm.hide()
+	charm.draw.connect(func():
+		charm.draw_line(Vector2(0,-6),Vector2.ZERO,Color("#b6514c"),1.0)
+		charm.draw_rect(Rect2(-4,-2.5,8,5),Color("#322738"))
+		charm.draw_rect(Rect2(-3,-2,6,4),Color("#92a7ad"))
+		charm.draw_circle(Vector2.ZERO,2.2,Color("#354051")))
+	var star := Polygon2D.new()
+	star.polygon = PackedVector2Array([Vector2(0,-2),Vector2(.5,-.5),Vector2(1.6,0),
+		Vector2(.5,.5),Vector2(0,2),Vector2(-.5,.5),Vector2(-1.6,0),Vector2(-.5,-.5)])
+	star.color = Color("#ffe7a1")
+	charm.add_child(star)
+	var move := func(distance: float):
+		var anchor := path.sample_baked(distance)
+		var heading := path.sample_baked(distance+1) - anchor
+		var dir := (3 if heading.y < 0 else 0) if absf(heading.y)>absf(heading.x) else 1
+		npc.texture = actor_frame(8,2 if detour else 1) if distance>=length else party_frame(8,dir,1+int(distance/4)%24)
+		npc.position = (anchor + offset_origin).round()
+		npc.z_index = roundi(anchor.y*2.0)
+		actor.shadow.position = (anchor-Vector2(10,4)).round()
+		actor.shadow.z_index = npc.z_index-2
+	var walk: Tween
+	if instant:
+		move.call(length)
+	else:
+		walk = npc.create_tween()
+		walk.tween_method(move,0.0,length,length/156.0)
+	return func(line: int):
+		if line == 1:
+			if walk and walk.is_valid():
+				walk.kill()
+			move.call(length)
+			charm.show()
+		if line == 2 and not instant:
+			star.create_tween().tween_property(star,"rotation",PI,0.6)
+			var reach := npc.create_tween()
+			var rest := npc.position
+			reach.tween_property(npc,"position",rest+Vector2(4 if detour else -4,0),0.18)
+			reach.tween_interval(0.25)
+			reach.tween_property(npc,"position",rest,0.23)
+
+func step_into_light(id: String, player: Vector2, instant: bool) -> void:
+	if not actors.has(id):
+		return
+	var actor: Dictionary = actors[id]
+	var origin: Vector2 = actor.anchor
+	var center := feet(player)
+	var side := -1.0 if origin.x < center.x else 1.0
+	var dest := center + Vector2(side * 19.0, 7.0 if origin.y > center.y else -7.0)
+	set_focus("", Vector2i.ZERO)
+	if markers.has(id):
+		var mark: Sprite2D = markers[id]
+		mark.hide()
+		var halo = mark.get_meta("halo", null)
+		if is_instance_valid(halo):
+			halo.hide()
+		markers.erase(id)
+	var npc: Sprite2D = actor.sprite
+	var start := npc.position
+	# Run inside the response line. Advancing early frees the sprite and its bound tween.
+	var move := func(t: float):
+		var anchor := origin.lerp(dest, t)
+		var rise := absf(sin(t * TAU)) * 1.5
+		npc.position = (start + anchor - origin - Vector2(0, rise)).round()
+		npc.z_index = roundi(anchor.y * 2)
+		actor.shadow.position = (anchor - Vector2(10, 4)).round()
+		actor.shadow.z_index = npc.z_index - 2
+		if actor.reflect:
+			actor.reflect.position = Vector2(npc.position.x, anchor.y + 2).round()
+			actor.reflect.z_index = npc.z_index - 3
+		if t >= 1.0:
+			face_actor(id, 1 if side > 0 else 2)
+	if instant:
+		move.call(1.0)
+	else:
+		npc.create_tween().tween_method(move, 0.0, 1.0, 0.40).set_trans(Tween.TRANS_SINE)
 
 func set_focus(id: String, cell: Vector2i, is_character := false, kind := "inspect") -> void:
 	focus_id = id
@@ -866,6 +1185,44 @@ func set_focus(id: String, cell: Vector2i, is_character := false, kind := "inspe
 func begin_arrival() -> void:
 	arrival = 0.0 if reduced_motion else 1.0
 
+static func actor_frame(character: int, direction: int) -> AtlasTexture:
+	if STRIDES.has(character):
+		return cropped(STRIDES[character], MIO_FRAME_COUNT, 4, 0, direction)
+	if character == 7:
+		return cropped(saya_palette(), 1, 4, 0, direction)
+	if character >= FIRST_NPC_INDEX and character < FIRST_NPC_INDEX + NPC_COLS:
+		return cropped(NPC_ACTORS, NPC_COLS, 4, character - FIRST_NPC_INDEX, direction)
+	return cropped(ACTORS, ACTOR_COLS, 4, character, direction)
+
+# Cache the same hair palette for stationary NPCs, reflections and party_walk.
+# In the 72 x 112 poses, protect the face and collar below the fringe.
+static var saya_sheet: Texture2D
+
+static func saya_palette() -> Texture2D:
+	if saya_sheet != null:
+		return saya_sheet
+	var sheet := NPC_ACTORS.get_image().get_region(Rect2i((7 - FIRST_NPC_INDEX) * 72, 0, 72, 448))
+	for direction in 4:
+		for y in range(8, 69):
+			for x in range(3, 69):
+				if direction == 0 and y >= 38 and abs(x - 36) <= 9:
+					continue
+				var side_x := 71 - x if direction == 2 else x
+				if direction in [1, 2] and y >= 34 and side_x <= (33 if y < 50 else 44):
+					continue
+				var row := direction * 112 + y
+				var ink := sheet.get_pixel(x, row)
+				# Muted russet only. Keep the dark outline, teal bow, skin and knit.
+				if ink.a == 0 or ink.r8 > 203 or ink.r8 - ink.g8 < 16 or abs(ink.g8 - ink.b8) > 24:
+					continue
+				var light := smoothstep(0.22, 0.66, ink.r)
+				ink.r += 0.17 * light
+				ink.g += 0.178 * light
+				ink.b += 0.068 * light
+				sheet.set_pixel(x, row, ink)
+	saya_sheet = ImageTexture.create_from_image(sheet)
+	return saya_sheet
+
 static func cropped(sheet: Texture2D, columns: int, rows: int, col: int, row: int) -> AtlasTexture:
 	var atlas := AtlasTexture.new()
 	atlas.atlas = sheet
@@ -874,7 +1231,19 @@ static func cropped(sheet: Texture2D, columns: int, rows: int, col: int, row: in
 	atlas.filter_clip = true
 	return atlas
 
-func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float) -> void:
+static func stride_frames(actor: int) -> Array[Texture2D]:
+	var poses: Array[Texture2D] = []
+	for facing: int in range(4):
+		for frame: int in range(MIO_FRAME_COUNT):
+			poses.append(cropped(STRIDES[actor], MIO_FRAME_COUNT, 4, frame, facing))
+	return poses
+
+func party_frame(actor: int, direction: int, frame: int) -> Texture2D:
+	if not party_frames.has(actor):
+		party_frames[actor] = stride_frames(actor)
+	return party_frames[actor][direction * MIO_FRAME_COUNT + frame]
+
+func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float, walked := 0.0) -> void:
 	var time := Time.get_ticks_msec() * .001
 	var cur_era: String = rules.active_era()
 	var is_echo: bool = cur_era != "present"
@@ -886,11 +1255,16 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var target_veil := Vector3(0.18, 0.123, 0.066)
 	var target_wave := Vector3(0.48, 0.82, 0.94)
 	if current_zone_id == "prologue-school":
-		target_tint = PROLOGUE_SUNSET
+		# The preview art already contains the warm light and cool shadows.
+		target_tint = Color("#fff2e7") if rules.linear_active() else PROLOGUE_SUNSET
 		target_storm = 0.0
 		target_veil = Vector3(0.28, 0.16, 0.06)
 	elif current_zone_id == "prologue-train":
 		target_tint = PROLOGUE_TRAIN
+		if carriage_air:
+			var mist := carriage_air.material as ShaderMaterial
+			mist.set_shader_parameter("still", reduced_motion)
+			target_tint = Color("#f7eddf").lerp(Color("#c9d5ef"),float(mist.get_shader_parameter("arrival")))
 		target_storm = 0.0
 		target_veil = Vector3(0.12, 0.135, 0.19)
 	match cur_era:
@@ -956,30 +1330,22 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		if rules.active_fog_hunt() == "riku" else 1.0)
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	world.modulate = tint
+	var controlled := rules.controlled_actor()
+	if controlled != previous_actor or step < 0.0:
+		previous_actor = controlled
+		walk_phase = 0.0
 	var frame := 0
 	if step >= 0.0:
-		var step_delta := step if prev_step < 0.0 else (step - prev_step if step >= prev_step else (1.0 - prev_step) + step)
-		walk_phase = fposmod(walk_phase + maxf(0.0, step_delta) * 4.0, 8.0)
-		walk_stop_grace = 0.05
-		frame = 1 + (int(floorf(walk_phase)) % 8)
-	elif walk_stop_grace > 0.0 and not reduced_motion:
-		walk_stop_grace = maxf(0.0, walk_stop_grace - dt)
-		if walk_stop_grace > 0.0:
-			frame = 1 + (int(floorf(walk_phase)) % 8)
-		else:
-			walk_phase = 4.0 if walk_phase < 4.0 else 0.0
-			frame = 0
-	else:
-		if prev_step >= 0.0:
-			walk_phase = 4.0 if walk_phase < 4.0 else 0.0
-		frame = 0
-	prev_step = step
-	var stride_bounce := sin(walk_phase * PI * 0.5) if frame > 0 and not reduced_motion else 0.0
+		walk_phase = fposmod(walk_phase + walked / MIO_CYCLE_TILES, 1.0)
+		frame = 1 + roundi(walk_phase * (MIO_FRAME_COUNT - 1)) % (MIO_FRAME_COUNT - 1)
+	var stride_bounce := sin(walk_phase * TAU) if frame > 0 and not reduced_motion else 0.0
 	if seated and seat_blend < 1.0:
 		seat_blend = minf(1.0, seat_blend + dt / 0.34)
 	if not seated and stand_blend < 1.0:
 		stand_blend = minf(1.0, stand_blend + dt / 0.24)
 	var anchor := feet(cell)
+	if saya != null:
+		follow_mio(rules,step,dt,cell-Vector2(StoryRules.cell(rules.state.player)))
 	if seated:
 		var t_sit := smoothstep(0.0, 1.0, seat_blend)
 		var arc_y := -sin(t_sit * PI) * 5.0
@@ -991,17 +1357,18 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var show_sit_pose := seated and seat_blend >= 0.52
 	if show_sit_pose:
 		hero.texture = MIO_SIT
-		var sit_size := MIO_SIT.get_size()
-		hero.scale = Vector2.ONE
+		var sit_scale := MIO_SEATED_HEIGHT / MIO_SIT.get_height()
+		var sit_size := MIO_SIT.get_size() * sit_scale
+		hero.scale = Vector2.ONE * sit_scale
 		var settle := sin(clampf((seat_blend - 0.52) / 0.48, 0.0, 1.0) * PI) * 1.2
 		hero.position = (anchor - Vector2(sit_size.x * .5, sit_size.y - settle)).round()
 		hero.z_index = roundi((seat_anchor.y + 4.0) * 2.0)
 		hero_shadow.visible = false
 		hero_reflect.visible = false
 	else:
-		hero.texture = hero_frames[facing * HERO_COLS + frame]
+		hero.texture = hero_frames[facing * MIO_FRAME_COUNT + frame] if controlled == 0 else party_frame(controlled, facing, frame)
 		var hero_tex_size := hero.texture.get_size()
-		var hero_scale := 1.0 if hero_tex_size.y >= 54.0 and hero_tex_size.y <= 62.0 else ACTOR_HEIGHT / hero_tex_size.y
+		var hero_scale := ACTOR_HEIGHT / hero_tex_size.y
 		var hero_width := hero_tex_size.x * hero_scale
 		var hero_height := hero_tex_size.y * hero_scale
 		hero.scale = Vector2(hero_scale, hero_scale)
@@ -1017,10 +1384,17 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			hero_reflect.scale = Vector2(hero_scale, hero_scale * 0.48)
 			hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
 			hero_reflect.z_index = hero.z_index - 3
-	lamp.visible = rules.flag("lampFound")
-	var hand: Vector2 = (anchor + Vector2(10, -14)) if show_sit_pose else (anchor + HANDS[facing])
-	if not seated and frame > 0 and not reduced_motion:
-		hand.y += stride_bounce * 1.4
+	var guarding := controlled == 8 and actors.has("linear-mio")
+	lamp.visible = rules.flag("lampFound") and (controlled == 0 or guarding)
+	var grip: Array = GRIPS.data[facing * MIO_FRAME_COUNT + frame]
+	var hand := anchor + (Vector2(10, -14) if show_sit_pose else Vector2(grip[0], grip[1]))
+	var holder_depth := hero.z_index
+	var holder_direction := facing
+	if guarding:
+		holder_direction = actor_facings.get("linear-mio",0)
+		holder_depth = actors["linear-mio"].sprite.z_index
+		grip = GRIPS.data[holder_direction*MIO_FRAME_COUNT]
+		hand = actors["linear-mio"].anchor + Vector2(grip[0],grip[1])
 	var lamp_frame := 0
 	if rules.flag("lantern"):
 		if reduced_motion:
@@ -1028,11 +1402,15 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		else:
 			lamp_frame = 2 + int(time * 7.0) % 3 if is_echo else 1
 	lamp.texture = lamp_frames[lamp_frame]
+	var lamp_strength := 1.0
+	if rules.linear_active() and rules.in_fog_hunt():
+		lamp_strength = 0.65 if reduced_motion else 0.69 + sin(time * 3.0) * 0.3
+	lamp.self_modulate.a = lamp_strength
 	lamp.position = (hand - Vector2(5,9)).round()
-	lamp.z_index = hero.z_index + (-1 if (not show_sit_pose and facing == 3) else 1)
+	lamp.z_index = holder_depth + (-1 if (not show_sit_pose and holder_direction == 3) else 1)
 	light.position = (hand - Vector2(52,52)).round()
 	var echo_glow := .42 if reduced_motion else .42 + sin(time * 5) * .035
-	light.self_modulate.a = (echo_glow if is_echo else .16) if rules.flag("lantern") else 0.0
+	light.self_modulate.a = (echo_glow if is_echo else .16) * lamp_strength if lamp.visible and rules.flag("lantern") else 0.0
 	if ghost_fading and not reduced_motion:
 		ghost_fade = maxf(0.0, ghost_fade - dt * 1.55)
 	for ghost: Sprite2D in ghost_nodes:
@@ -1109,10 +1487,39 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var view_size := get_viewport_rect().size
 	var dock_h := view_size.y * DOCK_RATIO
 	var stage_h := maxf(64.0, view_size.y - dock_h)
+	var frame_class := current_zone_id == "prologue-school" and rules.linear_active() and not cam_override_active
+	var frame_station := rules.linear_active() and not cam_override_active and current_zone_id in ["station","station-office","station-shed"]
+	var frame_workshop := current_zone_id == "town-workshop" and rules.linear_active() and not cam_override_active
+	if frame_class:
+		camera.zoom = Vector2.ONE * minf(1.06, stage_h / 310.0)
+	elif carriage_air and not cam_override_active:
+		camera.zoom = Vector2.ONE * minf(1.09, stage_h / 288.0)
+	elif frame_station:
+		match current_zone_id:
+			"station": camera.zoom = Vector2.ONE * minf(1.05,view_size.x/785.0)
+			"station-office": camera.zoom = Vector2.ONE * minf(1.06,stage_h/340.0)
+			"station-shed": camera.zoom = Vector2.ONE * minf(1.16,stage_h/282.0)
+	elif frame_workshop:
+		camera.zoom = Vector2.ONE * minf(1.09,stage_h/322.0)
 	var half := Vector2(view_size.x * 0.5, stage_h * 0.5) / camera.zoom
 	var focus := (cam_override if cam_override_active else anchor) - Vector2(0, 14)
+	if frame_station and current_zone_id == "station":
+		focus.y -= 54.0 * (1.0-smoothstep(12.0,17.0,cell.y))
+	if rules.linear_active() and not cam_override_active and current_zone_id in ["town","village-lane","village-upper"]:
+		if not rules.in_fog_hunt():
+			# Keep the storefronts visible as the player approaches from the street.
+			focus.y -= 28.0 * (1.0-smoothstep(10.0,14.0,cell.y))
 	focus.x = map_size.x / 2.0 if half.x * 2.0 > map_size.x else clampf(focus.x, half.x, map_size.x - half.x)
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
+	if frame_station and current_zone_id != "station":
+		focus.y = (164.0 if current_zone_id == "station-office" else 135.0) + 6.0*smoothstep(6.0,9.0,cell.y)
+	if frame_workshop:
+		focus.y = 163.0 + 6.0*smoothstep(6.0,9.0,cell.y)
+	if frame_class and half.y * 2.0 < map_size.y:
+		# Keep the windows in frame while talking. Pan only for the rear aisle.
+		focus.y = minf(map_size.y - half.y, half.y - 36.0 + maxf(cell.y - 7.0, 0.0) * TILE)
+		if rules.flag("proAgreed") and actors.is_empty():
+			focus.y = map_size.y - half.y
 	var smooth_cam := not reduced_motion and (cam_smooth_timer > 0.0 or cam_override_active or seated)
 	if smooth_cam:
 		if cam_smooth_timer > 0.0:

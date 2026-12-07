@@ -4,7 +4,9 @@
 
 [在线试玩](https://di3inep1.github.io/kiriakari/) · [GitHub 仓库](https://github.com/di3Inep1/kiriakari)
 
-当前开发主线为 **《雾灯町：时之茧》**，位于 `godot/`。Windows 试玩、操作及存档说明见 [Godot 版说明](godot/README.md)，故事与实装进展见 [项目总览（含剧透）](docs/COCOON-PROJECT-SUMMARY.md)。本页余下的游玩说明对应上方链接的早期网页试玩。
+当前开发主线为 **《雾灯町：时之茧》**，位于 `godot/`。Windows 和 Android 的操作及存档说明见 [Godot 版说明](godot/README.md)，打包与验收见 [发布流程](docs/RELEASE.md)，故事与实装进展见 [项目总览（含剧透）](docs/COCOON-PROJECT-SUMMARY.md)。本页余下的游玩说明对应上方链接的早期网页试玩。
+
+当前线性开发基线：原生版标题菜单选择「线性章节试玩」，从序章教室至第二章井边的物证发现。日期随剧情推进，分头行动时切换可操控人物，试玩进度独立于原版完整故事。详见 [线性试玩基线](docs/LINEAR-PREVIEW-BASELINE.md)（验收与后续计划）及 [电影台本](docs/LINEAR-PREVIEW-SCRIPT.md)（剧透）。
 
 一封迟到七年的信，将澪带回被洪水吞没的小镇。这里永远停在灯见祭的前夜，姐姐栞的身影藏在钟声里。循着散落的回忆，决定究竟该留住昨日，还是走向天明。
 

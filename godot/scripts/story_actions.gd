@@ -72,8 +72,13 @@ func display_name(object: Dictionary) -> String:
 					return "紧锁的现世检票闸门"
 				return "已打开的检票闸门"
 			return object.name
-		"ticket-0716": return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
+		"ticket-0716":
+			if rules.linear_active():
+				return object.name
+			return "已收好车票的售票台" if rules.flag("ticketFound") else object.name
 		"well":
+			if rules.linear_active():
+				return object.name
 			if rules.flag("rikuMissing") and rules.active_era() == "present":
 				return "散发腐臭的现世石井"
 			if rules.active_era() == "0715":
@@ -98,7 +103,7 @@ func display_name(object: Dictionary) -> String:
 				return "倒转的磁带 B 面"
 			return object.name
 		"waiting-bench":
-			if rules.active_era() == "0716" and "photo" not in rules.state.memories:
+			if not rules.linear_active() and rules.active_era() == "0716" and "photo" not in rules.state.memories:
 				return "候车长椅 · 淡淡的巫女残影"
 			return object.name
 	return object.get("name", "")
@@ -120,6 +125,8 @@ func completed(object: Dictionary) -> bool:
 	if action == "archive-index":
 		return "archiveTaboo" in rules.state.clues if rules.active_era() == "0712" else (action in rules.state.seen)
 	if action == "well":
+		if rules.linear_active():
+			return rules.flag("linearPendantFound")
 		if rules.flag("rikuMissing") and not rules.flag("rikuFound"):
 			return false
 		return rules.has("waterJar") or rules.has("ricePaste") or rules.flag("helpedNagi") or rules.flag("waterDrawn")
@@ -170,6 +177,8 @@ func interact(object: Dictionary) -> void:
 		return
 	if object.has("character") and not object.get("ghostActor", false):
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
+	if rules.linear_active() and game.linear_preview.interact(action):
+		return
 	if action == "go-prologue-train":
 		go_prologue_train()
 	elif action == "go-station-from-train":
@@ -311,6 +320,9 @@ func use_item(id: String) -> void:
 	if not rules.has(id):
 		return
 	var action: String = game.focused.get("action", "")
+	if rules.linear_active() and id in ["ticket0716", "wellBucket", "waterJar"]:
+		game.linear_preview.use_item(id, action)
+		return
 	match id:
 		"guideLamp":
 			if rules.flag("lantern"):
@@ -394,7 +406,7 @@ func lighting_table() -> void:
 	elif not rules.flag("lampFound"):
 		game.note("台上放着油壶和备用灯芯，火柴槽里只有用过的旧杆。西侧矮柜似乎还收着一盏灯。")
 	elif not rules.has("dryMatches"):
-		game.note("灯芯是干的，仍然需要火种。值班簿提到站台东端保线小屋里的维修箱；莲保管着钥匙。")
+		game.note("钥匙上刻着「保线」。去站台东头的保线小屋找火柴。" if rules.linear_active() else "灯芯是干的，仍然需要火种。值班簿提到站台东端保线小屋里的维修箱；莲保管着钥匙。")
 	else:
 		game.talk([["", "窗缝透不进风。你把引灯搁在台上，干燥的灯芯刚好露出一点。", [
 			["打开背包", func(): game.show_bag()],
@@ -498,7 +510,7 @@ func find_lamp() -> void:
 		return
 	game.talk([
 		["", "矮柜上放着一盏木框旧灯。灯纸没有破，里面却没有一点火光，提柄上系着熟悉的红结。柜门内侧的铜钩上，还挂着一把刻着「保线」二字的黄铜小钥匙。"],
-		["澪", "是姐姐的引灯……灯芯还是干的。拿上这把钥匙，去东边保线小屋看看有没有火柴吧。"]
+		["澪", "这个结……姐姐也这么打，短的那头塞在里面。钥匙也带上吧。" if rules.linear_active() else "是姐姐的引灯……灯芯还是干的。拿上这把钥匙，去东边保线小屋看看有没有火柴吧。"]
 	], func():
 		rules.pickup("lampFound")
 		rules.state.flags.keyFound = true
@@ -517,11 +529,11 @@ func toolbox() -> void:
 	if rules.flag("matchesFound"):
 		game.note("维修箱里只剩修轨工具，防潮火柴已经取走。")
 	elif not rules.has("lockerKey"):
-		game.note("黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，西边站房里也许留着钥匙。")
+		game.note("黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，西边站务室里也许留着钥匙。" if rules.linear_active() else "黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，西边站房里也许留着钥匙。")
 	else:
 		game.talk([
 			["", "黄铜钥匙正好转动锁芯。你在维修箱的干燥夹层里找到一包用油纸仔细包好的火柴。"],
-			["澪", "连油纸里面都是干的。小屋刚好挡住了铁道上的冷风，直接在背包里划火柴点亮引灯吧。"]
+			["澪", "油纸里还是干的。就在屋里把引灯点着吧。" if rules.linear_active() else "连油纸里面都是干的。小屋刚好挡住了铁道上的冷风，直接在背包里划火柴点亮引灯吧。"]
 		], func(): obtain("matchesFound"))
 
 func ignite() -> void:
@@ -532,10 +544,13 @@ func ignite() -> void:
 		game.map.play_vfx("flame", Vector2(game.from), 1.25)
 		game.map.play_vfx("ring", Vector2(game.from), 1.35, Color(1.0, 0.82, 0.42, 1.0))
 		game.show_cg("ignition", func():
+			if rules.linear_active():
+				game.talk([["澪", "门边有点漏风……纱夜，帮我挡一下。……好了，走吧。"]])
+				return
 			game.talk([
 				["", "灯芯响了一声，火光透过灯纸，照亮了屋角。灯框内侧浮现出一道淡淡的旧日刻度——「07·16」。"],
-				["澪", "点着了。试着用引灯拨回那一晚，再推门回站台看看吧。"]
-			]))
+				["澪", "点着了。先回站台吧。" if rules.linear_active() else "点着了。试着用引灯拨回那一晚，再推门回站台看看吧。"]
+			]), rules.linear_active())
 	else:
 		game.note(result)
 
@@ -1093,6 +1108,9 @@ func finish_classmate_talk(flag_key: String, action: String) -> void:
 		pro_board()
 
 func pro_board() -> void:
+	if rules.linear_active() and not rules.flag("proAgreed") and rules.classmates_to_talk_to().is_empty():
+		game.linear_preview.classroom_agreement()
+		return
 	if rules.flag("proAgreed"):
 		game.note("布告栏上贴着雾灯町的旧手绘地图与末班车时刻表。大家都已经在收拾书包了，从右下方的教室门出发吧。")
 		return
@@ -1121,7 +1139,10 @@ func go_prologue_train() -> void:
 		else:
 			game.note(rules.objective())
 		return
-	game.change_zone("prologue-train")
+	if rules.linear_active():
+		game.linear_preview.cut_to("prologue-train", game.linear_preview.board_train)
+	else:
+		game.change_zone("prologue-train")
 
 func trn_saya() -> void:
 	game.talk([
@@ -1179,7 +1200,7 @@ func go_station_from_train() -> void:
 		["葵", "帖子管这叫「时之茧」。真有一层壳把我们裹在里头的话，还能出去吗？", "worried"],
 		["纱夜", "小时候我养过蚕。结了茧以后，我天天看，都像没动过。后来有天我去看，茧上已经开了个小口。原来里面一直有东西在长大。"],
 		["苍真", "要知道壳里面过了多久，得等出去以后跟外面的钟对一对。"],
-		["", "轰隆——列车一头扎进漆黑绵长的山间隧道。头顶昏黄的日光灯剧烈闪烁了两下，车厢骤然陷入死寂的暗蓝阴影。"],
+		["", "头顶的灯闪了两下。再望向窗外，刚才还看得见的树影已经全淹在雾里。车轮声也停了。"],
 		["苍真", "等等……我的表停在 23:59 不走了！", "startled"],
 		["葵", "我手机时间也卡在 23:59 了！快看前面，车门外有昏黄的灯光——", "startled"],
 		["", "刺耳的电流声后，车厢老旧广播里幽幽响起一个失真的女声：\n「下一站，雾灯站。请各位乘客，不要遗落自己的名字。」"]
@@ -1299,6 +1320,9 @@ func check_fog_rollcall(hunt_flag: String, rollcall_flag: String, clear_lines: A
 	rules.state.erase("fog_time")
 	rules.state.erase("fog_origin")
 	game.map.set_fog_hunt(false, game.instant_cinematics())
+	if rules.linear_active():
+		game.linear_preview.finish_fog()
+		return
 	game.changed()
 	game.talk(clear_lines, func():
 		game.changed()
@@ -1826,36 +1850,40 @@ func ren_0717() -> void:
 		full_lines.append_array(after_lines)
 		game.talk(full_lines, finish_ren)
 
+func set_saya_departure(joined: bool, scene_id: String) -> void:
+	if joined:
+		rules.state.flags.sayaJoinedAtStation = true
+	else:
+		rules.state.flags.erase("sayaJoinedAtStation")
+	rules.add_unique(rules.state.seen, scene_id)
+	game.changed("纱夜答应和你一起走。" if joined else "纱夜点点头，说会等你。")
+
+func saya_departure_choices(scene_id: String) -> Array:
+	return [
+		["好，我和你一起走", func(): set_saya_departure(true, scene_id)],
+		["我还有点事想先去确认", func(): set_saya_departure(false, scene_id)]
+	]
+
 func st_saya_depart() -> void:
 	game.talk([
 		["纱夜", "澪！钟声响过之后雾真的淡了，南边的检票闸门也没再锁着！"],
-		["纱夜", "这一晚太可怕了……趁现在能走，我们一起去渡灯桥那边搭始发列车离开这里吧？", [
-			["好，我和你一起走", func():
-				rules.state.flags.sayaJoinedAtStation = true
-				rules.add_unique(rules.state.seen, "st-saya-depart")
-				game.changed("纱夜与你结伴前往渡灯桥。")],
-			["我还有点事想先去确认", func():
-				game.hud.show_notice("纱夜点点头，说会在前面等你。")]
-		]]
+		["纱夜", "这一晚太可怕了……趁现在能走，我们一起去渡灯桥那边搭始发列车离开这里吧？", saya_departure_choices("st-saya-depart")]
 	])
 
 func save_lantern(object: Dictionary) -> void:
 	game.show_save_menu(object)
 
 func river_saya() -> void:
+	var choices := saya_departure_choices("river-saya")
 	if rules.can_end("seventeenth"):
-		rules.add_unique(rules.state.seen, "river-saya")
-		game.play_true_ending_cutscene()
-	elif rules.flag("sayaJoinedAtStation"):
-		game.talk([
-			["纱夜", "有澪在身边陪着我，总算没那么抖了……桥头那边好像还站着一道影子，我们过去看看就上车回家吧。"]
-		], func():
+		choices.push_front(["纱夜，我有话想问你", func():
 			rules.add_unique(rules.state.seen, "river-saya")
-			game.changed())
+			game.play_true_ending_cutscene()])
+		game.talk([["纱夜", "澪？你怎么停下来了？", choices]])
+	elif rules.flag("sayaJoinedAtStation"):
+		game.talk([["纱夜", "有澪在身边陪着我，总算没那么抖了……桥头好像还站着一道影子。要一起过去吗？", choices]])
 	else:
 		game.talk([
 			["纱夜", "陆、葵、苍真全都不见了……雾终于散开了，澪，我们快走过渡灯桥搭始发列车离开这里吧……"],
-			["纱夜", "等我们平安出去，就把经过告诉外面的人。也许还能带人回来找他们。"]
-		], func():
-			rules.add_unique(rules.state.seen, "river-saya")
-			game.changed())
+			["纱夜", "等我们平安出去，就把经过告诉外面的人。也许还能带人回来找他们。", choices]
+		])

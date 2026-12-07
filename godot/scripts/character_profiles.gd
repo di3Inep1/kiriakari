@@ -19,8 +19,8 @@ const ENTRIES := [
 		"name": "纱夜",
 		"tag": "温柔青梅 · 同行伙伴",
 		"slot": 7,
-		"bust": "res://content/title-cast-saya.png",
-		"truth_bust": "res://content/title-cast-saya-echo.png",
+		"bust": "res://content/title-cast-saya-seated.png",
+		"truth_bust": "res://content/title-cast-saya-echo-seated.png",
 		"bio": "和澪同班的青梅竹马，灰青色发带配米色针织开衫。总是记得带伞和多余的饭团，细心照料着容易走神的澪。",
 		"detail": "胆子其实不大，却总在关键时刻鼓起勇气留在同伴身边。对澪的过往始终抱着温柔的体谅，不愿轻易揭开伤疤。",
 		"truth_note": "在所有线索串联起来后，她看穿了村子里并无吃人的鬼怪，却也在转身催促逃离时成了最后的见证者。"
@@ -30,8 +30,8 @@ const ENTRIES := [
 		"name": "葵",
 		"tag": "元气辣妹 · 怪谈摄影迷",
 		"slot": 8,
-		"bust": "res://content/title-cast-aoi.png",
-		"truth_bust": "res://content/title-cast-aoi-echo.png",
+		"bust": "res://content/title-cast-aoi-silhouette.png",
+		"truth_bust": "res://content/title-cast-aoi-silhouette-echo-soft-light.png",
 		"bio": "喜欢街头时尚和怪谈摄影的同班女生。深蓝发底配莓果粉挑染高马尾，系着标志性的明黄色发带；白衬衫配红色领结，习惯把藏青校服外套系在腰间。耳饰和粉色指甲油都是她自己选的。",
 		"detail": "性格直爽胆大，手机从不离手，最爱追着都市怪谈跑去现场打卡。嘴上总嫌山路难走，真遇到同伴落单时却比谁都先冲出去。",
 		"clues": [
@@ -44,8 +44,8 @@ const ENTRIES := [
 		"name": "陆",
 		"tag": "摄影社 · 老式 DV 狂热粉",
 		"slot": 5,
-		"bust": "res://content/title-cast-riku.png",
-		"truth_bust": "res://content/title-cast-riku-echo.png",
+		"bust": "res://content/title-cast-riku-viewfinder.png",
+		"truth_bust": "res://content/title-cast-riku-viewfinder-echo-soft-light.png",
 		"bio": "爱背着老式 DV 相机到处拍素材的男生，脖子上挂着刚换不久的复古铜相机挂饰。总爱插科打诨调节气氛，其实是社团里行动力最强的人。",
 		"detail": "遇到灵异传闻第一反应永远是「先开机录下来」，但拍完也会认真把相机借给同伴检查。",
 		"clues": [
@@ -59,7 +59,7 @@ const ENTRIES := [
 		"tag": "民俗社 · 冷静记录者",
 		"slot": 6,
 		"bust": "res://content/title-cast-soma.png",
-		"truth_bust": "res://content/title-cast-soma-echo.png",
+		"truth_bust": "res://content/title-cast-soma-echo-soft-light.png",
 		"bio": "戴细框眼镜的民俗社成员，说话言简意赅，习惯把地图、时刻表和借阅记录一一抄进随身笔记本里核对。",
 		"detail": "比起怪谈传闻，更相信白纸黑字的日期与物理痕迹。越是慌乱的时候，越会先去确认出口与时间线。",
 		"clues": [

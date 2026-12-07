@@ -9,7 +9,7 @@ const source = path.resolve(process.argv[2] || path.dirname(project));
 const output = path.join(project, 'content');
 const scripts = ['furniture', 'scenery', 'maps', 'core', 'data', 'interior-art', 'lighting'];
 const keep = [
-  'mio-walk-v2', 'sprites', 'portraits', 'title', 'guide-lantern-states-native-32',
+  'sprites', 'portraits', 'title', 'guide-lantern-states-native-32',
   'item-icons-48', 'cg-first-flame', 'cg-sisters-platform', 'cg-crane-wish',
   'cg-shrine-promise', 'cg-archive-confession',
 ];
