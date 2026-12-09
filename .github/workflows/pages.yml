@@ -1,8 +1,11 @@
-name: Publish game to GitHub Pages
+name: Publish Godot Web to GitHub Pages
 
 on:
   push:
     branches: [main]
+    paths:
+      - 'godot/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -14,8 +17,12 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+env:
+  GODOT_VERSION: 4.7.2
+
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -25,14 +32,42 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Check game rules
-        run: npm test
-      - name: Assemble static game
-        run: node scripts/build-pages.cjs
+      - name: Check Godot content
+        run: node godot/tools/verify-content.cjs
+      - name: Cache Web export tools
+        id: godot-web
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot-bin
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-web-single-thread-${{ env.GODOT_VERSION }}-linux
+      - name: Install Godot and the single-threaded Web template
+        if: steps.godot-web.outputs.cache-hit != 'true'
+        run: |
+          release="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          engine="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          template_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$HOME/godot-bin" "$template_dir"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/godot.zip" "$release/$engine.zip"
+          unzip -jo "$RUNNER_TEMP/godot.zip" -d "$HOME/godot-bin"
+          mv "$HOME/godot-bin/$engine" "$HOME/godot-bin/godot"
+          chmod +x "$HOME/godot-bin/godot"
+          curl --fail --silent --show-error --location --retry 3 -o "$RUNNER_TEMP/templates.tpz" "$release/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -jo "$RUNNER_TEMP/templates.tpz" templates/web_nothreads_release.zip templates/version.txt -d "$template_dir"
+      - name: Export Godot Web
+        run: |
+          mkdir -p godot/build/web
+          ~/godot-bin/godot --headless --path godot --import
+          ~/godot-bin/godot --headless --path godot --export-release Web build/web/index.html
+          test -s godot/build/web/index.html
+          test -s godot/build/web/index.wasm
+          test -s godot/build/web/index.pck
+          touch godot/build/web/.nojekyll
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist
+          path: godot/build/web
       - name: Publish
         id: deployment
         uses: actions/deploy-pages@v4

@@ -3,7 +3,7 @@
 ## 接手
 
 1. 读根目录 [AGENTS.md](../AGENTS.md)，确认任务、分支、基准提交及工作区状态。用 `git status --short --branch --untracked-files=all`、`git diff` 和 `git diff --cached` 区分已有修改与本轮工作。需要判断本地分支相对远端跟踪分支的提交范围时，先用 `git log @{upstream}..HEAD`（在 PowerShell 中给 `'@{upstream}..HEAD'` 加引号）。
-2. 确认改动入口和资料版本。Godot 运行逻辑在 `godot/scripts/`，资源和地图数据在 `godot/content/`。剧情以 [现行台本](LINEAR-PREVIEW-SCRIPT.md) 和 [故事总纲](LINEAR-STORY-OUTLINE.md) 为参考，核对已确认决定、实际实现与待定方案。[线性试玩基线](LINEAR-PREVIEW-BASELINE.md) 和各阶段验收记录对应各自版本。
+2. 确认改动入口和资料版本。Web、Windows 和 Android 都使用 `godot/scripts/` 的运行逻辑与 `godot/content/` 的资源。旧 JavaScript 网页试玩和预览截图归档于本机 `E:\kiriakari-museum`。剧情以 [现行台本](LINEAR-PREVIEW-SCRIPT.md) 和 [故事总纲](LINEAR-STORY-OUTLINE.md) 为参考，核对已确认决定、实际实现与待定方案。[线性试玩基线](LINEAR-PREVIEW-BASELINE.md) 和各阶段验收记录对应各自版本。
 3. 多个任务同时进行时，先约定改动范围与共享文件的整合人。有明确基准的独立任务可以使用单独分支和工作树。依赖主工作区未提交内容时，在交接里列明文件，只在共享工作区修改约定范围。
 
 ## 文件入库

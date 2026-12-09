@@ -3,7 +3,7 @@
 ## 接手与交接
 
 - 从仓库根目录查看 `git status --short --branch`、`git diff --stat` 和 `git diff --cached --stat`，再阅读任务涉及的差异。接手时核对上一轮提供的分支、提交和未提交文件。已有修改先保留，修改同一文件时只改本任务涉及的部分。
-- 开发主线在 `godot/`，根目录网页试玩单独维护。制作或翻修像素地图时先读 [地图制作技能](.agents/skills/kiriakari-pixel-map-pipeline/SKILL.md)。工作步骤、素材入库规则和交接模板见 [开发与交接流程](docs/DEVELOPMENT.md)。
+- Web、Windows 和 Android 统一开发于 `godot/`。制作或翻修像素地图时先读 [地图制作技能](.agents/skills/kiriakari-pixel-map-pipeline/SKILL.md)。工作步骤、素材入库规则和交接模板见 [开发与交接流程](docs/DEVELOPMENT.md)。
 - 需要提交时按任务和实际路径暂存，检查暂存差异；共享文件按差异块拆分。未经授权不提交、推送或清理他人的工作区。
 
 ## 日常开发与构建交付

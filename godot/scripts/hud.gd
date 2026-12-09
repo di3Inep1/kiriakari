@@ -157,6 +157,8 @@ var type_timer := 0.0
 var lantern_resonance := false
 
 static func is_desktop_platform() -> bool:
+	if OS.has_feature("web"):
+		return not OS.has_feature("web_android") and not OS.has_feature("web_ios") and not DisplayServer.is_touchscreen_available()
 	return not OS.has_feature("android") and not OS.has_feature("ios") and not OS.has_feature("mobile")
 
 func _ready() -> void:

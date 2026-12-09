@@ -228,7 +228,7 @@ switch ($Command) {
         if ($node) {
             Write-Host ('Node      OK  ' + (& $node.Source -v))
         } else {
-            Write-Host 'Node      WARN 未安装，tools/import-web.cjs 等素材工具不可用' -ForegroundColor Yellow
+            Write-Host 'Node      WARN 未安装，内容校验与部分素材工具不可用' -ForegroundColor Yellow
         }
         if ($failed) { exit 1 }
         exit 0

@@ -35,6 +35,10 @@ node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 
 在标题选择「线性章节试玩」进入新路线。日期由剧情与物件触发，不能通过 Q 或数字键手动切换。分头行动时会切换操控人物，进度自动保存至独立的 `user://linear-preview.json`，从试玩菜单继续；目前可游玩至第三章结束。原版完整故事及其存档、结局收藏保持独立。原版的多槽存档和跨设备备份不等同于线性试玩备份。
 
+## Web 导出
+
+`pwsh godot/tools/godot.ps1 export -Preset Web` 使用与编辑器版本匹配的导出模板，将游戏生成到 `godot/build/web/index.html`。通过 HTTP 服务打开该目录进行本机验证。浏览器存档保存在当前站点的 IndexedDB，旧 JavaScript 试玩的存档格式独立。在线发布见 [GitHub Pages 流程](../docs/RELEASE.md#github-pages)。
+
 ## Android 导出
 
 一条命令准备全部工具链（Android SDK + 导出模板 + 调试 keystore，装在工作区内、不改系统 PATH，可重复执行）：
@@ -77,7 +81,7 @@ pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 - `scripts/rules.gd` 校验阶段解锁、前方调查格、道具、机关和结局条件。
 - `scripts/story_actions.gd` 与 `scripts/puzzle_panel.gd` 分别实现调查分支和机关界面。
 
-默认检出的内容可以直接导入 Godot。若要同步网页仓库里的场景与素材，在 Godot 项目根目录用 Node 22 或更新版本运行 `node tools/import-web.cjs ..`。导入工具使用本机 Chromium，`CHROME_PATH` 可指定浏览器位置。生成的地面保留原图的石材边缘、榻榻米、站台和桥栏细节。家具、屋檐、植被和角色以独立层绘制，剧情判定与格子碰撞在 Godot 内执行。
+默认检出的内容可以直接导入 Godot。场景、素材和规则由本项目维护，Web 构建沿用同一套内容。家具、屋檐、植被和角色以独立层绘制，剧情判定与格子碰撞在 Godot 内执行。
 
 原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。夕阳教室配乐、列车运行声、进隧道音效和普通结局报幕短曲由 `node tools/generate-scene-audio.cjs` 生成，场景与混音由 `scripts/score.gd` 控制。中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
 

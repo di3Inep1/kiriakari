@@ -70,7 +70,6 @@ Godot **4.7.2 标准版**（非 .NET）+ **GDScript 2.0**，`gl_compatibility` �
   - 字体：`content/KiriakariUI.ttf`（Noto Sans SC 子集，许可证 `content/NotoSansSC-OFL.txt`）。
 - **导入产物入库**：`.import` 与 `.uid` 一并提交，新人或 CI 不必先开编辑器即可得到一致资源。
 - **生成工具**（都不参与运行时）：
-  - `tools/import-web.cjs`：从网页仓库同步场景与素材（Node 22+，本机 Chromium，可用 `CHROME_PATH` 指定）；
   - `tools/generate-audio.cjs`：合成配乐；
   - `tools/subset-font.py`：按项目文本裁中文字库（需 FontTools）；
   - `tools/map-export.js`：导出地图数据。

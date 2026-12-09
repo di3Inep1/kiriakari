@@ -1,6 +1,12 @@
-# 原生版发布
+# Godot 发布
 
-`Godot checks` 在日常变更时运行校验。需要测试包时，在 Actions 手动运行该工作流，选择要构建的分支并勾选「生成 Android ARM64 和 Windows 测试包」。`Build a native release draft` 用于正式 Windows x86_64 ZIP 和 Android ARM64 APK，只允许从默认分支手动运行，并以指定标签对应的提交构建。GitHub Pages 仍由原来的网页流程发布。
+`Godot checks` 在日常变更时运行校验。需要测试包时，在 Actions 手动运行该工作流，选择要构建的分支并勾选「生成 Android ARM64 和 Windows 测试包」。`Build a native release draft` 用于正式 Windows x86_64 ZIP 和 Android ARM64 APK，只允许从默认分支手动运行，并以指定标签对应的提交构建。
+
+## GitHub Pages
+
+`Publish Godot Web to GitHub Pages` 在 `main` 的 Godot 项目或 Pages 工作流变更时运行，也可以在默认分支手动触发。工作流校验内容、导入资源并用 `Web` 预设导出到 `godot/build/web/`，再上传该目录，沿用现有在线试玩地址。该预设关闭线程和 PWA，在浏览器中使用 WebAssembly 和 WebGL 2。
+
+本地检查可在安装同版本 Godot 导出模板后运行 `pwsh godot/tools/godot.ps1 export -Preset Web`。用本地 HTTP 服务打开导出目录，例如在仓库根目录运行 `python -m http.server 4177 --directory godot/build/web`，再访问 `http://localhost:4177/`。
 
 两条原生工作流均执行原版 `journey.gd` 与线性试玩 `linear_preview.gd` 的照片主线、`--skip-notice` 触屏路径、`--legacy` 旧日历兼容路径，使用独立用户数据目录。本地阶段性试玩包沿用调试签名及当前应用版本，见 [线性试玩基线](LINEAR-PREVIEW-BASELINE.md)；阶段里程碑标签不属于正式发布的 `vX.Y.Z` 标签。
 
@@ -20,7 +26,7 @@
 ## 每次发布
 
 1. 在 `godot/project.godot` 更新 `config/version`。同步 `godot/export_presets.cfg` 中四个 Android 预设的 `version/name`、`version/code`，以及 Windows 预设的 `application/file_version`、`application/product_version`（`X.Y.Z.0`）。`version/code` 必须比上次正式版大。
-2. 运行 `node godot/tools/check-release.cjs config vX.Y.Z` 和 `node godot/tools/verify-content.cjs`。合入默认分支，确认 `Godot checks` 通过。在要发布的那次提交上创建并推送 `vX.Y.Z` 标签。网页试玩标签仍采用 `web-v…`，不会进入原生版发布流程。
+2. 运行 `node godot/tools/check-release.cjs config vX.Y.Z` 和 `node godot/tools/verify-content.cjs`。合入默认分支，确认 `Godot checks` 通过。在要发布的那次提交上创建并推送 `vX.Y.Z` 标签。旧网页的 `web-v…` 标签用于追溯历史。
 3. 在 Actions 手动运行 `Build a native release draft`，选默认分支并填写已推送的标签。工作流会重新校验内容、导入和运行完整流程，检查 APK 包名、版本、ARM64 架构、调试标记及证书，随后在 Windows runner 上启动已打包的 EXE。成功后创建 Release 草稿。已有同标签的 Release 不会被覆盖。
 4. 从草稿取出 APK 与 ZIP，在各一台 Android ARM64 和 Windows 设备上检查画面、声音、移动、存档写入和重开恢复。如果是正式版升级，用上一正式版备份存档后直接覆盖安装，核对存档仍可读取。测试包与正式包是两个应用，迁移要用游戏内备份。
 5. 检查草稿的版本说明和附件后，再在 Releases 页面点击发布。出现错误时保留已有发布和标签，通过下一版本修复。[GitHub Release 草稿说明](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository)

@@ -2,6 +2,8 @@
 
 > 制定日期：2026-11-30 · 基线提交：`d2a6338`（分支 `codex/kiriakari`）
 
+Web 迁移已选择下文的方案 A。现行 Web 与原生版共用 Godot 项目，旧 JavaScript 试玩已移入本地 `E:\kiriakari-museum`。下方保留当时的方案对照，当前操作见 [发布流程](RELEASE.md)。
+
 ## 已确认的方向
 
 | 决策 | 结论 |
