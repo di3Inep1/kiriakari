@@ -31,7 +31,7 @@
 
 ## 本地交付
 
-最终候选包位于 `godot/build/linear-baseline-20261207-r2/`，包含 Windows x86_64 ZIP、Android ARM64 调试 APK、`BUILD.txt` 与 `SHA256SUMS`。这些产物和回放截图保留在本地，不提交 Git。Android 测试包使用 `com.kiriakari.thirteenthbell.godot`，不替换正式发布应用；不变更版本号或正式签名。Windows 解压运行 `Kiriakari.exe`，两端从标题选择线性试玩。独立的 `realistic-cast/` 写实角色研究仍保留在本地工作区，不属于本次运行基线。
+最终候选包位于 `godot/build/linear-baseline-20261207-r2/`，包含 Windows x86_64 ZIP、Android ARM64 调试 APK、`BUILD.txt` 与 `SHA256SUMS`。这些产物和回放截图保留在本地，不提交 Git。Android 测试包使用 `com.kiriakari.thirteenthbell.godot`，不替换正式发布应用；不变更版本号或正式签名。Windows 解压运行 `Kiriakari.exe`，两端从标题选择线性试玩。写实角色研究的原图与旧稿保存在 [人物素材归档](../art-src/characters/realistic-cast/README.md)。
 
 ## 人工验收清单（待实际玩家和真机确认）
 

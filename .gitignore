@@ -11,6 +11,9 @@ tests/ground-cache-report.json
 # 本地 IDE 状态
 /.openidea/
 
+# 长期保留的本地美术归档
+/.local-archive/
+
 # 本地工具链 / 临时下载（Android SDK、导出模板、打包中间产物）
 .tmp/
 .android-sdk/
