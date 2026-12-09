@@ -15,10 +15,10 @@ boot_splash/bg_color=Color(0.051, 0.118, 0.145, 1)
 boot_splash/fullsize=false
 
 [display]
-window/size/viewport_width=780
-window/size/viewport_height=416
-window/size/window_width_override=1280
-window/size/window_height_override=720
+window/size/viewport_width=1040
+window/size/viewport_height=600
+window/size/window_width_override=1664
+window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0

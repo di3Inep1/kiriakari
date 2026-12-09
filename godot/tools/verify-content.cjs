@@ -11,6 +11,29 @@ const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
 const contentDir = path.join(root, 'content');
+// Delivered investigation art: dynamic paths are not discoverable via preload().
+const investigationArt = {
+  'map-front.png': [1200, 900],
+  'map-back.png': [1200, 900],
+  'charm-clean.png': [768, 768],
+  'charm-rusted.png': [768, 768],
+  'charm-lens.png': [768, 768],
+  'ticket-0716-intact.png': [1000, 480],
+  'ticket-0716-punched.png': [1000, 480],
+  'phone-fog-valley.png': [1200, 900, true],
+  'ch3-south-blocked.png': [1200, 900, true],
+  'ch3-south-open.png': [1200, 900, true],
+  'phone-miko-warning.png': [900, 1200, true],
+  'ch3-ribbon-phone.png': [1200, 900, true],
+  'ch3-ema-aged.png': [768, 768],
+  'ch3-ema-fresh.png': [768, 768],
+};
+function contentFiles(dir = contentDir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? contentFiles(full) : [path.relative(contentDir, full).split(path.sep).join('/')];
+  });
+}
 let failures = 0;
 let warnings = 0;
 
@@ -160,18 +183,41 @@ function checkScriptAssets() {
 }
 
 function checkImportFiles() {
-  const assets = fs.readdirSync(contentDir).filter((name) => /\.(png|wav|ttf|ogg|mp3)$/i.test(name));
+  const files = contentFiles();
+  const assets = files.filter((name) => /\.(png|jpe?g|wav|ttf|ogg|mp3)$/i.test(name));
   let missing = 0;
   for (const name of assets) {
     if (!fs.existsSync(path.join(contentDir, name + '.import'))) { fail('素材缺少导入文件 content/' + name + '.import'); missing += 1; }
   }
-  const imports = fs.readdirSync(contentDir).filter((name) => name.endsWith('.import'));
+  const imports = files.filter((name) => name.endsWith('.import'));
   for (const name of imports) {
     const asset = path.join(contentDir, name.slice(0, -'.import'.length));
     if (!fs.existsSync(asset)) fail('孤儿导入文件 content/' + name + '（素材已删除）');
   }
   if (!missing) ok('content/ 下 ' + assets.length + ' 个素材的 .import 均齐全');
   if (!fs.existsSync(path.join(contentDir, 'NotoSansSC-OFL.txt'))) fail('缺少字体许可证 content/NotoSansSC-OFL.txt');
+}
+
+function checkInvestigationArt() {
+  let valid = 0;
+  for (const [name, [width, height, opaque]] of Object.entries(investigationArt)) {
+    const rel = 'investigation/' + name;
+    const file = path.join(contentDir, rel);
+    if (!fs.existsSync(file)) { fail('缺少正式调查素材 content/' + rel); continue; }
+    const png = fs.readFileSync(file);
+    if (png.length < 33 || png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+        png.toString('ascii', 12, 16) !== 'IHDR' ||
+        png.readUInt32BE(16) !== width || png.readUInt32BE(20) !== height) {
+      fail('调查素材 PNG 或尺寸不符：' + rel + '，要求 ' + width + '×' + height);
+      continue;
+    }
+    if (!opaque && png[25] !== 4 && png[25] !== 6) {
+      fail('透明调查素材缺少 Alpha 通道：' + rel);
+      continue;
+    }
+    valid += 1;
+  }
+  if (valid === Object.keys(investigationArt).length) ok(valid + ' 张正式调查素材尺寸与 PNG 格式符合规范');
 }
 
 function checkProject() {
@@ -296,8 +342,9 @@ function checkFontGlyphs() {
 
 function checkUnusedAssets(world) {
   const used = new Set(['world.json', 'KiriakariUI.ttf', 'NotoSansSC-OFL.txt']);
+  for (const name of Object.keys(investigationArt)) used.add('investigation/' + name);
   const proj = fs.readFileSync(path.join(root, 'project.godot'), 'utf8');
-  for (const m of proj.matchAll(/res:\/\/content\/([A-Za-z0-9_.-]+)/g)) used.add(m[1]);
+  for (const m of proj.matchAll(/res:\/\/content\/([A-Za-z0-9_./-]+)/g)) used.add(m[1]);
   for (const [zone, map] of Object.entries(world.maps || {})) {
     if (map.tilemap && Array.isArray(map.tilemap.sources)) {
       for (const src of map.tilemap.sources) {
@@ -315,10 +362,27 @@ function checkUnusedAssets(world) {
   }
   for (const name of fs.readdirSync(path.join(root, 'scripts')).filter((f) => f.endsWith('.gd'))) {
     const src = fs.readFileSync(path.join(root, 'scripts', name), 'utf8');
-    for (const m of src.matchAll(/res:\/\/content\/([A-Za-z0-9_.-]+)/g)) used.add(m[1]);
-    for (const m of src.matchAll(/"(cg-[a-z-]+)"/g)) used.add(m[1] + '.png');
+    for (const m of src.matchAll(/res:\/\/content\/([A-Za-z0-9_./-]+)/g)) used.add(m[1]);
+    for (const m of src.matchAll(/"(cg-[a-z0-9-]+)"/g)) used.add(m[1] + '.png');
+    if (name === 'character_profiles.gd') {
+      const entries = src.match(/const ENTRIES := \[([\s\S]*?)\n\]/);
+      for (const match of (entries?.[1] || '').matchAll(/"id": "([\w-]+)"([\s\S]*?)(?=\n\t\})/g)) {
+        used.add('profiles/' + match[1] + '.jpg');
+        if (match[2].includes('"truth_bust"')) used.add('profiles/' + match[1] + '-echo.jpg');
+      }
+      const illustrated = src.match(/const ILLUSTRATED_CAST := \{([\s\S]*?)\n\}/);
+      const cast = [...(illustrated?.[1] || '').matchAll(/"([\w-]+)": \[/g)].map(match => match[1]);
+      for (const id of cast.concat('mio-miko')) {
+        for (const series of ['illustration', 'cover']) {
+          for (const index of ['01', '02']) used.add('profiles/works/' + series + '-' + id + '-' + index + '.jpg');
+        }
+      }
+      for (const rel of used) {
+        if (rel.startsWith('profiles/') && /\.(jpg|png)$/.test(rel) && !has('content/' + rel)) fail('档案引用缺失：' + rel);
+      }
+    }
   }
-  const actual = fs.readdirSync(contentDir).filter((f) => !f.endsWith('.import') && !f.endsWith('.uid'));
+  const actual = contentFiles().filter((f) => !f.endsWith('.import') && !f.endsWith('.uid'));
   const unused = actual.filter((f) => !used.has(f));
   if (unused.length) {
     warn('content/ 存在 ' + unused.length + ' 个未引用素材：' + unused.join(', '));
@@ -334,6 +398,7 @@ if (world) {
   checkProject();
   checkScriptAssets();
   checkImportFiles();
+  checkInvestigationArt();
   checkFontGlyphs();
   checkUnusedAssets(world);
 }

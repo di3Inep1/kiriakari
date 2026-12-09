@@ -51,10 +51,9 @@ const UI_ORB_INSPECT := preload("res://content/pl-ui-orb-inspect.png")
 const UI_ORB_IDLE := preload("res://content/pl-ui-orb-idle.png")
 const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
 const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
-const STAGE_SPLIT := 304.0 / 416.0
-const LINEAR_DESKTOP_DOCK_HEIGHT := 76.0
-const LINEAR_TOUCH_DOCK_HEIGHT := 92.0
-const LINEAR_DIALOG_SPLIT := 0.66
+const GRID_GAP := 8.0
+const GRID_DOCK_HEIGHT := 126.0
+const GRID_SIDE_MIN := 208.0
 
 class LacquerPanel extends Control:
 	var folio := false
@@ -93,20 +92,37 @@ class WatchSeal extends Control:
 		draw_circle(center,1.2,Color("#f9dda0"))
 
 var root := Control.new()
+var scene_frame := Control.new()
+var scene_texture := TextureRect.new()
+var scene_rect := Rect2()
+var dock_rect := Rect2()
+var side_rect := Rect2()
+var side_panel := Panel.new()
+var area_plate: PanelContainer
+var utility_buttons: Array[Button] = []
+var fog_plate: PanelContainer
+var fog_label: Label
+var gameplay_active := false
+var closeup_picture: TextureRect
+var closeup_controls: Control
+var closeup_side: Control
+var choice_panel: PanelContainer
+var choice_box: VBoxContainer
 var play := Control.new()
 var overlay := Control.new()
 var stick := ThumbStick.new()
 var area: Label
 var location_title: Label
+var actor_label: Label
 var era_bar: PanelContainer
-var era_row: HBoxContainer
+var era_row: HFlowContainer
 var hint: Label
 var hint_plate: PanelContainer
 var dock_text_box: VBoxContainer
 var dock_status: Label
 var play_dock: Panel
 var toast: Label
-var toast_plate: PanelContainer
+var toast_plate: Panel
 var phase: Button
 var inspect: Button
 var toast_timer := Timer.new()
@@ -175,10 +191,27 @@ func _ready() -> void:
 	theme.set_stylebox("grabber_pressed", "VScrollBar", skin(GOLD_BRIGHT, Color.TRANSPARENT, 2, 0, 0))
 	root.theme = theme
 	root.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	var grid_background := ColorRect.new()
+	grid_background.color = Color("#0b1416")
+	fill(root, grid_background)
+	root.add_child(scene_frame)
+	scene_frame.name = "GameFrame"
+	scene_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scene_frame.clip_contents = true
+	scene_texture.name = "GameSurface"
+	scene_texture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene_texture.stretch_mode = TextureRect.STRETCH_SCALE
+	scene_texture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fill(scene_frame, scene_texture)
+	scene_frame.hide()
 	fill(root, play)
+	play.add_child(side_panel)
+	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_panel.clip_contents = true
+	side_panel.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e79575c"), 2, 0))
 
-	# Compact location label above the pixel scene.
-	var area_plate := PanelContainer.new()
+	# Date is an in-scene HUD; location and actions live in the side column.
+	area_plate = PanelContainer.new()
 	area_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_plate.add_theme_stylebox_override("panel", pill_skin(Color("#132321f5"), Color("#ac90618a"), 2, 10, 6))
 	play.add_child(area_plate)
@@ -192,30 +225,44 @@ func _ready() -> void:
 	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(seal)
 	location_title = text_label("", 16, IVORY)
-	location_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	location_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	location_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	area_row.add_child(location_title)
+	side_panel.add_child(location_title)
+	actor_label = text_label("", 13, GOLD_BRIGHT)
+	actor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	side_panel.add_child(actor_label)
 	area = text_label("", 13, GOLD_BRIGHT)
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	area_row.add_child(area)
 	set_location("雾灯车站")
+	fog_plate = PanelContainer.new()
+	fog_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fog_plate.add_theme_stylebox_override("panel", pill_skin(Color("#132321f5"), Color("#ac90618a"), 2, 12, 6))
+	play.add_child(fog_plate)
+	fog_label = text_label("", 16, GOLD_BRIGHT)
+	fog_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	fog_plate.add_child(fog_label)
+	fog_plate.hide()
 
-	# Top-left Guide Lantern Timeline Era Bar (appears once the lantern is lit, grows as dates unlock!)
+	# The original journey's timeline is a side-column control.
 	era_bar = PanelContainer.new()
 	era_bar.add_theme_stylebox_override("panel", pill_skin(Color("#132321f5"), Color("#ac90618a"), 2, 5, 4))
-	play.add_child(era_bar)
+	side_panel.add_child(era_bar)
 	era_bar.position = Vector2(14, 48)
-	era_row = HBoxContainer.new()
-	era_row.add_theme_constant_override("separation", 4)
+	era_row = HFlowContainer.new()
+	era_row.add_theme_constant_override("h_separation", 4)
+	era_row.add_theme_constant_override("v_separation", 4)
 	era_bar.add_child(era_row)
 	era_bar.hide()
 
 	# Secondary utility actions.
-	var bag_btn := button_on(play, "背包", "bag", Vector2(64, 36), Vector2(-144, 10), Control.PRESET_TOP_RIGHT)
-	var journal_btn := button_on(play, "手记", "journal", Vector2(64, 36), Vector2(-72, 10), Control.PRESET_TOP_RIGHT)
-	var saves_btn := button_on(play, "存档", "saves", Vector2(64, 36), Vector2(-216, 10), Control.PRESET_TOP_RIGHT)
+	var bag_btn := button_on(side_panel, "背包", "bag", Vector2(64, 36), Vector2.ZERO, Control.PRESET_TOP_LEFT)
+	var journal_btn := button_on(side_panel, "手记", "journal", Vector2(64, 36), Vector2.ZERO, Control.PRESET_TOP_LEFT)
+	var saves_btn := button_on(side_panel, "存档", "saves", Vector2(64, 36), Vector2.ZERO, Control.PRESET_TOP_LEFT)
+	utility_buttons.assign([bag_btn, journal_btn, saves_btn])
 	for top_btn: Button in [bag_btn, journal_btn, saves_btn]:
+		top_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		top_btn.add_theme_font_size_override("font_size", 14)
 		top_btn.add_theme_stylebox_override("normal", button_skin("normal", false, 8, 4))
 		top_btn.add_theme_stylebox_override("hover", button_skin("hover", false, 8, 4))
@@ -230,7 +277,7 @@ func _ready() -> void:
 	play.add_child(play_dock)
 	play_dock.anchor_left = 0.0
 	play_dock.anchor_right = 1.0
-	play_dock.anchor_top = STAGE_SPLIT
+	play_dock.anchor_top = 0.0
 	play_dock.anchor_bottom = 1.0
 	play_dock.offset_left = 0.0
 	play_dock.offset_right = 0.0
@@ -297,22 +344,24 @@ func _ready() -> void:
 	set_desktop_mode(is_desktop_platform())
 
 	# Non-blocking notification ribbon.
-	toast_plate = PanelContainer.new()
+	toast_plate = Panel.new()
 	toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_plate.clip_contents = true
 	toast_plate.add_theme_stylebox_override("panel", pill_skin(Color("#162522f5"), Color("#b19a6c99"), 2, 14, 6))
-	play.add_child(toast_plate)
-	toast_plate.anchor_left = .5
-	toast_plate.anchor_right = .5
-	toast_plate.anchor_top = STAGE_SPLIT
-	toast_plate.anchor_bottom = STAGE_SPLIT
-	toast_plate.offset_top = -45
-	toast_plate.offset_bottom = -13
+	side_panel.add_child(toast_plate)
 	toast_plate.hide()
 	toast = text_label("", 13, GOLD_BRIGHT)
-	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	toast.clip_text = true
+	toast.max_lines_visible = 5
+	toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_plate.add_child(toast)
+	fill(toast_plate, toast)
+	toast.offset_left = 10
+	toast.offset_right = -10
+	toast.offset_top = 6
+	toast.offset_bottom = -6
 
 	add_child(toast_timer)
 	toast_timer.one_shot = true
@@ -321,6 +370,8 @@ func _ready() -> void:
 		toast_plate.hide())
 	fill(root, overlay)
 	overlay.hide()
+	root.resized.connect(update_dock_layout)
+	update_dock_layout()
 
 func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> PanelContainer:
 	var badge := PanelContainer.new()
@@ -345,7 +396,7 @@ func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> Pa
 
 func set_desktop_mode(enabled: bool) -> void:
 	desktop_mode = enabled
-	stick.visible = not enabled
+	stick.visible = not enabled and not panel_open
 	if is_instance_valid(dock_text_box):
 		dock_text_box.offset_left = 22 if enabled else 124
 	if enabled:
@@ -370,52 +421,96 @@ func set_linear_mode(enabled: bool) -> void:
 	phase.visible = not enabled
 	update_dock_layout()
 
+func bind_scene(texture: Texture2D) -> void:
+	scene_texture.texture = texture
+
+func set_gameplay_active(active: bool) -> void:
+	gameplay_active = active
+	scene_frame.visible = active
+	update_dock_layout()
+
+static func place_rect(control: Control, rect: Rect2) -> void:
+	control.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	control.position = rect.position
+	control.size = rect.size
+
 func update_dock_layout() -> void:
-	if not is_instance_valid(play_dock):
+	if not is_instance_valid(play_dock) or root.size.x <= 0 or root.size.y <= 0:
 		return
-	var dock_height := LINEAR_DESKTOP_DOCK_HEIGHT if desktop_mode else LINEAR_TOUCH_DOCK_HEIGHT
-	play_dock.anchor_top = 1.0 if linear_mode else STAGE_SPLIT
-	play_dock.offset_top = -dock_height if linear_mode else 0.0
-	stick.offset_right = 90 if linear_mode else 112
-	stick.offset_top = -38 if linear_mode else -49
-	stick.offset_bottom = 38 if linear_mode else 49
+	# The shell fits the safe rectangle. A 16:9 game frame never changes size
+	# when switching between exploration, dialogue, choices or input modes.
+	var gap := GRID_GAP
+	var deck_height := clampf(root.size.y * (GRID_DOCK_HEIGHT / 600.0), 124.0, 178.0)
+	var upper_height := maxf(1.0, root.size.y - deck_height - 3.0 * gap)
+	var side_width := clampf(root.size.x * 0.20, GRID_SIDE_MIN, 300.0)
+	var game_width := maxf(1.0, root.size.x - side_width - 3.0 * gap)
+	var fitted_width := minf(game_width, upper_height * 16.0 / 9.0)
+	var fitted_height := fitted_width * 9.0 / 16.0
+	# Surplus width belongs to the side column rather than creating a dead gap.
+	scene_rect = Rect2(Vector2(gap, gap + (upper_height - fitted_height) * 0.5), Vector2(fitted_width, fitted_height))
+	side_rect = Rect2(Vector2(scene_rect.end.x + gap, gap), Vector2(root.size.x - scene_rect.end.x - 2.0 * gap, upper_height))
+	dock_rect = Rect2(Vector2(gap, root.size.y - deck_height - gap), Vector2(root.size.x - 2.0 * gap, deck_height))
+	place_rect(scene_frame, scene_rect)
+	place_rect(side_panel, side_rect)
+	place_rect(play_dock, dock_rect)
+	place_rect(location_title, Rect2(14, 12, side_rect.size.x - 28, 32))
+	place_rect(actor_label, Rect2(14, 46, side_rect.size.x - 28, 22))
+	for i in utility_buttons.size():
+		place_rect(utility_buttons[i], Rect2(12, 78 + i * 44, side_rect.size.x - 24, 38))
+	place_rect(era_bar, Rect2(12, 214, side_rect.size.x - 24, 0))
+	area_plate.position = scene_rect.position + Vector2(10, 10)
+	if is_instance_valid(fog_plate):
+		fog_plate.position = Vector2(scene_rect.end.x - fog_plate.size.x - 10.0, scene_rect.position.y + 10.0)
+	stick.offset_left = 14
+	stick.offset_right = 110
+	stick.offset_top = -48
+	stick.offset_bottom = 48
 	stick.queue_redraw()
-	dock_text_box.offset_left = 22 if desktop_mode else (102 if linear_mode else 124)
-	dock_text_box.offset_right = -108 if linear_mode else -182
-	dock_text_box.offset_top = 6 if linear_mode else 8
-	dock_text_box.offset_bottom = -6 if linear_mode else -8
-	dock_text_box.add_theme_constant_override("separation", 3 if linear_mode else 6)
-	hint_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL if linear_mode else Control.SIZE_SHRINK_BEGIN
-	hint_plate.add_theme_stylebox_override("panel", pill_skin(Color("#c5b38e12"), Color("#c5b38e30"), 3, 10, 2 if linear_mode else 4))
-	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if linear_mode else TextServer.OVERRUN_NO_TRIMMING
-	dock_status.add_theme_font_size_override("font_size", 13 if linear_mode else 14)
-	dock_status.max_lines_visible = 2 if linear_mode else -1
-	dock_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if linear_mode else TextServer.OVERRUN_NO_TRIMMING
-	inspect.offset_left = -92 if linear_mode else -88
-	inspect.offset_right = -18 if linear_mode else -16
-	inspect.offset_top = -23 if linear_mode else -41
-	inspect.offset_bottom = 23 if linear_mode else 31
+	dock_text_box.offset_left = 22 if desktop_mode else 124
+	dock_text_box.offset_right = -118 if linear_mode else -190
+	dock_text_box.offset_top = 10
+	dock_text_box.offset_bottom = -10
+	dock_text_box.add_theme_constant_override("separation", 6)
+	hint_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	dock_status.add_theme_font_size_override("font_size", 14)
+	dock_status.max_lines_visible = 3
+	dock_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	inspect.offset_left = -104
+	inspect.offset_right = -16
+	inspect.offset_top = -30
+	inspect.offset_bottom = 30
+	phase.offset_left = -180
+	phase.offset_right = -114
 	if is_instance_valid(toast_plate):
-		toast_plate.anchor_top = play_dock.anchor_top
-		toast_plate.anchor_bottom = play_dock.anchor_top
-		toast_plate.offset_top = play_dock.offset_top - 45
-		toast_plate.offset_bottom = play_dock.offset_top - 13
+		var notice_height := minf(116.0, maxf(60.0, side_rect.size.y - 314.0))
+		place_rect(toast_plate, Rect2(12, side_rect.size.y - notice_height - 12, side_rect.size.x - 24, notice_height))
+	if dialog and is_instance_valid(dialog_card):
+		place_rect(dialog_card, dock_rect)
+	if is_instance_valid(choice_panel):
+		place_rect(choice_panel, side_rect)
+	if is_instance_valid(closeup_picture):
+		place_rect(closeup_picture, scene_rect)
+	if is_instance_valid(closeup_controls):
+		place_rect(closeup_controls, dock_rect)
+	if is_instance_valid(closeup_side):
+		place_rect(closeup_side, side_rect)
 
-# Use the visible deck edge, including a fitted dialogue and Android safe insets.
-# The original route keeps its established camera framing.
-func stage_bottom() -> float:
-	if not linear_mode:
-		return STAGE_SPLIT
-	var deck: Control = dialog_card if dialog and is_instance_valid(dialog_card) else play_dock
-	if not is_instance_valid(deck):
-		return STAGE_SPLIT
-	var edge := root.position.y + root.size.y * deck.anchor_top + deck.offset_top
-	return clampf(edge / maxf(1.0, get_viewport().get_visible_rect().size.y), 0.15, 1.0)
-
-func set_location(place: String, full_label := "") -> void:
+func set_location(place: String, full_label := "", actor_name := "") -> void:
 	location_title.text = place
+	actor_label.text = "角色 · " + actor_name if not actor_name.is_empty() else ""
 	area.text = full_label.trim_prefix(place + " · ")
 	area.visible = not area.text.is_empty() and area.text != place
+	area_plate.visible = area.visible
+	area_plate.reset_size()
+
+func set_fog_timer(seconds: float) -> void:
+	fog_plate.visible = seconds >= 0.0
+	if seconds >= 0.0:
+		fog_label.text = "%d 秒" % ceili(seconds)
+		fog_label.add_theme_color_override("font_color", Color("#ff9780") if seconds <= 12.0 else GOLD_BRIGHT)
+		fog_plate.reset_size()
+		fog_plate.position = Vector2(scene_rect.end.x - fog_plate.size.x - 10.0, scene_rect.position.y + 10.0)
 
 func set_hint(text: String) -> void:
 	hint.text = text
@@ -643,12 +738,10 @@ func _input(event: InputEvent) -> void:
 
 func show_notice(message: String, duration := 3.8) -> void:
 	toast.text = message
+	toast.tooltip_text = message
 	toast_plate.visible = not message.is_empty()
 	if not message.is_empty():
-		var text_width := toast.get_theme_font("font").get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
-		var width := minf(text_width + 34, root.size.x - 28)
-		toast_plate.offset_left = -width * .5
-		toast_plate.offset_right = width * .5
+		update_dock_layout()
 		toast_timer.start(duration)
 
 func fade_in_overlay(duration := 0.32) -> void:
@@ -730,7 +823,14 @@ func close() -> void:
 	footer = null
 	dialog_card = null
 	dialog_scroll = null
+	closeup_picture = null
+	closeup_controls = null
+	closeup_side = null
+	choice_panel = null
+	choice_box = null
 	play.show()
+	play_dock.show()
+	stick.visible = not desktop_mode
 
 func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	close()
@@ -830,21 +930,92 @@ func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	body.set_meta("title_actions", true)
 
 func show_departure_news(advance: Callable) -> void:
-	show_closeup(DEPARTURE_NEWS, advance)
+	show_closeup(DEPARTURE_NEWS, advance, "", "", false)
 	if not reduced_motion:
 		fade_in_overlay(0.45)
 
-func show_closeup(art: Texture2D, advance: Callable) -> TextureRect:
+func show_dialogue_still(art: Texture2D) -> void:
+	var picture := TextureRect.new()
+	picture.name = "DialogueStill"
+	picture.texture = art
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(picture)
+	closeup_picture = picture
+	place_rect(picture, scene_rect)
+
+func show_closeup(art: Texture2D, advance: Callable, title := "", description := "", use_grid := true) -> TextureRect:
 	var stage := ending_stage()
 	var picture := TextureRect.new()
-	picture.name = "InvestigationCloseup"
+	picture.name = "InvestigationCloseup" if title.is_empty() else "StoryCG"
 	picture.texture = art
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	fill(stage, picture)
-	picture.offset_bottom = -57
-	ending_continue(stage, advance)
+	if gameplay_active and use_grid:
+		stage.color = Color("#0b1416")
+		closeup_picture = picture
+		place_rect(picture, scene_rect)
+		# A modal CG occupies the same cells as gameplay. Keep the picture free
+		# of HUD badges and do not expose exploration actions while it is open.
+		var side := Panel.new()
+		side.name = "CGSide"
+		side.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e79575c"), 2, 0))
+		stage.add_child(side)
+		closeup_side = side
+		place_rect(side, side_rect)
+		var info := VBoxContainer.new()
+		fill(side, info)
+		info.offset_left = 14
+		info.offset_right = -14
+		info.offset_top = 16
+		info.offset_bottom = -16
+		info.add_theme_constant_override("separation", 10)
+		info.add_child(text_label("当前位置", 14, GOLD_BRIGHT))
+		info.add_child(text_label(location_title.text, 18))
+		if not actor_label.text.is_empty():
+			info.add_child(text_label(actor_label.text, 13, GOLD))
+		var deck := Control.new()
+		deck.name = "CGDeck"
+		stage.add_child(deck)
+		closeup_controls = deck
+		place_rect(deck, dock_rect)
+		add_lacquer(deck)
+		var row := HBoxContainer.new()
+		fill(deck, row)
+		row.offset_left = 22
+		row.offset_right = -16
+		row.offset_top = 10
+		row.offset_bottom = -10
+		row.add_theme_constant_override("separation", 16)
+		var caption := VBoxContainer.new()
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.alignment = BoxContainer.ALIGNMENT_CENTER
+		row.add_child(caption)
+		caption.add_child(text_label(title if not title.is_empty() else "剧情插画", 16, GOLD_BRIGHT))
+		if not description.is_empty():
+			caption.add_child(text_label(description, 15))
+		var actions := VBoxContainer.new()
+		actions.alignment = BoxContainer.ALIGNMENT_CENTER
+		actions.add_theme_constant_override("separation", 4)
+		row.add_child(actions)
+		var next := option("继续", advance, false, actions)
+		next.name = "CGContinue"
+		next.custom_minimum_size = Vector2(104, 44)
+		next.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		next.mouse_filter = Control.MOUSE_FILTER_STOP
+		next.add_theme_stylebox_override("normal", button_skin("normal", true))
+		next.grab_focus()
+		if desktop_mode:
+			var key_tip := text_label("按 E / 空格", 11, GOLD)
+			key_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			actions.add_child(key_tip)
+	else:
+		picture.offset_bottom = -57
+		ending_continue(stage, advance)
 	return picture
 
 func ending_continue(stage: Control, advance: Callable) -> void:
@@ -857,6 +1028,7 @@ func ending_continue(stage: Control, advance: Callable) -> void:
 	var next := option("继续", advance, false, controls)
 	next.custom_minimum_size.x = 100
 	next.autowrap_mode = TextServer.AUTOWRAP_OFF
+	next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	next.grab_focus()
 
 func show_normal_end_card(title: String) -> Control:
@@ -895,45 +1067,42 @@ func play_opening() -> void:
 	opening.z_index = 10
 
 func panel(title: String, dialogue := false, dismissible := true, bottom_sheet := false,
-	portrait: Texture2D = null, has_choices := false, cinematic := false) -> VBoxContainer:
+		portrait: Texture2D = null, has_choices := false, cinematic := false, investigation := false) -> VBoxContainer:
 	close()
 	dialog = dialogue
 	cinematic_dialog = dialogue and cinematic
 	panel_open = true
 	stick.clear()
 	clear_pressed()
-	play.hide()
+	play.visible = (dialogue or investigation) and gameplay_active
+	if dialogue or investigation:
+		play_dock.hide()
+		stick.hide()
 	overlay.show()
 	var dim := ColorRect.new()
-	dim.color = Color.TRANSPARENT if dialogue else Color("#07120fb0")
+	dim.color = Color.TRANSPARENT if dialogue else (Color("#071012ba") if investigation and gameplay_active else Color("#0b1416"))
 	fill(overlay, dim)
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	if dialogue and not has_choices:
-		dim.gui_input.connect(func(event: InputEvent):
-			if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
-				action.emit("inspect"))
 
 	var card := Control.new()
 	dialog_card = card
 	overlay.add_child(card)
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if dialogue:
-		card.anchor_top = 0.59 if has_choices else (LINEAR_DIALOG_SPLIT if linear_mode else STAGE_SPLIT)
-		card.anchor_bottom = 1.0
-		card.anchor_left = 0.0
-		card.anchor_right = 1.0
-		card.offset_left = 0.0
-		card.offset_right = 0.0
-		card.offset_top = 0.0
-		card.offset_bottom = 0.0
+		place_rect(card, dock_rect)
+	elif investigation:
+		card.anchor_left = .15
+		card.anchor_right = .85
+		card.anchor_top = .045
+		card.anchor_bottom = .955
 	else:
-		card.anchor_top = .28 if bottom_sheet else 0.0
+		card.anchor_top = .28 if bottom_sheet and not gameplay_active else 0.0
 		card.anchor_bottom = 1.0
-		card.anchor_left = .08 if bottom_sheet else .04
-		card.anchor_right = .92 if bottom_sheet else .96
+		card.anchor_left = .08 if bottom_sheet and not gameplay_active else .04
+		card.anchor_right = .92 if bottom_sheet and not gameplay_active else .96
 		card.offset_left = 0.0
 		card.offset_right = 0.0
-		card.offset_top = 10 if not bottom_sheet else 0
+		card.offset_top = 10 if not bottom_sheet or gameplay_active else 0
 		card.offset_bottom = -10
 
 	var bg := PanelContainer.new()
@@ -1029,9 +1198,6 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	body.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	sheet.add_child(body)
-	if dialogue:
-		body.minimum_size_changed.connect(fit_dialogue_dock, CONNECT_DEFERRED)
-		scroll.resized.connect(fit_dialogue_dock, CONNECT_DEFERRED)
 	if dialogue and not has_choices:
 		var side_footer := VBoxContainer.new()
 		side_footer.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1046,18 +1212,24 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		structure.add_child(bottom_footer)
 		footer = bottom_footer
 	footer.hide()
+	if dialogue and has_choices:
+		choice_panel = PanelContainer.new()
+		choice_panel.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e7957"), 2, 12))
+		overlay.add_child(choice_panel)
+		place_rect(choice_panel, side_rect)
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 10)
+		choice_panel.add_child(column)
+		column.add_child(text_label("选择", 16, GOLD_BRIGHT))
+		var choices_scroll := ScrollContainer.new()
+		choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		choices_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(choices_scroll)
+		choice_box = VBoxContainer.new()
+		choice_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		choice_box.add_theme_constant_override("separation", 8)
+		choices_scroll.add_child(choice_box)
 	return body as VBoxContainer
-
-func fit_dialogue_dock() -> void:
-	if not dialog or not is_instance_valid(dialog_scroll) or dialog_scroll.size.y <= 0:
-		return
-	var dock_chrome := dialog_card.size.y - dialog_scroll.size.y
-	var needed := body.get_combined_minimum_size().y + dock_chrome + 4.0
-	var base_height := root.size.y * (1.0 - dialog_card.anchor_top)
-	var height := clampf(needed, base_height, root.size.y * .58)
-	var offset := floorf(base_height - height)
-	if not is_equal_approx(dialog_card.offset_top, offset):
-		dialog_card.offset_top = offset
 
 func scroll_dialogue_forward() -> bool:
 	var bar := dialog_scroll.get_v_scroll_bar()
@@ -1089,6 +1261,9 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	if dialog:
 		result.add_theme_font_size_override("font_size", 13)
 	result.custom_minimum_size.y = (30 if dialog else 36) if destination == footer else (30 if dialog else 40)
+	if destination == choice_box:
+		result.custom_minimum_size.y = 42
+		result.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if not dialog and not destination.get_meta("title_actions", false) and destination != footer:
 		result.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	result.disabled = disabled

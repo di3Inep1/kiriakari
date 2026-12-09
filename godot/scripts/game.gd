@@ -19,9 +19,14 @@ const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", 
 const MOVE_TIME := .145
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
+	"prologueSaya": ["半个饭团", "cg-prologue-saya", ""],
 	"linearPhoto": ["坡顶的旧照片", "cg-village-photo", "树后面露出一角红屋顶。"],
 	"linearCalendar": ["灯骨下的旧历页", "cg-linear-torn-page", "墙上是十六号。撕下来的十五号垫在灯骨底下。"],
 	"linearCharm": ["石沿下的挂饰", "cg-linear-charm", "葵从水里提起一条快要烂断的带子。"],
+	"linearAoiPromise": ["还没兑现的约定", "cg-linear-aoi-promise", "葵低头握着陆留下的挂饰。"],
+	"linearAoiWarning": ["林间的警告", "cg-linear-aoi-warning", "葵把手机递到同伴面前。"],
+	"linearAoiLastPromise": ["等找到你以后", "cg-linear-aoi-last-promise", "她停在南巷外，望向石路深处。"],
+	"linearThreeRemain": ["灯下只剩三人", "cg-linear-ch3-three-remain", "三人站在旧落石前。"],
 	"linearWorkshop": ["灯铺避雨", "cg-nagi-saya-mio-lantern-workshop", "凪婆婆把干布递给纱夜，澪按住了桌上的灯纸。"],
 	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在旧地图上，五个人约好在站台见。"],
 	"prologueTrain": ["23:59 的末班车", "cg-prologue-train", "电车驶入浓雾的那一秒，所有人的手表一起停住了。"],
@@ -79,6 +84,7 @@ var story: Dictionary
 var rules: StoryRules
 var profile: PlayerProfile
 var map := MapView.new()
+var game_viewport := SubViewport.new()
 var hud := GameHUD.new()
 var score := GameScore.new()
 var actions: StoryActions
@@ -122,8 +128,15 @@ func _ready() -> void:
 	actions = StoryActions.new(self)
 	linear_preview = LinearPreview.new(self)
 	puzzles = PuzzlePanel.new(self)
-	add_child(map)
+	game_viewport.name = "GameViewport"
+	game_viewport.size = Vector2i(1280, 720)
+	game_viewport.disable_3d = true
+	game_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	game_viewport.gui_disable_input = true
+	add_child(game_viewport)
+	game_viewport.add_child(map)
 	add_child(hud)
+	hud.bind_scene(game_viewport.get_texture())
 	add_child(score)
 	hud.action.connect(on_action)
 	hud.era_selected.connect(select_era)
@@ -196,6 +209,8 @@ func show_home() -> void:
 	save()
 	playing = false
 	hud.set_linear_mode(false)
+	hud.set_gameplay_active(false)
+	game_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	map.hide()
 	score.set_duck(0.0)
 	score.set_environment(0.0, 0.0)
@@ -281,17 +296,23 @@ func start_fresh() -> void:
 
 func begin_play(prologue: bool) -> void:
 	playing = true
+	game_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	hud.set_gameplay_active(true)
 	score.start()
 	map.show()
 	hud.close()
 	reposition()
 	refresh()
-	map.update_view(Vector2(from), facing, -1.0, rules, 1.0, 0.0, hud.stage_bottom())
+	map.update_view(Vector2(from), facing, -1.0, rules, 1.0)
 	save()
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
-	elif rules.state.get("linear_step", "") == "complete":
+	elif rules.state.get("linear_step", "") in ["complete", "ch3_complete"]:
 		linear_preview.show_complete()
+	elif rules.state.get("linear_step", "") in ["interlude", "interlude_search"]:
+		linear_preview.resume_interlude()
+	elif rules.state.get("linear_step", "") in ["ch3_route", "ch3_search"]:
+		linear_preview.resume_chapter3()
 	elif rules.state.get("linear_step", "") == "search_riku" and rules.flag("linearPhotoTouched"):
 		linear_preview.photo_aftermath()
 	elif rules.linear_active() and rules.state.zone == "prologue-school" and not rules.flag("proAgreed") and rules.classmates_to_talk_to().is_empty():
@@ -382,7 +403,7 @@ func change_viewpoint(on_dark: Callable, on_done: Callable, lead := 0.0) -> void
 	viewpoint_cover = ColorRect.new()
 	viewpoint_cover.color = Color(0.0, 0.0, 0.0, 0.0)
 	viewpoint_cover.z_index = 100
-	hud.root.add_child(viewpoint_cover)
+	hud.scene_frame.add_child(viewpoint_cover)
 	viewpoint_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewpoint_fade = create_tween()
 	if lead > 0.0:
@@ -462,9 +483,10 @@ func refresh() -> void:
 	var position_on_grid := Vector2(from)
 	if progress >= 0.0:
 		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
-	map.update_view(position_on_grid, facing, progress, rules, 0.0, 0.0, hud.stage_bottom())
+	map.update_view(position_on_grid, facing, progress, rules, 0.0)
 	var place: String = current_zone().name
-	hud.set_location(place, linear_preview.area_label(place) if rules.linear_active() else "")
+	hud.set_location(place, linear_preview.area_label(place) if rules.linear_active() else "", SPEAKERS[rules.controlled_actor()])
+	hud.set_fog_timer(rules.fog_time() if rules.in_fog_hunt() else -1.0)
 	hud.set_dock_status(rules.objective())
 	var cur_era := rules.active_era()
 	hud.phase.visible = not rules.linear_active()
@@ -565,12 +587,22 @@ func _process(delta: float) -> void:
 			reposition()
 			show_ending("fog_consumed")
 			return
+		if instant_cinematics():
+			map.set_dread(0.0)
+		elif left <= 15.0:
+			var urgency := clampf((15.0 - left) / 15.0, 0.0, 1.0)
+			map.set_dread(0.18 + urgency * 0.44)
+		else:
+			map.set_dread(0.0)
 		if before > 12.0 and left <= 12.0:
 			score.play_sfx("tick", -6.0)
 			sync_environment_audio()
 			hud.show_notice("火苗只剩下一点光。")
 		if ceili(left) != ceili(before):
+			if left <= 5.0 and left > 0.0:
+				score.play_sfx("tick", -9.0)
 			hud.set_dock_status(rules.objective())
+			hud.set_fog_timer(left)
 	var remaining := delta
 	var walked := 0.0
 	if progress >= 0.0:
@@ -616,7 +648,7 @@ func _process(delta: float) -> void:
 	var position_on_grid := Vector2(from)
 	if progress >= 0.0:
 		position_on_grid = position_on_grid.lerp(Vector2(destination), progress)
-	map.update_view(position_on_grid, facing, progress, rules, delta, walked, hud.stage_bottom())
+	map.update_view(position_on_grid, facing, progress, rules, delta, walked)
 	if not hud.panel_open and not in_cutscene and map.update_studio_glimpse(position_on_grid, delta):
 		rules.state.flags.linearStudioGlimpsed = true
 		walk_save_dirty = true
@@ -678,6 +710,11 @@ func _input(event: InputEvent) -> void:
 			kbd_axis = LOCKS[index]
 			kbd_pending = kbd_axis
 	if not event.pressed or event.echo:
+		return
+	if not hud.dialog and is_instance_valid(hud.closeup_picture) and code in [KEY_E, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		if not in_cutscene and hud.on_back.is_valid():
+			hud.on_back.call()
+		get_viewport().set_input_as_handled()
 		return
 	match event.physical_keycode:
 		KEY_E:
@@ -832,7 +869,7 @@ func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := fa
 	changed("" if rules.linear_active() else arriving.sub)
 	if not under_cover:
 		map.begin_arrival()
-	map.update_view(Vector2(from), facing, -1.0, rules, 0.0, 0.0, hud.stage_bottom())
+	map.update_view(Vector2(from), facing, -1.0, rules, 0.0)
 	if rules.linear_active():
 		linear_preview.after_travel(previous_id)
 		return
@@ -950,7 +987,7 @@ func render_line() -> void:
 			var callback: Callable = choice[1]
 			hud.option(choice[0], func():
 				next_line()
-				callback.call())
+				callback.call(), false, hud.choice_box)
 	else:
 		hud.option("继续", func(): on_action("inspect"), false, hud.footer)
 	if on_dialogue_line.is_valid():
@@ -971,16 +1008,26 @@ func next_line() -> void:
 		after_dialogue = Callable()
 		callback.call()
 
-func show_cg(id: String, after := Callable(), closeup := false) -> void:
-	var cg: Array = CG[id]
+func has_cg_art(id: String) -> bool:
+	return CG.has(id) and ResourceLoader.exists("res://content/" + CG[id][1] + ".png", "Texture2D")
+
+func record_cg(id: String) -> void:
 	rules.add_unique(rules.state.seen, "cg-" + id)
 	if id in ["photo", "crane", "shrine", "tape", "ignition"]:
 		score.play_sfx("chime", -4.0)
 	elif id in ["wellDiscovery", "linearCharm"]:
 		score.play_sfx("pickup", -5.0)
 	save()
+
+func show_cg(id: String, after := Callable(), closeup := false) -> void:
+	var cg: Array = CG[id]
+	if id == "prologueTrain" and rules.linear_active():
+		cg = ["山线末班车", cg[1], "窗外只剩浓雾。车轮的声音忽然远了。"]
+	record_cg(id)
 	var open_panel := func() -> void:
 		var dismiss_cg: Callable = func() -> void:
+			if in_cutscene:
+				return
 			if instant_cinematics():
 				if after.is_valid():
 					after.call()
@@ -989,10 +1036,20 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 			else:
 				in_cutscene = true
 				map.set_curtain(0.0)
-				hud.fade_out_overlay(0.32, func():
+				var finish := func(): hud.fade_out_overlay(0.32, func():
 					in_cutscene = false
 					if after.is_valid():
 						after.call())
+				if id == "linearAoiWarning" and is_instance_valid(hud.closeup_picture):
+					var picture: TextureRect = hud.closeup_picture
+					var focus := ShaderMaterial.new()
+					focus.shader = preload("res://scripts/cg_phone_focus.gdshader")
+					picture.material = focus
+					var motion := picture.create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+					motion.tween_method(func(t: float): focus.set_shader_parameter("approach", t), 0.0, 1.0, 0.65)
+					motion.tween_callback(finish)
+				else:
+					finish.call()
 		var art: Texture2D = load("res://content/" + cg[1] + ".png")
 		if closeup:
 			var picture := hud.show_closeup(art, dismiss_cg)
@@ -1005,6 +1062,8 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 				wipe.tween_method(func(t: float): glass.set_shader_parameter("cleared",t),
 					0.0,1.0,0.85).set_trans(Tween.TRANS_SINE)
 				wipe.tween_callback(func(): picture.material = null)
+		elif hud.gameplay_active:
+			hud.show_closeup(art, dismiss_cg, cg[0], cg[2])
 		else:
 			hud.panel(cg[0], false, false)
 			hud.illustration(art, clampf(hud.root.size.y * .53, 140, 430))
@@ -1070,6 +1129,19 @@ func show_item(id: String) -> void:
 			item_desc = "从站务室矮柜铜钩上取下的黄铜小钥匙，柄上刻着「保线」。"
 		elif id == "ticket0716" and rules.flag("ticketPunched"):
 			item_desc = "莲剪掉的那一角又回来了。" if rules.active_era() == "0715" else "右下角留着检票钳剪出的缺口。"
+		if id == "ticket0716":
+			var punched := rules.flag("ticketPunched") and rules.active_era() != "0715"
+			var viewer := preload("res://scripts/investigation_viewer.gd")
+			var image := viewer.preview(self, item_title, "ticket", "ticket-0716-punched" if punched else "ticket-0716-intact")
+			image.punched = punched
+			hud.paragraph(item_desc)
+			hud.on_back = show_bag
+			hud.option("返回背包", show_bag, false, hud.footer)
+			var use := hud.option("使用", func():
+				hud.close()
+				actions.use_item(id), false, hud.footer)
+			use.grab_focus()
+			return
 	hud.panel(item_title, false, true, true)
 	hud.on_back = show_bag
 	var icon: int = StoryRules.ITEMS.keys().find("wellBucket" if rules.linear_active() and id == "waterJar" else id)
@@ -1101,9 +1173,12 @@ func item_art(index: int) -> AtlasTexture:
 	return MapView.cropped(load("res://content/item-icons-48.png"), 4, 3, index % 4, floori(index / 4.0))
 
 func show_journal(tab := "journey") -> void:
-	hud.panel("手记")
+	hud.panel("手记", false, rules.state.get("linear_step", "") != "ch3_complete")
 	if rules.linear_active():
 		preload("res://scripts/linear_evidence.gd").journal(self)
+		if rules.state.linear_step == "ch3_complete":
+			hud.on_back = linear_preview.show_complete
+			hud.option("返回章末", linear_preview.show_complete, false, hud.footer)
 		return
 	var bar := HBoxContainer.new()
 	hud.body.add_child(bar)
@@ -1136,90 +1211,194 @@ func show_journal(tab := "journey") -> void:
 					hud.paragraph("尚未记录 · " + entry.place)
 			if tab == "memories":
 				for id: String in CG:
-					if "cg-" + id in rules.state.seen:
+					if "cg-" + id in rules.state.seen and has_cg_art(id):
 						hud.option("重看 · " + CG[id][0], func(): show_cg(id, func(): show_journal("memories")))
 		"bonds":
 			for key: String in StoryRules.DAWN_FLAGS:
 				hud.paragraph(("已完成 · " if rules.flag(key) else "待完成 · ") + StoryRules.DAWN_FLAGS[key])
 
-func show_profiles(from_journal: bool, selected_id := "") -> void:
-	var truth_unlocked := "seventeenth" in gallery
+func show_profiles(from_journal: bool, selected_id := "", medium := "", collection := "") -> void:
 	if selected_id.is_empty():
-		hud.panel("人物档案")
-		hud.on_back = (func(): show_journal("journey")) if from_journal else show_home
-		if from_journal:
-			var bar := HBoxContainer.new()
-			hud.body.add_child(bar)
-			for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"], ["profiles", "人物"]]:
-				var section: String = pair[0]
-				puzzles.key(bar, pair[1], func(): show_journal(section), section == "profiles")
-		hud.paragraph("同行伙伴与雾灯町众人的档案记录。随着调查推进，档案中会记录下更多细节。", GameHUD.GOLD)
-		var grid := GridContainer.new()
-		grid.columns = 4
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid.add_theme_constant_override("h_separation", 12)
-		grid.add_theme_constant_override("v_separation", 12)
-		hud.body.add_child(grid)
-		for entry: Dictionary in CharacterProfiles.ENTRIES:
-			var eid: String = entry.id
-			var tag: String = entry.get("truth_tag", entry.tag) if (truth_unlocked and entry.has("truth_tag")) else entry.tag
-			var btn := hud.option("%s  ·  %s" % [entry.name, tag], func(): show_profiles(from_journal, eid), false, grid)
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.custom_minimum_size = Vector2(0, 158)
-			var slot := int(entry.slot)
-			btn.icon = character_portrait(slot)
-			btn.expand_icon = true
-			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-			btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
-			btn.add_theme_constant_override("icon_max_width", 82)
-			btn.add_theme_font_size_override("font_size", 14)
-		hud.option("返回手记" if from_journal else "返回标题", hud.on_back, false, hud.footer)
+		show_profile_index(from_journal)
 		return
-	var target: Dictionary = {}
-	var target_index := -1
-	for idx in CharacterProfiles.ENTRIES.size():
-		var entry: Dictionary = CharacterProfiles.ENTRIES[idx]
-		if entry.id == selected_id:
-			target = entry
-			target_index = idx
-			break
-	if target.is_empty():
-		show_profiles(from_journal)
+	var index := CharacterProfiles.ENTRIES.find_custom(func(entry: Dictionary): return entry.id == selected_id)
+	if index < 0:
+		show_profile_index(from_journal)
 		return
-	var display_tag: String = target.get("truth_tag", target.tag) if (truth_unlocked and target.has("truth_tag")) else target.tag
+
+	var target: Dictionary = CharacterProfiles.ENTRIES[index]
+	var truth_unlocked := "seventeenth" in gallery
+	var display_tag: String = target.get("truth_tag", target.tag) if truth_unlocked else target.tag
+	var viewing_art := not medium.is_empty()
+	var portfolio := CharacterProfiles.ILLUSTRATED_CAST.has(selected_id)
+	if medium in ["illustration", "cover"] and not portfolio:
+		medium = "theme"
+	var go_back := func(): show_profile_index(from_journal)
+	if not collection.is_empty():
+		go_back = func(): show_profile_collection(from_journal, collection)
 	hud.panel(target.name + " · " + display_tag)
-	hud.on_back = func(): show_profiles(from_journal)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	hud.body.add_child(row)
-	var bust_path: String = str(target.get("truth_bust", target.bust) if (truth_unlocked and target.has("truth_bust")) else target.bust)
-	var bust_tex: Texture2D = load(bust_path)
-	var pic := TextureRect.new()
-	pic.texture = bust_tex
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(180, 240)
-	row.add_child(pic)
+	hud.on_back = go_back
+	var sections := HFlowContainer.new()
+	hud.body.add_child(sections)
+	profile_tab(sections, "角色资料", not viewing_art, func(): show_profiles(from_journal, selected_id, "", collection))
+	profile_tab(sections, "美术图集", viewing_art, func(): show_profiles(from_journal, selected_id, "theme", collection))
+	if viewing_art:
+		var media_tabs := HFlowContainer.new()
+		hud.body.add_child(media_tabs)
+		var media: Dictionary = CharacterProfiles.MEDIA.duplicate()
+		if portfolio:
+			media["illustration"] = CharacterProfiles.SERIES.illustration
+			media["cover"] = CharacterProfiles.SERIES.cover
+		for key: String in media:
+			profile_tab(media_tabs, media[key], key == medium,
+				func(): show_profiles(from_journal, selected_id, key, collection))
+		if medium in ["illustration", "cover"]:
+			profile_work_grid(CharacterProfiles.works(medium, selected_id),
+				func(): show_profiles(from_journal, selected_id, medium, collection))
+		else:
+			CharacterProfiles.show_art(hud.body, target, medium, truth_unlocked)
+	else:
+		var spread := BoxContainer.new()
+		spread.add_theme_constant_override("separation", 18)
+		hud.body.add_child(spread)
+		spread.resized.connect(func(): spread.vertical = spread.size.x < 640)
+		CharacterProfiles.show_art(spread, target, "theme", truth_unlocked)
+		show_profile_details(spread, target, truth_unlocked)
+
+	var roster := CharacterProfiles.ENTRIES
+	if not collection.is_empty():
+		roster = roster.filter(func(entry: Dictionary): return CharacterProfiles.ILLUSTRATED_CAST.has(entry.id))
+		index = roster.find(target)
+	var count := roster.size()
+	var prev_id: String = roster[posmod(index - 1, count)].id
+	var next_id: String = roster[(index + 1) % count].id
+	hud.option("上一位", func(): show_profiles(from_journal, prev_id, medium, collection), false, hud.footer)
+	hud.option("返回人物列表" if collection.is_empty() else "返回美术图集", go_back, false, hud.footer).custom_minimum_size.x = 144
+	hud.option("下一位", func(): show_profiles(from_journal, next_id, medium, collection), false, hud.footer)
+
+func show_profile_details(spread: Container, target: Dictionary, truth_unlocked: bool) -> void:
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info.add_theme_constant_override("separation", 8)
-	row.add_child(info)
+	info.size_flags_stretch_ratio = 1.65
+	info.add_theme_constant_override("separation", 9)
+	spread.add_child(info)
+	hud.paragraph("年龄　%s　　身高　%d cm（美术暂定）" % [target.age, target.height_cm], GameHUD.GOLD_BRIGHT, info)
 	hud.paragraph(target.bio, GameHUD.IVORY, info)
-	hud.paragraph(target.detail, GameHUD.GOLD, info)
-	if target.has("clues"):
-		for pair: Array in target.clues:
-			var clue_id: String = str(pair[0])
-			if clue_id in rules.state.clues or truth_unlocked:
-				hud.paragraph("【调查记录】" + str(pair[1]), GameHUD.IVORY, info)
+	hud.paragraph(target.detail, GameHUD.IVORY, info)
+	for field: Array in [["发型", target.hair], ["穿着", target.outfit], ["体态", target.figure]]:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		info.add_child(line)
+		var label := GameHUD.text_label(field[0], 15, GameHUD.GOLD)
+		label.custom_minimum_size.x = 36
+		line.add_child(label)
+		hud.paragraph(field[1], GameHUD.IVORY, line)
+	for pair: Array in target.get("clues", []):
+		if pair[0] in rules.state.clues or truth_unlocked:
+			hud.paragraph("【调查记录】" + str(pair[1]), GameHUD.IVORY, info)
 	if truth_unlocked and target.has("truth_note"):
 		hud.paragraph("【07·17 真相】" + str(target.truth_note), Color("#f2a6b0"), info)
-	var prev_id: String = CharacterProfiles.ENTRIES[(target_index - 1 + CharacterProfiles.ENTRIES.size()) % CharacterProfiles.ENTRIES.size()].id
-	var next_id: String = CharacterProfiles.ENTRIES[(target_index + 1) % CharacterProfiles.ENTRIES.size()].id
-	hud.option("上一位", func(): show_profiles(from_journal, prev_id), false, hud.footer).custom_minimum_size.x = 110
+
+func show_profile_index(from_journal: bool) -> void:
+	hud.panel("人物档案")
+	hud.on_back = (func(): show_journal("journey")) if from_journal else show_home
+	if from_journal:
+		var bar := HFlowContainer.new()
+		hud.body.add_child(bar)
+		for pair: Array in [["journey", "旅途"], ["clues", "线索"], ["memories", "回忆"], ["bonds", "约定"], ["profiles", "人物"]]:
+			var section: String = pair[0]
+			puzzles.key(bar, pair[1], func(): show_journal(section), section == "profiles")
+	var sections := HFlowContainer.new()
+	hud.body.add_child(sections)
+	profile_tab(sections, "人物索引", true, Callable())
+	profile_tab(sections, "美术图集", false, func(): show_profile_collection(from_journal))
+	for heading: String in ["同行同学", "雾灯町与童年回忆"]:
+		hud.body.add_child(GameHUD.text_label(heading, 16, GameHUD.GOLD_BRIGHT))
+		var grid := profile_grid()
+		for entry: Dictionary in CharacterProfiles.ENTRIES:
+			var is_classmate: bool = entry.id in ["mio", "saya", "aoi", "riku", "soma"]
+			if is_classmate != (heading == "同行同学"):
+				continue
+			var eid: String = entry.id
+			var caption := "%s\n%s" % [entry.name, entry.tag.get_slice(" · ", 0)]
+			var portrait: Texture2D = load(entry.bust)
+			profile_tile(grid, caption, portrait, 148, 104, func(): show_profiles(from_journal, eid))
+	hud.option("返回手记" if from_journal else "返回标题", hud.on_back, false, hud.footer)
+
+func show_profile_collection(from_journal: bool, series := "illustration") -> void:
+	hud.panel("人物档案 · 美术图集")
+	hud.on_back = func(): show_profile_index(from_journal)
+	var sections := HFlowContainer.new()
+	hud.body.add_child(sections)
+	profile_tab(sections, "人物索引", false, hud.on_back)
+	profile_tab(sections, "美术图集", true, Callable())
+	var genres := HFlowContainer.new()
+	hud.body.add_child(genres)
+	for key: String in CharacterProfiles.SERIES:
+		profile_tab(genres, CharacterProfiles.SERIES[key], series == key,
+			func(): show_profile_collection(from_journal, key))
+	if series == "group":
+		profile_work_grid(CharacterProfiles.works(series), func(): show_profile_collection(from_journal, series), true)
+	else:
+		var grid := profile_grid(3, 245)
+		for entry: Dictionary in CharacterProfiles.ENTRIES:
+			var eid: String = entry.id
+			var works := CharacterProfiles.works(series, eid)
+			if works.is_empty():
+				continue
+			profile_tile(grid, entry.name, load(works[0].path), 224, 122,
+				func(): show_profiles(from_journal, eid, series, series))
 	hud.option("返回人物列表", hud.on_back, false, hud.footer).custom_minimum_size.x = 144
-	hud.option("下一位", func(): show_profiles(from_journal, next_id), false, hud.footer).custom_minimum_size.x = 110
+
+func profile_tab(host: Container, caption: String, active: bool, callback: Callable) -> void:
+	var tab := hud.option(caption, callback if callback.is_valid() else func(): pass, active, host)
+	tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tab.autowrap_mode = TextServer.AUTOWRAP_OFF
+	tab.custom_minimum_size.y = 38
+	tab.add_theme_stylebox_override("disabled", GameHUD.button_skin("normal", true))
+	tab.add_theme_color_override("font_disabled_color", GameHUD.GOLD_BRIGHT)
+
+func profile_grid(max_columns := 5, column_width := 155) -> GridContainer:
+	var grid := GridContainer.new()
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 10)
+	hud.body.add_child(grid)
+	grid.resized.connect(func(): grid.columns = clampi(int(grid.size.x / column_width), 1, max_columns))
+	return grid
+
+func profile_tile(host: Container, caption: String, texture: Texture2D, height: float, icon_width: int, callback: Callable) -> void:
+	var tile := hud.option(caption, callback, false, host)
+	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tile.custom_minimum_size.y = height
+	tile.icon = texture
+	tile.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	tile.expand_icon = true
+	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	tile.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tile.add_theme_constant_override("icon_max_width", icon_width)
+
+func profile_work_grid(works: Array[Dictionary], back: Callable, landscape := false) -> void:
+	var four_across := works.size() == 4 and not landscape
+	var grid := profile_grid(4 if four_across else 2, 210 if four_across else 315)
+	var tile_height := 276 if four_across else (270 if landscape else 328)
+	var tile_width := 162 if four_across else (390 if landscape else 202)
+	for index in works.size():
+		var work: Dictionary = works[index]
+		var caption: String = work.title
+		profile_tile(grid, caption, load(work.path), tile_height, tile_width,
+			func(): show_profile_work(works, index, back))
+
+func show_profile_work(works: Array[Dictionary], index: int, back: Callable) -> void:
+	var work: Dictionary = works[index]
+	hud.panel(work.title)
+	hud.on_back = back
+	var pic := CharacterProfiles.picture(hud.body, load(work.path))
+	pic.custom_minimum_size.y = maxf(260, get_viewport().get_visible_rect().size.y - 158)
+	hud.option("上一张", func(): show_profile_work(works, index - 1, back), index == 0, hud.footer)
+	hud.option("返回图集", back, false, hud.footer)
+	hud.option("下一张", func(): show_profile_work(works, index + 1, back), index == works.size() - 1, hud.footer)
 
 func show_map() -> void:
 	hud.panel("雾灯町地图")
@@ -1372,7 +1551,7 @@ func play_true_ending_cutscene() -> void:
 				rules.state.facing = 3
 				reposition()
 				refresh()
-				map.update_view(Vector2(from), facing, -1.0, rules, 0.0, 0.0, hud.stage_bottom()), func():
+				map.update_view(Vector2(from), facing, -1.0, rules, 0.0), func():
 				map.play_vfx("ring", Vector2(18, 4), 1.4, Color(0.82, 0.90, 1.0, 0.78))
 				show_bridge_memorial())), on_line, true)
 

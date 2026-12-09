@@ -17,7 +17,7 @@ void fragment() {
 	vec2 p = UV * channel_size;
 	float t = TIME * (1.0 - calm);
 	// Lay silt and pebbles into the grass before the uneven waterline.
-	float shore = 47.0 + 3.8 * sin(p.y * 0.065) + 1.7 * sin(p.y * 0.164 + 1.4);
+	float shore = 47.0 + 312.0 * (1.0 - smoothstep(800.0, 966.0, p.y)) + 3.8 * sin(p.y * 0.065) + 1.7 * sin(p.y * 0.164 + 1.4);
 	float d = p.x - shore;
 	float grain = seed(floor(p * 2.0));
 	vec2 pebble_cell = floor(p / vec2(4.0, 3.0));

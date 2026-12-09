@@ -3,46 +3,53 @@ extends RefCounted
 # Player-facing evidence, separate from what each character knows.
 const FULL_WELL := preload("res://content/dv-linear-full.png")
 const DRY_WELL := preload("res://content/dv-linear-dry.png")
-const DETAILS := [
-	["水位", "录像里井水涨到了石沿，现在井底已经干了。"],
-	["井绳", "录像里绳子的末端断了，现在绳子是完整的。"],
-	["石沿缺口", "两幅画面里的缺口一样。这是同一口井。"],
-]
-
+const BRIDGE_PRINT := preload("res://content/bridge-footprints-0715-end.png")
+const DVViewer := preload("res://scripts/dv_viewer.gd")
+const Investigation := preload("res://scripts/investigation_viewer.gd")
 static func comparison(hud: GameHUD, labels: Array[Label], after: Callable) -> void:
-	hud.paragraph("找出两幅画面中值得注意的地方。", GameHUD.GOLD)
-	var found := {}
+	var question := hud.text_label("哪一处能证明两段画面拍的是同一口井？可直接点画面，也可选下方细节。", 15, GameHUD.GOLD)
+	hud.body.add_child(question)
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
 	hud.body.add_child(row)
-	var description := hud.text_label("查看水位、井绳和石沿。", 14, GameHUD.IVORY)
-	description.custom_minimum_size.y = 32
-	hud.body.add_child(description)
-	var status := hud.text_label("已确认 0 / 3", 14, GameHUD.GOLD)
-	status.autowrap_mode = TextServer.AUTOWRAP_OFF
-	status.custom_minimum_size.x = 100
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var next := hud.option("确认物证", func():
-		if found.size() == DETAILS.size():
-			hud.close()
-			after.call(), true, hud.footer)
-	hud.footer.add_child(status)
-	hud.footer.move_child(status, 0)
-	for i in DETAILS.size():
-		var detail: Array = DETAILS[i]
-		var button := hud.option(detail[0], func(): pass, false, row)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var detail := hud.text_label("", 14)
+	hud.body.add_child(detail)
+	var confirmed := hud.option("确认物证", func(): hud.close(); after.call(), true, hud.footer)
+	var state := {"matched": false}
+	var explain := func(index: int):
+		if not state.matched:
+			if index != 2:
+				detail.text = "水位已经变了。再找找两次拍摄都留下的痕迹。" if index == 0 else "绳头一断一整，能说明变化。还有什么始终没变？"
+				return
+			state.matched = true
+			detail.text = "两段画面里，近侧井沿都缺了一小块，形状和位置相同。"
+			question.text = "认出了同一口井。哪两样东西一起发生了变化？"
+			var captions := ["井水和井绳", "石沿和井壁", "树影和石沿"]
+			for i in captions.size():
+				row.get_child(i).text = captions[i]
+			return
+		if index != 0:
+			detail.text = "石沿的缺口始终一样。再比比井里。"
+			return
+		labels[0].text = "上一段 · 涨水、断绳"
+		labels[1].text = "现在 · 干井、完整的绳子"
+		detail.text = "录像里水到石沿，绳头已断。眼前井底干了，整根绳子却还垂着。"
+		confirmed.disabled = false
+		confirmed.grab_focus()
+	for i in 3:
+		var button := hud.option(["水面反光", "井绳末端", "石沿缺口"][i], func(): explain.call(i), false, row)
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		button.pressed.connect(func():
-			found[i] = true
-			button.text = detail[0] + " · 已确认"
-			description.text = detail[1]
-			status.text = "已确认 %d / 3" % found.size()
-			if found.size() == DETAILS.size():
-				labels[0].text = "上一段 · 涨水、断绳"
-				labels[1].text = "现在 · 干井、完整的绳子"
-				next.disabled = false
-				next.grab_focus())
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for picture: TextureRect in hud.body.find_children("DVPicture", "TextureRect", true, false):
+		picture.mouse_filter = Control.MOUSE_FILTER_STOP
+		picture.gui_input.connect(func(event: InputEvent):
+			if state.matched or not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+				return
+			var rendered := picture.texture.get_size() * minf(picture.size.x / picture.texture.get_width(), picture.size.y / picture.texture.get_height())
+			var uv: Vector2 = (event.position - (picture.size - rendered)*0.5) / rendered
+			if not Rect2(Vector2.ZERO, Vector2.ONE).has_point(uv):
+				return
+			explain.call(2 if Rect2(0.44,0.74,0.15,0.23).has_point(uv) else (1 if uv.x > 0.45 and uv.x < 0.55 else 0))
+			picture.accept_event())
 
 static func journal(game: Node) -> void:
 	var hud: GameHUD = game.hud
@@ -53,8 +60,21 @@ static func journal(game: Node) -> void:
 	hud.paragraph("调查记录 · 已见的事实", GameHUD.GOLD)
 	# This is the player's record across viewpoints, never a claim that all
 	# companions have shared the information with one another.
+	if rules.flag("proTalkedRiku"):
+		entry(game, "小相机挂饰", "陆、葵 · 教室", "放学时，挂饰的星形镜头能够转动。", null, false,
+			func(): Investigation.charm_item(game, false, game.show_journal, true))
+	if rules.flag("proTalkedSoma"):
+		entry(game, "苍真的地图", "苍真 · 教室", "西北是车站，北边石阶通向神社。地图背面写着明早搭第一班车回去。", null, false,
+			func(): Investigation.map_document(game, game.show_journal, true))
+	if rules.flag("proAgreed"):
+		entry(game, "山谷白雾", "葵 · 教室", "山脊露在雾外，只有零星屋檐从浓雾中露出来，整个镇子仿佛被裹在里面。", null, false,
+			func(): Investigation.phone_photo(game, game.show_journal, true))
 	if rules.flag("ticketFound"):
-		entry(game, "0716 专列车票", "澪 · 站务室 · 日期未明", "触碰车票之后，站台开始下雨。")
+		entry(game, "0716 专列车票", "澪 · 站务室 · 日期未明", "触碰车票之后，站台开始下雨。", null, false,
+			func(): Investigation.ticket_document(game, false, "刚发现时，车票四角完整。", game.show_journal, "返回手记", true))
+	if rules.flag("ticketPunched"):
+		entry(game, "检票后的票根", "澪 · 雾灯站 · " + ("07·16" if game.linear_preview.knows_festival_date() else "日期未明"), "莲剪掉了票根的右下角。", null, false,
+			func(): Investigation.ticket_document(game, true, "检票后，右下角留有缺口。", game.show_journal, "返回手记", true))
 	if rules.flag("linearTimetableRead") or rules.flag("linearFestivalNoticeRead") or rules.flag("linearWorkshopDate"):
 		entry(game, "灯见祭", "澪 · 雾灯町 · 07·16", "祭典在七月十六日。站务室里那张车票也是这一天。")
 	if rules.flag("linearFirstRecording"):
@@ -68,12 +88,41 @@ static func journal(game: Node) -> void:
 	if rules.flag("linearComparedWell"):
 		entry(game, "同一口井", "陆 · 下街 · " + ("日期未明" if game.linear_preview.date_uncertain() else "07·15"), "井沿缺口相同。水没了，绳子却是完整的，底下还拴着一只桶。", DRY_WELL)
 	if rules.flag("linearBridgeChecked"):
-		entry(game, "渡灯桥头", "陆 · 下街 · 07·15", "细沙上只有陆自己的鞋印。")
+		entry(game, "渡灯桥头", "陆 · 下街 · 07·15", "细沙上只有陆自己的鞋印，没有葵或苍真走过的痕迹。", BRIDGE_PRINT)
 	if rules.flag("linearPendantFound"):
-		entry(game, "石沿下的挂饰", "葵 · 下街 · 现世", "放学时仍能转动的镜头，现在已布满绿锈。", preload("res://content/cg-linear-charm.png"))
-	hud.option("设置与存档", game.show_pause)
+		entry(game, "石沿下的挂饰", "葵 · 下街 · 现世", "放学时仍能转动的镜头，现在已布满绿锈。", preload("res://content/cg-linear-charm.png"), false,
+			func(): Investigation.charm_item(game, true, game.show_journal, true))
+	if rules.flag("linearCraneMemory"):
+		hud.paragraph("回忆 · 尚未核实的片段", GameHUD.GOLD)
+		entry(game, "纸鹤的愿望", "澪 · 东檐民居 · 童年片段", "想起两名出生相隔很短的姐妹在屋檐下折纸鹤，约定明年也一起折。回忆未标明具体日期或姓名。", preload("res://content/cg-crane-wish.png"))
+	if rules.flag("linearCh3BlockedSeen"):
+		hud.paragraph("第三章 · 南巷与神社", GameHUD.GOLD)
+		entry(game, "南巷的落石", "葵 · 下街 · 现世", "西侧巷口被长苔的旧落石堵住。", null, false,
+			func(): preload("res://scripts/linear_chapter3.gd").inspect_art(game, "调查 · 南巷旧路", "ch3-south-blocked.png", "现世 · 西巷不通。", game.show_journal, true))
+	if rules.flag("linearCh3DateConfirmed"):
+		entry(game, "祭灯准备的木札", "四人 · 月见神社 · 07·15", "旧木札变得清晰，写着今日备灯、明晚放灯。", null, false,
+			func(): preload("res://scripts/linear_chapter3.gd").review_ema(game))
+	for note: Array in preload("res://scripts/linear_shrine_inquiry.gd").NOTES.values():
+		if rules.flag(note[0]):
+			entry(game, note[1], "四人 · 七月十五日", note[2])
+	if rules.flag("linearCh3RiteSolved"):
+		entry(game, "祭灯存根", "葵 · 拜殿 · 07·15", "送灯次序为月、山、川、舟。木屉里的存根带有东南小铺的店印。", preload("res://content/investigation/ch3-shop-slip-stub.png"))
+	if rules.flag("linearCh3DeliveryMatched"):
+		entry(game, "南巷交接联", "四人 · 东南小铺 · 07·15", "半月纹、双针孔。收灯地点是南巷西口的石墙外。")
+	if rules.flag("linearCh3WarningRecorded"):
+		entry(game, "红白身影的警告", "葵 · 月见神社 · 07·15", "手机记录了不要深入南巷、不要分开的话。"
+			+ ("四人已共同听过这段记录。" if rules.flag("linearCh3WarningShared") else "尚未向同伴回放。"), null, false,
+			func(): preload("res://scripts/linear_chapter3.gd").warning_review(game, game.show_journal, true))
+	if rules.flag("linearCh3OpenSeen"):
+		entry(game, "同一条南巷", "四人 · 下街 · 07·15", "巷口未被落石堵住。葵在外面拍摄，随后听见山壁响动。", null, false,
+			func(): preload("res://scripts/linear_chapter3.gd").compare_lane(game, game.show_journal, true))
+	if rules.flag("linearCh3EvidenceFound"):
+		entry(game, "落石下的发带与手机", "澪、纱夜、苍真 · 下街 · 现世", "发现黄色发带和黑屏碎裂手机，均被压在旧落石下。未能取出，未读取手机，也未找到葵。挂饰最后由葵持有，去向未知。", null, false,
+			func(): preload("res://scripts/linear_chapter3.gd").inspect_art(game, "调查 · 落石下的遗物", "ch3-ribbon-phone.png", "历史观察记录 · 遗物仍在石缝深处。", game.show_journal, true))
+	if rules.state.linear_step != "ch3_complete":
+		hud.option("设置与存档", game.show_pause)
 
-static func entry(game: Node, title: String, source: String, fact: String, art: Texture2D = null, recorded_rain := false) -> void:
+static func entry(game: Node, title: String, source: String, fact: String, art: Texture2D = null, recorded_rain := false, review: Callable = Callable()) -> void:
 	var hud: GameHUD = game.hud
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", GameHUD.skin(Color("#172725"), Color("#b89c7040"), 4, 9))
@@ -95,31 +144,18 @@ static func entry(game: Node, title: String, source: String, fact: String, art: 
 	copy.add_child(hud.text_label(title, 16, GameHUD.GOLD))
 	copy.add_child(hud.text_label(source, 12, Color("#acb8b1")))
 	copy.add_child(hud.text_label(fact, 14, GameHUD.IVORY))
-	if art != null:
+	if art != null or review.is_valid():
 		var replay := hud.option("回看", func():
+			if review.is_valid():
+				review.call()
+				return
+			if recorded_rain:
+				DVViewer.playback(game, title, art, "", Callable(), "暂停 · 街南的井", game.show_journal, source + "\n" + fact)
+				return
 			hud.panel(title, false, false)
 			hud.on_back = game.show_journal
 			hud.illustration(art, clampf(hud.root.size.y * 0.50, 140.0, 400.0))
 			hud.paragraph(source + "\n" + fact)
-			if recorded_rain:
-				var tape := AudioStreamPlayer.new()
-				hud.body.add_child(tape)
-				tape.stream = GameScore.RAIN
-				tape.volume_db = -12.0
-				var status := hud.text_label("暂停 · 街南的井", 14, GameHUD.GOLD)
-				hud.body.add_child(status)
-				var play := hud.option("播放", func(): pass)
-				play.pressed.connect(func():
-					play.disabled = true
-					status.text = "播放 · ［雨点敲着井棚］"
-					if game.score.sfx_enabled:
-						tape.play()
-					var timer := tape.create_tween()
-					timer.tween_interval(2.6)
-					timer.tween_callback(func():
-						tape.stop()
-						status.text = "暂停 · 街南的井"
-						play.disabled = false))
 			hud.option("返回手记", game.show_journal, false, hud.footer), false, row)
 		replay.tooltip_text = "回看 · " + title
 		replay.alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -64,12 +64,13 @@ const FOG_TARGETS := {
 	]
 }
 const FOG_SECONDS := {"riku": 50.0, "aoi": 38.0, "soma": 23.0}
-const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete"]
-const LINEAR_ZONES := ["prologue-school", "prologue-train", "station", "station-office", "station-shed", "town", "town-workshop", "village-lane", "village-upper", "village-shrine"]
+const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete", "interlude", "interlude_search", "interlude_complete", "ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south", "ch3_search", "ch3_complete"]
+const LINEAR_ZONES := ["prologue-school", "prologue-train", "station", "station-office", "station-shed", "town", "town-workshop", "village-lane", "village-upper", "village-shrine", "shrine-hall", "town-se-shop"]
 const RIKU_AT_WORKSHOP := Vector2i(5, 7)
 const MIO_AT_WORKSHOP := Vector2i(4, 4)
-const AOI_AT_SHUTTER := Vector2i(8, 10)
-const AOI_AT_WELL := Vector2i(15, 18)
+const MIO_AT_SHUTTER := Vector2i(8, 10)
+const MIO_AT_WELL := Vector2i(15, 18)
+const MIO_AT_EAVES := Vector2i(26, 10)
 
 var state := {}
 var maps: Dictionary
@@ -112,7 +113,7 @@ func linear_active() -> bool:
 func controlled_actor() -> int:
 	match state.get("linear_step", ""):
 		"bucket_search", "dry_well", "ask_water", "river_water", "deliver", "film": return 5
-		"discovery", "complete": return 8
+		"ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south": return 8
 	return 0
 
 func linear_base_actor_visible(zone: String, action: String, era: String) -> bool:
@@ -126,11 +127,40 @@ func linear_base_actor_visible(zone: String, action: String, era: String) -> boo
 		"town":
 			if active_fog_hunt() == "riku":
 				return is_fog_target(action)
-			return state.linear_step == "workshop" and action in ["town-riku", "town-saya", "town-aoi", "town-soma"]
+			return state.linear_step == "workshop" and not flag("linearWorkshopKnotReady") and action in ["town-riku", "town-saya", "town-aoi", "town-soma"]
 	return true
 
 func linear_staged_actors(zone: String) -> Dictionary:
 	var stage: String = state.get("linear_step", "")
+	if stage.begins_with("ch3_"):
+		match zone:
+			"town":
+				if stage in ["ch3_search", "ch3_complete"]:
+					return {"linear-saya": Vector2i(15,22), "linear-soma": Vector2i(17,23)}
+				if stage in ["ch3_route", "ch3_ascent", "ch3_south"]:
+					return {"linear-mio": Vector2i(16,22), "linear-saya": Vector2i(15,22), "linear-soma": Vector2i(17,23)}
+				if stage == "ch3_shop":
+					return {"linear-mio": Vector2i(21,22), "linear-saya": Vector2i(25,23), "linear-soma": Vector2i(29,24)}
+				return {"linear-mio": Vector2i(17,10), "linear-saya": Vector2i(19,10), "linear-soma": Vector2i(20,11)}
+			"village-lane":
+				return {"linear-mio": Vector2i(7,9), "linear-saya": Vector2i(11,8), "linear-soma": Vector2i(17,9)}
+			"village-upper":
+				return {"linear-mio": Vector2i(10,8), "linear-saya": Vector2i(15,9), "linear-soma": Vector2i(18,8)}
+			"village-shrine":
+				if stage in ["ch3_ascent", "ch3_confirm"]:
+					return {"linear-mio": Vector2i(5,13), "linear-saya": Vector2i(8,14), "linear-soma": Vector2i(9,12)}
+				if stage in ["ch3_court", "ch3_hall"]:
+					return {"linear-mio": Vector2i(8,18), "linear-saya": Vector2i(20,12), "linear-soma": Vector2i(16,11)}
+				# The others wait outside the hall while Aoi records at the edge of the trees.
+				var companions := {"linear-mio": Vector2i(9,13), "linear-saya": Vector2i(11,14), "linear-soma": Vector2i(12,16)}
+				if stage == "ch3_warning":
+					companions["linear-miko"] = Vector2i(20,13)
+				return companions
+			"shrine-hall":
+				return {"linear-mio": Vector2i(6,6), "linear-saya": Vector2i(10,7), "linear-soma": Vector2i(3,7)}
+			"town-se-shop":
+				return {"linear-mio": Vector2i(3,7), "linear-saya": Vector2i(1,4), "linear-soma": Vector2i(7,5)}
+		return {}
 	if stage == "film" and flag("linearPhotoTouched"):
 		if zone == "town":
 			return {"linear-mio":Vector2i(8,10),"linear-saya":Vector2i(6,10)}
@@ -146,13 +176,16 @@ func linear_staged_actors(zone: String) -> Dictionary:
 			actors["linear-mio"] = MIO_AT_WORKSHOP
 		return actors
 	if zone == "town":
+		if stage == "interlude_search":
+			return {"linear-soma": Vector2i(25,10), "linear-aoi": Vector2i(14,18)}
 		if stage == "aftermath" and flag("linearShutterSearched"):
 			return {"linear-soma": Vector2i(6,10)}
 		if stage in ["discovery", "complete"]:
-			var by_well := flag("linearAoiByWell")
+			# Old saves used Aoi as the controlled actor at these same locations.
+			# Mio now stays in control; the companion occupies a separate tile.
 			return {"linear-soma": Vector2i(6,10),
-				"linear-saya": Vector2i(16,18) if by_well else Vector2i(6,9),
-				"linear-mio": Vector2i(14,18) if by_well else Vector2i(7,10)}
+				"linear-saya": Vector2i(16,18),
+				"linear-aoi": Vector2i(14,18)}
 	return {}
 
 func available_eras() -> Array[String]:
@@ -194,6 +227,8 @@ func pickup(key: String) -> void:
 func can_visit(zone: String) -> bool:
 	if zone.begins_with("village-") and not linear_active():
 		return false
+	if linear_active() and zone in ["shrine-hall", "town-se-shop"] and not str(state.linear_step).begins_with("ch3_"):
+		return false
 	if linear_active() and zone not in LINEAR_ZONES:
 		return false
 	return maps.has(zone) and state.solved.size() >= PARTS.get(zone, 0)
@@ -206,6 +241,9 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 	var map := layout(zone)
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
+		return false
+	# During the search, everyone stays on the street side of the western lane.
+	if zone == "town" and str(state.get("linear_step", "")).begins_with("ch3_") and tile.x == 13 and tile.y in [23,24]:
 		return false
 	var check_era: String = active_era() if era_override.is_empty() else era_override
 	if era_override.is_empty() and not phase_override.is_empty():
@@ -611,7 +649,9 @@ func objective() -> String:
 					return "在站务室找一找纱夜说的那盏灯。"
 				return "回站台，把车票交给站务员。" if flag("renMet") else "提灯回站台，看看检票口有没有人。"
 			"workshop":
-				return "问问屋里糊灯的婆婆，这里还有没有别的路下山。" if state.zone == "town-workshop" else "去下街西侧的制灯铺避雨问路。"
+				if flag("linearWorkshopKnotReady"):
+					return "澪 · 去制灯铺的工作台，系紧提灯的红绳。"
+				return "向店里的婆婆打听小镇的情况。" if state.zone == "town-workshop" else "沿街看看，找找有没有人知道回去的路。"
 			"bucket_search":
 				if flag("linearFirstRecording"):
 					return "陆 · 回制灯铺问问有没有木桶。"
@@ -622,7 +662,7 @@ func objective() -> String:
 				if active_era() == "0715":
 					return "澪 · 在窗边回放陆的 DV。" if not flag("linearRainReplayed") else "澪 · 把 DV 还给陆。"
 				return "澪 · 揭开窗边粘在灯骨上的垫纸。"
-			"search_riku": return "澪 · 和纱夜去北边的坡道走走，顺便找找陆（可在手记里问问纱夜）。"
+			"search_riku": return "澪 · 和纱夜去北坡的屋檐下找陆（可在手记里问问纱夜）。"
 			"ask_water": return "陆 · 提着空桶回下街的制灯铺，问问婆婆。"
 			"dry_well": return "陆 · 回到上次拍摄的位置，用 DV 对照井口。"
 			"river_water": return "陆 · 带着木桶沿下街往东，到河边浅水处取水。"
@@ -634,8 +674,21 @@ func objective() -> String:
 				if flag("linearShutterSearched"):
 					return "澪 · 苍真守着制灯铺。去街南的井边找陆。"
 				return "澪 · 找陆。他去井边拍录像，手机还留在制灯铺。"
-			"discovery": return "葵 · 沿着井边的石栏，找找陆有没有落下东西。"
-			"complete": return "已找到陆的挂饰。线性试玩到此结束。"
+			"discovery": return "澪 · 去井边给葵照明，一起查看石栏。"
+			"complete": return "已找到陆的挂饰。第二章结束，可进入间章。"
+			"interlude": return "间章 · 纸鹤的愿望"
+			"interlude_search": return "澪 · 从东檐沿街往南，到石井旁找葵。"
+			"ch3_route": return "葵 · 到南巷西口找找陆经过的痕迹。"
+			"ch3_ascent": return "葵 · 沿北坡前往月见神社，查看左侧绘马架。"
+			"ch3_confirm": return "葵 · 再查看绘马架上的日期。"
+			"ch3_court": return "葵 · 看看手水舍和林边小祠留下的灯印，再到拜殿门前。"
+			"ch3_hall": return "葵 · 查看拜殿古卷和衣架上的送灯签，再到神镜前复原四枚灯印。"
+			"ch3_shop": return "葵 · 沿北坡下山，去下街东南小铺查祭灯的交接联。" if state.zone != "town-se-shop" else "葵 · 查纸架和窗边的碗碟，再到柜台核对交接联。"
+			"ch3_warning": return "葵 · 询问神社里出现的红白身影。"
+			"ch3_share": return "葵 · 回到苍真身边，给同伴看手机记录。"
+			"ch3_south": return "葵 · 带上交接联，回南巷西口，在街上对照两次拍下的石路。"
+			"ch3_search": return "澪 · 查看南巷落石，寻找葵的踪迹。"
+			"ch3_complete": return "第三章结束。下一站：旧校书库。"
 	if state.zone == "town" and flag("waterDrawn") and not flag("rikuMissing") and "town-save-lantern" not in state.seen:
 		return "陆还在井边。井东边亮着一盏存档灯。"
 	if state.zone == "prologue-school":
@@ -652,7 +705,7 @@ func objective() -> String:
 			if flag("linearTrainArrived"):
 				return "雾灯站到了。从车厢中间的门下车。"
 			var waiting := preload("res://scripts/night_train.gd").remaining(state.flags)
-			return "列车正在减速。" if waiting.is_empty() else "看看车窗，或和同伴聊聊「时之茧」。"
+			return "列车正在减速。" if waiting.is_empty() else "看看车窗，或和同伴聊聊「茧」。"
 		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
 	if not flag("lampFound"):
 		return "找一找姐姐留在车站的东西。"
@@ -751,6 +804,19 @@ func restore(raw: Variant) -> bool:
 		state.flags.ticketPunched = true
 	if flag("bucketFound") and not flag("waterDrawn") and not has("waterJar") and not has("ricePaste") and not flag("helpedNagi"):
 		add_item("wellBucket")
+	# Old interlude saves could be anywhere on the street or on a chapter-end card.
+	if state.get("linear_step") in ["interlude", "interlude_complete"]:
+		state.linear_step = "interlude_search" if flag("linearCraneMemory") else "interlude"
+		state.zone = "town"
+		state.player = [MIO_AT_EAVES.x, MIO_AT_EAVES.y]
+		state.facing = 3
+	if state.get("linear_step", "") in ["ch3_warning", "ch3_share", "ch3_south"] and not flag("linearCh3RiteSolved"):
+		state.linear_step = "ch3_court"
+		state.zone = "village-shrine"
+		state.player = [14,19]
+		state.facing = 3
+	elif state.get("linear_step", "") == "ch3_south" and not flag("linearCh3DeliveryMatched"):
+		state.linear_step = "ch3_shop"
 	if not can_visit(state.zone):
 		state.zone = "station"
 	if in_fog_hunt():

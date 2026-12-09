@@ -9,6 +9,8 @@ const SLATE := "res://content/village-slate-64.png"
 const COBBLES := "res://content/village-lower-cobbles-64.png"
 const GRAVEL := "res://content/village-lane-gravel-64.png"
 const GRANITE := "res://content/village-granite-stairs-64.png"
+const SOUTH_LANDING := "res://content/village-south-landing-64.png"
+const SOUTH_RISE := "res://content/village-south-rise-64.png"
 const CLIFF := "res://content/village-rock-terraces-64.png"
 const FRONTAGES := "res://content/village-frontages-64.png"
 const WELL := "res://content/village-stone-well-64.png"
@@ -53,11 +55,32 @@ static func point(action: String, label: String, x: int, y: int, mark := "scener
 	return {"id": action, "action": action, "name": label, "mark": mark, "cells": cells,
 		"x": x, "y": y, "focusAt": [x*32+16, y*32+18]}
 
+const SOUTH_BRIDGE := Vector2i(24,31)
+const EAST_BRIDGE := Vector2i(34,14)
+
+static func fog_crossing(action: String) -> Dictionary:
+	var east := action == "go-archive"
+	var tile := EAST_BRIDGE if east else SOUTH_BRIDGE
+	return point(action, "东口小桥 · 桥面没入雾中" if east else "渡灯桥西桥头 · 雾封桥面", tile.x, tile.y, "inspect")
+
+static func extend_south_approach(lower: Dictionary) -> void:
+	var width := int(lower.width)
+	var old_height := int(lower.height)
+	lower.height = 36
+	for y in range(old_height, lower.height):
+		for x in width:
+			lower.solids.append(1)
+	for y in range(old_height-1,33):
+		for x in range(18,24 if y >= 30 else 21):
+			lower.solids[y*width+x] = 0
+	for y in range(13,16):
+		for x in range(EAST_BRIDGE.x,width):
+			lower.solids[y*width+x] = 1
+
 static func install(maps: Dictionary, zones: Dictionary) -> void:
 	var lower: Dictionary = maps.town.duplicate(true)
 	lower.scenery = lower.scenery.filter(func(p): return p.id != "shrine-torii")
-	# A single downhill spill covers each pair of blocked tiles.
-	lower.props = lower.props.filter(func(p): return not p.id.ends_with("-rockslide-top") and not p.id.ends_with("-rockslide-mid"))
+	lower.props = lower.props.filter(func(p): return p.id != "se-rockslide-top" and not p.id.ends_with("-rockslide-mid"))
 	var granite := []
 	var cobbles := []
 	for layer: Dictionary in lower.tilemap.layers:
@@ -66,7 +89,12 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 				# Clear the older, wider approach behind the stair cheeks.
 				if cell[1] <= 8 and cell[0] >= 16 and cell[0] <= 21:
 					continue
+				# Keep the old paving out of the stair and its woodland verge.
+				if cell[1] >= 24 and cell[0] >= 5 and cell[0] <= (21 if cell[1] == 24 else 23):
+					continue
 				cobbles.append([cell[0],cell[1],0,cell[0],cell[1]])
+	extend_south_approach(lower)
+	lower.south_rise_tiles = 1
 	stair_row(granite, 18, 0, 3)
 	for y in range(1, 9):
 		for x in range(17, 20):
@@ -75,8 +103,24 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 			lower.solids[y*36+x] = 1
 		stair_row(granite, 18, y, LAST_TREAD if y == 8 else (y-1)%4)
 	stair_row(granite, 18, 9, LOWER_APPROACH)
-	lower.tilemap_detail = detail([COBBLES, GRANITE], [
+	var landing := []
+	for y in range(4):
+		for x in range(21):
+			landing.append([4+x,21+y,3,x,y])
+	# The top of the bank overlaps the low street. Its north lip hides the
+	# feet of actors behind it, with an open notch for the stair mouth.
+	var bank := []
+	var rim := []
+	for y in range(11):
+		for x in range(28):
+			bank.append([4+x,23+y,4,x,y])
+	for x in range(28):
+		rim.append([4+x,24,4,x,11])
+	lower.tilemap_detail = detail([COBBLES, GRANITE, Nature.FLOOR, SOUTH_LANDING, SOUTH_RISE], [
 		{"name":"Cobbles","z":-5,"cells":cobbles},
+		{"name":"SouthLanding","z":-2,"cells":landing},
+		{"name":"SouthBank","z":-1,"cells":bank},
+		{"name":"SouthBankRim","z":1600,"cells":rim},
 		{"name":"Granite","z":0,"cells":granite},
 	])
 	# The original route and the linear lower street use the same four doorways.
@@ -100,6 +144,10 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 		if prop.id in ["town-well-wet", "town-well-dry"]:
 			# Two states share the same stone lip and its notch.
 			fit_sprite(prop, WELL, Rect2i(112 if prop.id == "town-well-dry" else 0,0,100,135), 496, 668)
+			prop.variant = prop.art
+		elif prop.id == "sw-rockslide-top":
+			# The pile leans against the garden wall and spills across both gated tiles.
+			prop.merge(Nature.sprite_data(prop.id,Nature.HILLSIDE,Nature.BOULDERS,Vector2(415,770),78),true)
 			prop.variant = prop.art
 		elif prop.id.ends_with("-rockslide-bot"):
 			var west: bool = prop.id.begins_with("sw")
@@ -138,7 +186,7 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 		zones[key] = {"name":"上街" if upper else "坡中巷", "sub":"", "objects":objects,
 			"spawn":[down,14], "arrivalFrom":{prev:[down,14],next:[up,2]},
 			"arrivalFacing":{prev:3,next:0}}
-	# Only the precinct is open. Classic shrine quests and NPCs stay separate.
+	# The precinct and linear hall use the same artwork as their classic counterparts.
 	var precinct: Dictionary = maps.shrine.duplicate(true)
 	precinct.gates.clear()
 	var soil := []

@@ -527,13 +527,21 @@ func obtain(key: String) -> void:
 
 func toolbox() -> void:
 	if rules.flag("matchesFound"):
+		if rules.linear_active() and not rules.flag("lantern") and rules.has("dryMatches"):
+			game.talk([[
+				"澪", "防潮火柴已经在背包里。小屋里刚好能挡住风。", [
+					["立刻划火柴点亮引灯", ignite],
+					["先收着", Callable()],
+				]
+			]])
+			return
 		game.note("维修箱里只剩修轨工具，防潮火柴已经取走。")
 	elif not rules.has("lockerKey"):
 		game.note("黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，西边站务室里也许留着钥匙。" if rules.linear_active() else "黄铜锁扣把维修箱扣得很紧。箱盖内侧夹着防潮油纸，西边站房里也许留着钥匙。")
 	else:
 		game.talk([
 			["", "黄铜钥匙正好转动锁芯。你在维修箱的干燥夹层里找到一包用油纸仔细包好的火柴。"],
-			["澪", "油纸里还是干的。就在屋里把引灯点着吧。" if rules.linear_active() else "连油纸里面都是干的。小屋刚好挡住了铁道上的冷风，直接在背包里划火柴点亮引灯吧。"]
+			["澪", "油纸里还是干的。屋里挡风，打开背包用火柴把引灯点着吧。" if rules.linear_active() else "连油纸里面都是干的。小屋刚好挡住了铁道上的冷风，直接在背包里划火柴点亮引灯吧。"]
 		], func(): obtain("matchesFound"))
 
 func ignite() -> void:
@@ -1101,9 +1109,21 @@ func pro_soma() -> void:
 	], func(): finish_classmate_talk("proTalkedSoma", "pro-soma"))
 
 func finish_classmate_talk(flag_key: String, action: String) -> void:
+	var first_talk := not rules.flag(flag_key)
 	rules.state.flags[flag_key] = true
 	rules.add_unique(rules.state.seen, action)
 	game.changed()
+	# Both routes share the first classroom conversation. The portrait beat
+	# must finish before the group agreement if Saya was approached last.
+	# Never display a placeholder or block progression while art is pending.
+	if action == "pro-saya" and first_talk and "cg-prologueSaya" not in rules.state.seen and game.has_cg_art("prologueSaya"):
+		game.show_cg("prologueSaya", func():
+			game.hud.close()
+			finish_classmate_sequence())
+		return
+	finish_classmate_sequence()
+
+func finish_classmate_sequence() -> void:
 	if not rules.flag("proAgreed") and rules.classmates_to_talk_to().is_empty():
 		pro_board()
 

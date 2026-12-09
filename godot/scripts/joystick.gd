@@ -10,8 +10,6 @@ const STICK_KNOB := preload("res://content/pl-ui-stick-knob.png")
 const DEAD_ZONE := .18      # of radius; crisp dead zone so neutral taps don't drift
 const TRAVEL := .36         # knob travel as a share of the radius
 const HYSTERESIS := .92     # crisp 4-way turn response without diagonal flicker
-const GRAB_WIDTH := .56     # lower-left band, as a share of the viewport
-const GRAB_TOP := .38
 
 var direction := Vector2i.ZERO
 var pending := Vector2i.ZERO
@@ -30,8 +28,8 @@ func home() -> Vector2:
 	return size / 2.0
 
 func grab_rect() -> Rect2:
-	var view := get_viewport_rect().size
-	return Rect2(0, view.y * GRAB_TOP, view.x * GRAB_WIDTH, view.y * (1.0 - GRAB_TOP))
+	# The touch controller owns only its exterior grid cell, never the map.
+	return get_global_rect()
 
 func local_point(position_on_screen: Vector2) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse() * position_on_screen

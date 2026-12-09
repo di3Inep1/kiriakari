@@ -40,19 +40,28 @@ static func lower(map: Dictionary) -> void:
 	var cover := []
 	for y in int(map.height):
 		for x in int(map.width):
-			cover.append([x,y,2,x,y])
+			cover.append([x,y,2,x,y % 26])
 	var bridge := []
 	for layer: Dictionary in map.tilemap.layers:
 		if layer.name == "Structure":
 			for tile: Array in layer.cells:
 				bridge.append([tile[0],tile[1],0,tile[0]-33,tile[1]-13])
+	# A longer west-to-east span over the widening southern reach.
+	for y in range(30,33):
+		for x in range(24,32):
+			bridge.append([x,y-int(map.south_rise_tiles),0,0 if x == 24 else (2 if x == 31 else 1),y-30])
 	map.tilemap = {"tile_size":64,"sources":[{"id":0,"atlas":RIVER_BRIDGE.get_file().get_basename()}],
 		"layers":[{"name":"Structure","z":-3,"cells":bridge}]}
-	map.tilemap_detail.sources.append({"id":2, "atlas":FLOOR.get_file().get_basename()})
 	map.tilemap_detail.layers.push_front({"name":"WoodlandFloor","z":-7,"cells":cover})
 	# The shallow bank ends just beyond the player's approach on column 33.
-	map.east_river = Rect2(1032,0,120,int(map.height)*32)
+	map.east_river = Rect2(720,0,int(map.width)*32-720,int(map.height)*32)
 	retarget_plants(map)
+	# Keep the garden on the wall cap, clear of the classmates' feet in the lane.
+	for item: Dictionary in map.scenery:
+		match item.id:
+			"tm-rk1": item.merge(sprite_data(item.id,HILLSIDE,BOULDERS,Vector2(381,697),52),true)
+			"ts-f1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.FERN],Vector2(429,701),43),true)
+			"ts-h1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.SHRUB],Vector2(401,699),58),true)
 	plantings(map, [
 		[Plant.IVY, 115,294,64], [Plant.IVY, 358,289,72],
 		[Plant.FERN, 363,258,49], [Plant.IVY, 422,318,69],
@@ -66,7 +75,18 @@ static func lower(map: Dictionary) -> void:
 		[Plant.STONES, 1063,542,28], [Plant.STONES, 1060,594,45],
 		[Plant.IVY, 1036,615,46], [Plant.REEDS, 1066,686,42],
 		[Plant.REEDS, 1071,766,36], [Plant.IVY, 1002,703,67],
+		[Plant.FERN, 498,853,38], [Plant.SHRUB, 514,889,46], [Plant.IVY, 725,853,30],
+		[Plant.FLOWERS, 723,890,46], [Plant.REEDS, 789,916,36], [Plant.STONES, 749,920,30],
+		[Plant.REEDS, 786,1077,57], [Plant.STONES, 691,1084,61], [Plant.FERN, 603,1089,65],
+		[Plant.SHRUB, 481,999,69], [Plant.REEDS, 808,1106,44],
+		[Plant.IVY, 170,812,52], [Plant.IVY, 343,808,47], [Plant.IVY, 509,804,31],
+		[Plant.FERN, 757,841,42], [Plant.IVY, 444,704,29],
+		[Plant.FERN, 205,906,38], [Plant.STONES, 346,901,31],
 	])
+	map.scenery.append(sprite_data("south-alley-eaves",PORCHES,Rect2i(437,494,371,198),Vector2(273,904),148))
+	map.scenery.append(sprite_data("approach-cedars",HILLSIDE,TWIN_CEDAR,Vector2(421,969),98))
+	map.scenery.append(sprite_data("approach-cedar",HILLSIDE,CEDAR,Vector2(410,1052),76))
+	map.scenery.append(sprite_data("bend-rocks",HILLSIDE,BOULDERS,Vector2(547,1057),77))
 	var baskets := sprite_data("lantern-supplies",PORCHES,Rect2i(64,304,96,52),Vector2(334,287),40.0)
 	baskets.depth = 290
 	map.scenery.append(baskets)

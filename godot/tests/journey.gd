@@ -64,8 +64,8 @@ func run() -> void:
 		and game.hud.inspect_badge.visible and game.hud.phase_badge.visible,
 		"Desktop PC mode hides the virtual joystick and displays E/Q shortcut keycaps")
 	require(game.hud.dialog_scroll != null and game.hud.dialog_scroll.size.y >= 56.0
-		and game.hud.dialog_card != null and game.hud.dialog_card.anchor_top >= 0.72,
-		"Dialogue renders cleanly in the dedicated split-stage bottom dock without covering the game screen")
+		and game.hud.dialog_card != null and not game.hud.scene_rect.intersects(game.hud.dialog_card.get_rect()),
+		"Dialogue renders in the exterior bottom dock without covering the game screen")
 	var space_evt := InputEventKey.new()
 	space_evt.physical_keycode = KEY_SPACE
 	space_evt.pressed = true
@@ -78,9 +78,9 @@ func run() -> void:
 	for frame_index in range(4):
 		await process_frame
 	var long_dialogue_scroll: ScrollContainer = game.hud.dialog_scroll
-	require(game.hud.dialog_card.offset_top < 0
+	require(game.hud.dialog_card.get_rect().is_equal_approx(game.hud.dock_rect)
 		and long_dialogue_scroll.get_v_scroll_bar().max_value > long_dialogue_scroll.size.y,
-		"An unusually long line expands the dialogue dock and keeps the rest scrollable")
+		"An unusually long line stays in the fixed dialogue dock and keeps the rest scrollable")
 	press("继续")
 	require(game.hud.dialog and long_dialogue_scroll.scroll_vertical > 0,
 		"Continue scrolls unread dialogue before advancing")
@@ -106,7 +106,12 @@ func run() -> void:
 	inspect("pro-riku")
 	require(rules.classmates_to_talk_to() == PackedStringArray(["纱夜"]) and not rules.flag("proAgreed"),
 		"Repeating a conversation does not count as talking to another classmate")
-	inspect("pro-saya")
+	inspect("pro-saya", false)
+	while game.hud.dialog:
+		game.on_action("inspect")
+	require(is_instance_valid(game.hud.closeup_picture) and "cg-prologueSaya" in rules.state.seen and not rules.flag("proAgreed"),
+		"When Saya is approached last, her CG precedes the group agreement")
+	drain()
 	require(rules.flag("proAgreed") and "cg-prologueClassroom" in rules.state.seen,
 		"Finishing the last classmate's dialogue starts the sunset CG and unlocks departure")
 	inspect("go-prologue-train")
@@ -1097,9 +1102,9 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	require(game.hud.panel_open and not game.hud.on_back.is_valid(), "Back from map returns to journal")
 	press("人物")
 	for button: Button in game.hud.overlay.find_children("*", "Button", true, false):
-		if button.text.begins_with("葵  ·"):
-			require(button.icon == game.AOI_PORTRAITS[""], "The character archive uses Aoi's new portrait instead of the old atlas")
-	press("葵  ·  元气辣妹 · 怪谈摄影迷")
+		if button.text == "葵\n元气辣妹":
+			require(button.icon == GameHUD.TITLE_AOI, "The character index uses Aoi's theme illustration")
+	press("葵\n元气辣妹")
 	require(game.hud.on_back.is_valid(), "Character profile detail sets back target to profile list")
 	press("返回人物列表")
 	game.handle_back()
@@ -1300,7 +1305,7 @@ func drain() -> void:
 			return
 		var next := false
 		for child: Node in game.hud.overlay.find_children("*", "Button", true, false):
-			if child is Button and child.text == "继续":
+			if child is Button and child.text == "继续" and not child.disabled:
 				child.pressed.emit()
 				next = true
 				break
@@ -1354,7 +1359,7 @@ func inspect(action: String, dismiss := true) -> void:
 		require(false, "Incorrect focused object for " + action + ": " + game.focused.get("action", "none"))
 		return
 	if game.map.markers.has(result.id):
-		var front := MapView.feet(Vector2(rules.front_cell())) - Vector2(0, 3)
+		var front: Vector2 = game.map.ground_position(MapView.feet(Vector2(rules.front_cell()))) - Vector2(0, 3)
 		if not game.map.focus_ring.visible or game.map.focus_ring.position != front:
 			require(false, "Focus marker does not follow the inspected tile for " + action)
 			return

@@ -15,7 +15,7 @@ def main():
     source_paths = [project / "project.godot", project / "content" / "world.json"]
     source_paths += sorted((project / "scripts").glob("*.gd"))
     sample = "".join(path.read_text(encoding="utf-8") for path in source_paths)
-    characters = {ord(c) for c in sample if c.isprintable()} | set(range(32, 127))
+    characters = {ord(c) for c in sample if c.isprintable() or c == "\u3000"} | set(range(32, 127))
 
     with TTFont(args.source, recalcTimestamp=False) as original:
         missing = characters - original.getBestCmap().keys()

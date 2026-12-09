@@ -8,7 +8,7 @@
 
 当前开发主线为 **《雾灯町：时之茧》**，位于 `godot/`。Windows 和 Android 的操作及存档说明见 [Godot 版说明](godot/README.md)，打包与验收见 [发布流程](docs/RELEASE.md)，故事与实装进展见 [项目总览（含剧透）](docs/COCOON-PROJECT-SUMMARY.md)。本页余下的游玩说明对应上方链接的早期网页试玩。
 
-当前线性开发基线：原生版标题菜单选择「线性章节试玩」，从序章教室至第二章井边的物证发现。日期随剧情推进，分头行动时切换可操控人物，试玩进度独立于原版完整故事。详见 [线性试玩基线](docs/LINEAR-PREVIEW-BASELINE.md)（验收与后续计划）及 [电影台本](docs/LINEAR-PREVIEW-SCRIPT.md)（剧透）。
+原生版标题菜单选择「线性章节试玩」，可从序章教室游玩至第三章结束。日期随剧情推进，分头行动时切换可操控人物，试玩进度独立于原版完整故事。详见 [现行故事总纲](docs/LINEAR-STORY-OUTLINE.md)（剧透）及 [第二章冻结基线](docs/LINEAR-PREVIEW-BASELINE.md)。
 
 阶段 1.5 精修见 [试玩体验调整](docs/LINEAR-PREVIEW-POLISH.md)；后续编剧参考 [线性主线总纲](docs/LINEAR-STORY-OUTLINE.md)（全篇剧透，含待定方案）。
 
