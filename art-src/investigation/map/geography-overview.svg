@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1000" viewBox="0 0 1400 1000">
+  <title>雾灯町全镇地理草图 v0.1</title>
+  <desc>北向上。实线为线性场景连接，虚线为原版连接与建议宏观摆位。非距离比例图。</desc>
+  <defs>
+    <style>
+      text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#293a36}
+      .title{font-size:32px;font-weight:700}.subtitle{font-size:17px;fill:#61716a}
+      .name{font-size:23px;font-weight:700}.small{font-size:16px}.tiny{font-size:14px;fill:#61716a}
+      .road{fill:none;stroke:#a28b62;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+      .route{fill:none;stroke:#405f4f;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+      .future{fill:none;stroke:#947345;stroke-width:5;stroke-dasharray:13 9;stroke-linecap:round;stroke-linejoin:round}
+      .zone{fill:#e8e6d7;stroke:#8c9b82;stroke-width:1.5}.proposed{fill:#f0e7d4;stroke:#947345;stroke-width:2;stroke-dasharray:7 5}
+      .node{fill:#fffdf3;stroke:#405f4f;stroke-width:2.5}.waterlabel{font-size:18px;fill:#376b78;font-weight:700}
+    </style>
+    <pattern id="steps" width="12" height="10" patternUnits="userSpaceOnUse"><path d="M0 1H12" stroke="#786b54" stroke-width="1.5"/></pattern>
+  </defs>
+  <rect width="1400" height="1000" fill="#f7f4e8"/>
+  <rect x="26" y="22" width="1348" height="954" rx="12" fill="none" stroke="#bab8a2" stroke-width="2"/>
+  <text x="55" y="65" class="title">雾灯町 · 全镇地理草图 v0.1</text>
+  <text x="56" y="94" class="subtitle">开发 / 美术结构参考 · 北朝上 · 宏观摆位为规划，非距离比例图</text>
+  <!-- Diagrammatic terrain, not contours with surveyed elevations. -->
+  <path d="M50 125 Q300 96 440 180T780 125L865 145 882 465Q690 435 450 475L50 420Z" fill="#dbe0cb"/>
+  <path d="M50 138Q280 110 405 192T820 155M50 158Q280 130 405 212T820 175M50 178Q280 150 405 232T820 195" stroke="#a4b296" fill="none" stroke-width="1.4" opacity=".7"/>
+  <path d="M1010 140Q1160 110 1340 126L1340 495 1030 485Z" fill="#e1e3cc"/>
+  <path d="M1050 160Q1200 137 1330 160M1050 184Q1200 161 1330 184M1050 208Q1200 185 1330 208" stroke="#a4b296" fill="none" stroke-width="1.4"/>
+  <text x="67" y="129" class="tiny">西北山肩</text><text x="390" y="135" class="tiny">北坡山林</text>
+  <!-- River: observed east edge; only proposed extension south. -->
+  <path d="M939 125Q908 240 937 355T932 485L932 733Q947 765 1060 783" fill="none" stroke="#87acb5" stroke-width="70" stroke-linecap="round"/>
+  <path d="M939 125Q908 240 937 355T932 485L932 733Q947 765 1060 783" fill="none" stroke="#b6d1d1" stroke-width="57" stroke-linecap="round"/>
+  <path d="M620 806Q700 745 868 765Q1040 730 1192 786Q1248 839 1165 878L660 877Q599 860 620 806Z" fill="#b6d1d1" stroke="#87acb5" stroke-width="2" stroke-dasharray="8 5"/>
+  <text x="960" y="560" class="waterlabel">东河</text>
+  <text x="800" y="860" class="waterlabel">镇南放灯水域（地貌待定）</text>
+  <text x="970" y="155" class="tiny">河流延伸示意</text>
+  <!-- North arrow -->
+  <path d="M1310 116V60L1299 77M1310 60L1321 77" stroke="#405f4f" stroke-width="3" fill="none"/>
+  <text x="1302" y="48" class="small">北</text>
+  <!-- Station -->
+  <rect x="92" y="176" width="293" height="133" rx="11" class="zone"/>
+  <path d="M65 204H278C354 204 397 178 469 116" stroke="#54574a" stroke-width="7" fill="none"/>
+  <path d="M65 192H278C350 192 388 168 461 106M65 216H278C361 216 406 188 477 126" stroke="#54574a" stroke-width="2" fill="none"/>
+  <path d="M72 186V222M90 186V222M108 186V222M126 186V222M144 186V222M162 186V222M180 186V222M198 186V222M216 186V222M234 186V222M252 186V222M270 186V222M289 186L291 222M307 185L311 220M324 181L331 216M341 176L350 210M357 169L370 202M373 161L389 194M388 151L407 183M404 140L424 171M419 127L443 156M434 115L458 144" stroke="#817965" stroke-width="2"/>
+  <rect x="112" y="233" width="95" height="34" class="node"/><text x="159" y="256" class="small" text-anchor="middle">站房</text>
+  <rect x="299" y="237" width="70" height="32" class="node"/><text x="334" y="259" class="tiny" text-anchor="middle">保线小屋</text>
+  <text x="238" y="286" class="name" text-anchor="middle">雾灯车站 H1</text>
+  <path d="M304 309V349L135 422V580L210 610" class="road"/><path d="M304 309V349L135 422V580L210 610" class="route"/>
+  <circle cx="304" cy="309" r="6" class="node"/>
+  <text x="158" y="362" class="small">南门 · 下行折坡</text><text x="72" y="458" class="tiny">接驳形状为规划</text>
+  <text x="55" y="159" class="tiny">末班电车由东北斜入，站前转为东西向</text>
+  <!-- Shrine, upper and middle terraces -->
+  <rect x="535" y="140" width="226" height="92" rx="10" class="zone"/>
+  <text x="648" y="170" class="name" text-anchor="middle">月见神社 H3</text>
+  <rect x="610" y="181" width="76" height="30" class="node"/><text x="648" y="202" class="small" text-anchor="middle">拜殿</text>
+  <path d="M648 232V266" class="road"/><path d="M648 232V266" class="route"/>
+  <rect x="639" y="235" width="18" height="28" fill="url(#steps)"/>
+  <rect x="482" y="266" width="380" height="89" rx="9" class="zone"/>
+  <text x="496" y="289" class="name">上街 H2</text>
+  <path d="M648 266V310H741V355" class="road"/><path d="M648 266V310H741V355" class="route"/>
+  <circle cx="738" cy="287" r="13" fill="#70896a"/><text x="738" y="327" class="tiny" text-anchor="middle">老树</text>
+  <rect x="783" y="278" width="66" height="29" class="node"/><text x="816" y="300" class="tiny" text-anchor="middle">照相馆</text>
+  <text x="499" y="343" class="tiny">红屋顶：仅知在北坡，具体地块未定</text>
+  <path d="M741 355V380" class="road"/><path d="M741 355V380" class="route"/>
+  <rect x="732" y="356" width="18" height="24" fill="url(#steps)"/>
+  <rect x="438" y="380" width="397" height="85" rx="9" class="zone"/>
+  <text x="452" y="402" class="name">坡中巷 H1</text>
+  <path d="M741 380V426H516V465" class="road"/><path d="M741 380V426H516V465" class="route"/>
+  <text x="534" y="451" class="tiny">西端上来 · 向东再登坡</text>
+  <path d="M516 465V503" class="road"/><path d="M516 465V503" class="route"/>
+  <rect x="507" y="469" width="18" height="33" fill="url(#steps)"/>
+  <!-- Town -->
+  <rect x="210" y="503" width="662" height="231" rx="10" class="zone"/>
+  <text x="225" y="531" class="name">下街 / 灯见街 H0</text>
+  <path d="M210 610H872M516 503V610M350 570V610M742 570V610M465 610V680M550 610V734M872 610H898" class="road"/>
+  <path d="M210 610H872M516 503V610M350 570V610M742 570V610M465 610V680M550 610V734" class="route"/>
+  <rect x="296" y="539" width="108" height="31" class="node"/><text x="350" y="561" class="small" text-anchor="middle">制灯铺</text>
+  <rect x="687" y="539" width="110" height="31" class="node"/><text x="742" y="561" class="small" text-anchor="middle">东檐民居</text>
+  <circle cx="465" cy="682" r="13" fill="#bdd1c8" stroke="#625c48" stroke-width="4"/><text x="465" y="711" class="small" text-anchor="middle">石井</text>
+  <circle cx="550" cy="708" r="6" class="node"/><text x="567" y="713" class="small">渡灯桥头</text>
+  <rect x="300" y="683" width="104" height="28" class="node"/><text x="352" y="703" class="tiny" text-anchor="middle">南侧民居</text>
+  <rect x="704" y="683" width="104" height="28" class="node"/><text x="756" y="703" class="tiny" text-anchor="middle">东南小铺</text>
+  <path d="M426 700l12 12m0-12l-12 12M662 700l12 12m0-12l-12 12" stroke="#a05c45" stroke-width="3"/>
+  <text x="618" y="727" class="tiny">南巷断路</text>
+  <text x="216" y="598" class="tiny">西口</text><text x="526" y="521" class="tiny">北阶</text>
+  <!-- Exact distinction of crossings -->
+  <rect x="884" y="596" width="96" height="28" fill="#c4b38f" stroke="#75684d" stroke-width="2"/>
+  <path d="M890 601H973M890 619H973" stroke="#75684d" stroke-width="2"/>
+  <text x="925" y="586" class="small" text-anchor="middle">东口小桥</text>
+  <circle cx="896" cy="652" r="7" fill="#f7f4e8" stroke="#376b78" stroke-width="3"/>
+  <text x="882" y="677" class="small" text-anchor="end">浅水处</text>
+  <path d="M847 610V652H896" fill="none" stroke="#405f4f" stroke-width="3"/>
+  <!-- Original route / future placements -->
+  <path d="M980 610H1031V510L1119 482" class="future"/>
+  <rect x="1037" y="384" width="188" height="98" rx="10" class="proposed"/>
+  <text x="1131" y="414" class="name" text-anchor="middle">旧校区域 H1</text>
+  <text x="1131" y="442" class="small" text-anchor="middle">校舍 ← 书库</text>
+  <text x="1131" y="464" class="tiny" text-anchor="middle">南门接东口小桥</text>
+  <path d="M1202 384L1257 337V268" class="future"/><text x="1132" y="327" class="small">钟楼小径</text>
+  <rect x="1185" y="221" width="141" height="47" rx="8" class="proposed"/>
+  <text x="1255" y="250" class="small" font-weight="700" text-anchor="middle">十三刻钟楼 H2</text>
+  <path d="M1192 763Q1264 720 1347 760" fill="none" stroke="#8b9675" stroke-width="6" stroke-dasharray="4 7"/>
+  <text x="1271" y="730" class="tiny" text-anchor="middle">坡地隔断</text>
+  <path d="M550 734V782L655 820" class="future"/>
+  <rect x="655" y="801" width="510" height="38" rx="4" fill="#d3c4a5" stroke="#947345" stroke-width="2" stroke-dasharray="8 5"/>
+  <path d="M664 807H1155M664 833H1155" stroke="#75684d" stroke-width="2"/>
+  <rect x="893" y="774" width="33" height="27" class="proposed"/>
+  <text x="909" y="767" class="tiny" text-anchor="middle">姓名碑</text>
+  <text x="910" y="827" class="small" text-anchor="middle">渡灯桥 · 东西向长桥（原版结构）</text>
+  <text x="655" y="791" class="tiny">西入口</text><text x="1165" y="791" class="tiny" text-anchor="end">东出口</text>
+  <path d="M1165 820H1220L1320 882" class="future"/>
+  <text x="1256" y="858" class="tiny">出镇方向</text>
+  <!-- Legend -->
+  <rect x="50" y="775" width="508" height="166" rx="9" fill="#fffdf3" stroke="#b8b8a6"/>
+  <path d="M72 804H122" class="route"/><text x="138" y="809" class="small">实装线性连接（位置关系固定）</text>
+  <path d="M72 837H122" class="future"/><text x="138" y="842" class="small">原版连接 / 后续线性规划</text>
+  <path d="M72 868H122" stroke="#87acb5" stroke-width="13"/><text x="138" y="873" class="small">水域；镇外河道形态为建议</text>
+  <text x="72" y="906" class="tiny">H0～H3 为相对高低建议，不是绝对海拔。</text>
+  <text x="72" y="928" class="tiny">本图不能用作当前玩家可通行区域的导航图。</text>
+  <text x="620" y="920" class="small">已确定：下街西返车站、北登三层坡、东取水、南到桥头。</text>
+  <text x="620" y="944" class="tiny">未定：全镇水文、镇外铁路线、旧校与钟楼距离、红屋顶具体位置。</text>
+</svg>
