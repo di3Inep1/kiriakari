@@ -1,6 +1,6 @@
 # 原生版发布
 
-`Godot checks` 用于日常验收和测试包。`Build a native release draft` 用于正式 Windows x86_64 ZIP 和 Android ARM64 APK。后者只允许从默认分支手动运行，并以指定标签对应的提交构建。GitHub Pages 仍由原来的网页流程发布。
+`Godot checks` 在日常变更时运行校验。需要测试包时，在 Actions 手动运行该工作流，选择要构建的分支并勾选「生成 Android ARM64 和 Windows 测试包」。`Build a native release draft` 用于正式 Windows x86_64 ZIP 和 Android ARM64 APK，只允许从默认分支手动运行，并以指定标签对应的提交构建。GitHub Pages 仍由原来的网页流程发布。
 
 两条原生工作流均执行原版 `journey.gd` 与线性试玩 `linear_preview.gd` 的照片主线、`--skip-notice` 触屏路径、`--legacy` 旧日历兼容路径，使用独立用户数据目录。本地阶段性试玩包沿用调试签名及当前应用版本，见 [线性试玩基线](LINEAR-PREVIEW-BASELINE.md)；阶段里程碑标签不属于正式发布的 `vX.Y.Z` 标签。
 
@@ -28,6 +28,8 @@
 草稿包含 `Kiriakari-vX.Y.Z-windows-x86_64.zip`、`Kiriakari-vX.Y.Z-android-arm64.apk`、`BUILD.txt` 和 `SHA256SUMS`。`BUILD.txt` 记录源码提交、引擎版本和安卓签名指纹。下载后可在四个文件同一目录运行 `sha256sum -c SHA256SUMS`；Windows 也可以用 `Get-FileHash -Algorithm SHA256` 逐一核对。
 
 ## 本机导出
+
+日常迭代默认进行必要的导入、测试和本地运行，不自动生成分发包；仅在用户明确要求打包、构建试玩版或发布时执行导出。详见根目录 `AGENTS.md`。
 
 ```powershell
 pwsh godot/tools/godot.ps1 import

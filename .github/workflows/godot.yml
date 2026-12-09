@@ -11,6 +11,11 @@ on:
       - 'godot/**'
       - '.github/workflows/godot.yml'
   workflow_dispatch:
+    inputs:
+      build_packages:
+        description: 生成 Android ARM64 和 Windows 测试包
+        type: boolean
+        default: false
 
 env:
   GODOT_VERSION: 4.7.2
@@ -66,6 +71,7 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/linear-dock-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_dock.gd
 
   build-apk:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_packages }}
     needs: verify
     runs-on: ubuntu-latest
     steps:
@@ -149,6 +155,7 @@ jobs:
           retention-days: 30
 
   build-windows:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_packages }}
     needs: verify
     runs-on: ubuntu-latest
     steps:

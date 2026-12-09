@@ -2,6 +2,8 @@
 
 **KIRIAKARI · THE THIRTEENTH BELL**
 
+[开发与智能体交接流程](docs/DEVELOPMENT.md)
+
 [在线试玩](https://di3inep1.github.io/kiriakari/) · [GitHub 仓库](https://github.com/di3Inep1/kiriakari)
 
 当前开发主线为 **《雾灯町：时之茧》**，位于 `godot/`。Windows 和 Android 的操作及存档说明见 [Godot 版说明](godot/README.md)，打包与验收见 [发布流程](docs/RELEASE.md)，故事与实装进展见 [项目总览（含剧透）](docs/COCOON-PROJECT-SUMMARY.md)。本页余下的游玩说明对应上方链接的早期网页试玩。
