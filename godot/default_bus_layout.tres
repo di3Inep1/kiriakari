@@ -1,9 +1,8 @@
-[gd_resource type="AudioBusLayout" load_steps=2 format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://cu2s16xfqshlh"]
 
 [sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_rain"]
 resource_name = "Rain low-pass"
 cutoff_hz = 1800.0
-resonance = 0.5
 
 [resource]
 bus/1/name = &"Rain"
