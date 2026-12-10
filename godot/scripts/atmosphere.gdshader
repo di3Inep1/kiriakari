@@ -1,6 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform float memory : hint_range(0.0, 1.0) = 0.0;
 uniform float reveal : hint_range(0.0, 1.0) = 0.0;
 uniform float arrival : hint_range(0.0, 1.0) = 0.0;
@@ -50,20 +51,13 @@ void fragment() {
 	float dread_pulse = (0.5 + 0.5 * sin(TIME * 2.1)) * dread * motion;
 	float rain_amount = rain * storm * motion;
 	float streaks = rain_amount > 0.02 ? drizzle(uv, TIME, storm) * clamp(rain_amount, 0.0, 1.35) : 0.0;
-	// Synchronized expanding lantern era-shift light ring centered on the upper game stage
-	vec2 aspect_uv = (stage_uv - vec2(0.5, 0.5)) * vec2(2.4, 1.0);
-	float rad = length(aspect_uv);
-	float wave_r = mix(0.04, 0.92, 1.0 - reveal);
-	float wave_d = (rad - wave_r) / 0.048;
-	float wave_ring = exp(-wave_d * wave_d) * smoothstep(0.0, 0.25, reveal) * motion;
 	vec3 color = mix(vec3(.025, .055, .072), era_tint, memory * .66);
-	color = mix(color, era_tint * 2.8 + vec3(.14, .10, .06), drift * memory * .22 + reveal * motion * .30);
-	color = mix(color, wave_color, wave_ring * .74);
+	color = mix(color, era_tint * 2.8 + vec3(.14, .10, .06), drift * memory * .22);
 	color = mix(color, vec3(.018, .038, .064), dread * .72);
 	vec3 rain_col = mix(vec3(.66, .77, .88), vec3(.78, .72, .62), memory * .55);
 	color = mix(color, rain_col, clamp(streaks * .55, 0.0, 0.72));
 	float alpha = edge * mix(.22, .33, memory) + top * .40 + bottom * .28;
-	alpha += memory * (dust * .022 + drift * .044) + reveal * motion * .10 + wave_ring * .28 + streaks * .17;
+	alpha += memory * (dust * .022 + drift * .044) + streaks * .17;
 	alpha += dread * (edge * .42 + dust * .045 + dread_pulse * .055);
 	vec3 final_rgb = mix(color, vec3(.024, .046, .056), arrival);
 	float final_a = mix(clamp(alpha, 0.0, .86), .9, arrival);
@@ -89,5 +83,37 @@ void fragment() {
 		final_rgb = mix(final_rgb, vec3(0.006, 0.010, 0.016), blackout);
 		final_a = mix(final_a, 0.992, blackout);
 	}
-	COLOR = vec4(final_rgb, final_a);
+	if (reveal > 0.001 && motion > 0.5) {
+		// Organic lantern-centered time-ripple refraction, subtle chromatic split, and memory wash.
+		vec2 delta = (uv - hero_uv) * vec2(aspect, 1.0);
+		float dist = length(delta);
+		float ang = atan(delta.y, delta.x);
+		vec2 dir = delta / max(dist, 0.0001);
+		float wobble = sin(ang * 5.0 + TIME * 2.4) * 0.016 + cos(ang * 9.0 - TIME * 1.8) * 0.009;
+		float progress = 1.0 - reveal;
+		float eased = 1.0 - pow(1.0 - progress, 2.2);
+		float r1 = mix(0.02, 1.48, eased);
+		float r2 = mix(-0.10, 1.26, eased);
+		float env = smoothstep(0.0, 0.24, reveal) * smoothstep(1.0, 0.92, reveal);
+		float ring1 = exp(-pow((dist + wobble - r1) / 0.072, 2.0));
+		float ring2 = exp(-pow((dist - wobble * 0.75 - r2) / 0.105, 2.0)) * 0.55;
+		vec2 refract_ofs = (dir / vec2(aspect, 1.0)) * (ring1 * 0.015 - ring2 * 0.007) * env;
+		vec2 ca_ofs = (dir / vec2(aspect, 1.0)) * (ring1 * 0.0048 + ring2 * 0.0022) * env;
+		vec2 base_uv = clamp(SCREEN_UV + refract_ofs, vec2(0.001), vec2(0.999));
+		vec3 scene_col = vec3(
+			texture(screen_tex, clamp(base_uv + ca_ofs, vec2(0.001), vec2(0.999))).r,
+			texture(screen_tex, base_uv).g,
+			texture(screen_tex, clamp(base_uv - ca_ofs, vec2(0.001), vec2(0.999))).b
+		);
+		float outside = smoothstep(r1 - 0.06, r1 + 0.16, dist + wobble) * env;
+		float luma = dot(scene_col, vec3(0.299, 0.587, 0.114));
+		scene_col = mix(scene_col, vec3(luma) * 0.78, outside * 0.42);
+		float flash = pow(max(0.0, reveal - 0.52) / 0.48, 2.0) * 0.20 * (1.0 - smoothstep(0.0, 0.9, dist));
+		float spark = grain(floor(uv * vec2(320.0, 180.0)) + floor(TIME * 16.0)) * (ring1 + ring2) * env * 0.14;
+		float glow = (ring1 * 0.26 + ring2 * 0.13) * env + flash + spark;
+		scene_col = mix(scene_col, wave_color, clamp(glow, 0.0, 0.42));
+		COLOR = vec4(mix(scene_col, final_rgb, final_a), 1.0);
+	} else {
+		COLOR = vec4(final_rgb, final_a);
+	}
 }

@@ -3,6 +3,7 @@ extends VBoxContainer
 const EFFECT := preload("res://scripts/dv_viewfinder.gdshader")
 const FULL_WELL := preload("res://content/dv-linear-full.png")
 const FULL_WELL_CLIP := "res://content/dv-linear-full.ogv"
+const DRY_FOG_CLIP := "res://content/dv-linear-dry-fog.ogv"
 const DURATION := 2.6
 const INK := Color("#a7c6c9")
 const REC := Color("#e78375")
@@ -114,11 +115,54 @@ static func recording(game: Node, title: String, description: String, art: Textu
 			viewer.caption.text = "● REC"
 			viewer.caption.add_theme_color_override("font_color", REC)
 			hud.footer.hide()
-			after.call()
+			if not game.instant_cinematics() and ResourceLoader.exists(DRY_FOG_CLIP):
+				play_dry_fog_cutoff(game, viewer, hud, after)
+			else:
+				after.call()
 		else:
 			hud.close()
 			after.call(), false, hud.footer)
 	trigger.grab_focus()
+
+static func play_dry_fog_cutoff(game: Node, viewer, hud: GameHUD, after: Callable) -> void:
+	var clip := load("res://content/dv-linear-dry-fog.ogv") as VideoStream
+	if clip == null:
+		after.call()
+		return
+	viewer.set_process(false)
+	viewer.picture.material = null
+	var v := VideoStreamPlayer.new()
+	v.stream = clip
+	v.loop = false
+	v.hide()
+	viewer.picture.add_child(v)
+	game.in_cutscene = true
+	game.clear_input()
+	hud.on_back = func(): pass
+	var release := func(): game.in_cutscene = false
+	v.tree_exiting.connect(release, CONNECT_ONE_SHOT)
+	var cue_whisper := false
+	var cue_static := false
+	v.play()
+	while v.is_playing():
+		var pos := v.stream_position
+		var tex := v.get_video_texture()
+		if tex and tex.get_width() > 0:
+			viewer.picture.texture = tex
+		viewer.clock.text = "00:%04.1f" % pos
+		if not cue_whisper and pos >= 0.85:
+			cue_whisper = true
+			game.score.play_sfx("whisper", -4.0)
+		if not cue_static and pos >= 2.45:
+			cue_static = true
+			game.score.play_sfx("static", -3.0)
+		await v.get_tree().process_frame
+		if not is_instance_valid(v) or not v.is_inside_tree():
+			return
+	if v.tree_exiting.is_connected(release):
+		v.tree_exiting.disconnect(release)
+	game.in_cutscene = false
+	after.call()
 
 static func playback(game: Node, title: String, art: Texture2D, done_caption: String, after: Callable, end_caption := "暂停 · 街南的井", back: Callable = Callable(), fact := "") -> void:
 	var hud := open(game, title)

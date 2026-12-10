@@ -653,6 +653,46 @@ func use_item(id: String, action: String) -> void:
 	else:
 		game.hud.show_notice(rules.objective())
 
+func depart_from_classroom() -> void:
+	if game.instant_cinematics():
+		cut_to("prologue-train", board_train)
+		return
+	game.in_cutscene = true
+	game.clear_input()
+	game.hud.close()
+	var cover := ColorRect.new()
+	cover.color = Color(0.0, 0.0, 0.0, 0.0)
+	cover.z_index = 100
+	game.hud.scene_frame.add_child(cover)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var card := Label.new()
+	card.text = "当晚 · 23:18\n山线末班车 · 始发站台"
+	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	card.add_theme_font_override("font", GameHUD.FONT)
+	card.add_theme_font_size_override("font_size", 20)
+	card.add_theme_color_override("font_color", GameHUD.IVORY)
+	card.modulate.a = 0.0
+	cover.add_child(card)
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tw := cover.create_tween()
+	tw.tween_property(cover, "color:a", 1.0, 0.28)
+	tw.tween_callback(func():
+		game.map.stage_boarding_platform(game.story.zones, rules)
+		game.score.set_scene(GameScore.Scene.DEPARTURE)
+		game.score.play_sfx("train_tunnel", -6.0))
+	tw.tween_property(card, "modulate:a", 1.0, 0.35)
+	tw.tween_interval(1.0)
+	tw.tween_property(card, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func(): game.score.play_sfx("train_horn", -8.0))
+	tw.tween_property(cover, "color:a", 0.0, 0.35)
+	tw.tween_callback(func():
+		cover.queue_free()
+		game.map.animate_boarding(func(): game.score.play_sfx("door", -2.0), func():
+			game.score.play_sfx("door", -4.0)
+			game.in_cutscene = false
+			cut_to("prologue-train", board_train)))
+
 func board_train() -> void:
 	game.talk([
 		["", "当晚，山线末班车。过了桥，车厢里只剩下他们五个。"],
@@ -710,12 +750,21 @@ func arrive() -> void:
 		return
 	rules.state.flags.prologueDone = true
 	game.score.play_sfx("door")
-	cut_to("station",func(): game.talk([
-		["陆", "慢点，站台和车门中间有条缝。……车走了？尾灯呢？"],
-		["", "铁轨伸进黑暗，连远去的轮声都没有。"],
-		["苍真", "澪、纱夜、葵、陆。都在。先别分开。"],
-		["纱夜", "有人吗？……澪，那边窗户亮着。你陪我过去看看。"],
-	]))
+	game.change_viewpoint(func():
+		game.change_zone("station", Vector2i(-1, -1), true)
+		if not game.instant_cinematics():
+			game.map.stage_departing_train(),
+		func(): game.talk([
+			["陆", "慢点，站台和车门中间有条缝。"],
+			["陆", "……车走了？尾灯呢？", "startled"],
+			["", "铁轨伸进黑暗，连远去的轮声都没有。"],
+			["苍真", "澪、纱夜、葵、陆。都在。先别分开。", "worried"],
+			["纱夜", "有人吗？……澪，那边窗户亮着。你陪我过去看看。", "worried"],
+		], func():
+			game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics()),
+		func(line: int):
+			if line == 1 and not game.instant_cinematics():
+				game.map.depart_train_silently()))
 
 func ticket() -> void:
 	if step() != "arrival":
@@ -1082,7 +1131,7 @@ func draw_water() -> void:
 		game.changed("取到河水 · 送回制灯铺"))
 
 func start_fog() -> void:
-	game.change_viewpoint(enter_fog, wake_in_fog, 0.55)
+	game.change_viewpoint(enter_fog, wake_in_fog, 0.12)
 
 func enter_fog() -> void:
 	game.hud.close()

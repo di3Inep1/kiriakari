@@ -1160,7 +1160,7 @@ func go_prologue_train() -> void:
 			game.note(rules.objective())
 		return
 	if rules.linear_active():
-		game.linear_preview.cut_to("prologue-train", game.linear_preview.board_train)
+		game.linear_preview.depart_from_classroom()
 	else:
 		game.change_zone("prologue-train")
 
