@@ -1,0 +1,17 @@
+{
+  "width": 15, "height": 10, "tilePx": 96, "voidColor": "#101723",
+  "regions": [
+    {"x":0.45,"y":0.15,"w":14.1,"h":9.3,"color":"#61514d"},
+    {"x":0.65,"y":0.35,"w":13.7,"h":2.15,"color":"#616977"},
+    {"x":0.65,"y":2.5,"w":13.7,"h":6.75,"color":"#997656"},
+    {"x":7,"y":8.5,"w":2,"h":1.5,"color":"#6b7182"}
+  ],
+  "boxes": [
+    {"tx":1,"ty":2,"tw":4,"th":2,"color":"#b9b0a4","label":"KITCHEN / ONE BOWL"},
+    {"tx":5.9,"ty":0.55,"tw":4.3,"th":1.45,"color":"#718da4","label":"CITY WINDOW"},
+    {"tx":6,"ty":2,"tw":4,"th":2,"color":"#ba9972","label":"STUDY DESK / LAMP"},
+    {"tx":11,"ty":3,"tw":3,"th":4,"color":"#8f9cae","label":"SINGLE BED"},
+    {"tx":1,"ty":5,"tw":2,"th":3,"color":"#8a765f","label":"LOW BOOKCASE / RADIO"},
+    {"tx":7,"ty":8.55,"tw":2,"th":0.8,"color":"#6c6871","label":"ENTRY MAT"}
+  ]
+}

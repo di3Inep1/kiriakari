@@ -4,6 +4,8 @@
 
 ## 源稿合成
 
+雾灯站的[时刻表母版](station-timetable-master.png)由内置 ImageGen 绘制。转为质量 91 的 [WebP](../../godot/content/investigation/station-timetable.webp) 后保留原尺寸。游戏先取左侧到站栏的近景，再展示整张表，右侧发车栏始终留空。
+
 | 目录 | 图层与导出方式 |
 | --- | --- |
 | `map/` | 正面将 01–05 依编号叠放。02 收纳 ImageGen 重绘后的地貌、道路与建筑，03 补手绘符号，04 是人工排字，05 是红铅笔圈。背面水平翻转 01，再叠放 06–07。布局参照 [全镇草图](map/geography-overview.svg) 与 [下街坐标控制图](map/geography-lower-street.svg)。 |
