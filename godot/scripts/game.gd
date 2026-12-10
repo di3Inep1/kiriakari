@@ -17,6 +17,7 @@ const AOI_PORTRAITS := {
 }
 const SPEAKERS := ["澪", "栞", "莲", "凪婆婆", "阿澄", "陆", "苍真", "纱夜", "葵", "「栞」"]
 const MOVE_TIME := .145
+const SLIDE_HOLD_TIME := .08
 const WALK_SAVE_INTERVAL := 7.0
 const CG := {
 	"prologueSaya": ["半个饭团", "cg-prologue-saya", ""],
@@ -99,6 +100,8 @@ var progress := -1.0
 var facing := 0
 var kbd_axis := Vector2i.ZERO
 var kbd_pending := Vector2i.ZERO
+var slide_axis := Vector2i.ZERO
+var slide_hold := 0.0
 var held_keys: Array[int] = []
 var queued_inspection := ""
 var walk_save_elapsed := 0.0
@@ -467,6 +470,8 @@ func stand_up() -> void:
 func clear_input() -> void:
 	kbd_axis = Vector2i.ZERO
 	kbd_pending = Vector2i.ZERO
+	slide_axis = Vector2i.ZERO
+	slide_hold = 0.0
 	held_keys.clear()
 	queued_inspection = ""
 	hud.stick.clear()
@@ -556,6 +561,12 @@ func update_focus() -> void:
 func doorway_slide(axis: Vector2i) -> Vector2i:
 	if rules.linear_active() and rules.in_fog_hunt():
 		return Vector2i.ZERO
+	var objects: Array = current_zone().objects
+	var front := from + axis
+	# Never slide away when the player is pushing toward an NPC or interactable prop.
+	for object: Dictionary in objects:
+		if object.get("mark", "") != "exit" and rules.can_investigate(object, front):
+			return Vector2i.ZERO
 	# Classic 2D RPG doorway corner-slide assist: if pushing into a wall right beside an exit doorway
 	# or a 1-tile framed passage (like the unlocked ticket gate), smoothly glide 1 tile sideways.
 	var perp := Vector2i(axis.y, axis.x)
@@ -565,10 +576,17 @@ func doorway_slide(axis: Vector2i) -> Vector2i:
 		var target := beside + axis
 		if not rules.is_open(rules.state.zone, beside) or not rules.is_open(rules.state.zone, target):
 			continue
-		if not rules.is_open(rules.state.zone, target + side):
-			return side
-		for object: Dictionary in current_zone().objects:
+		for object: Dictionary in objects:
 			if object.get("mark", "") == "exit" and rules.can_investigate(object, target):
+				return side
+		var outer := target + side
+		if not rules.is_open(rules.state.zone, outer):
+			var blocked_by_actor := false
+			for object: Dictionary in objects:
+				if object.has("character") and rules.can_investigate(object, outer):
+					blocked_by_actor = true
+					break
+			if not blocked_by_actor:
 				return side
 	return Vector2i.ZERO
 
@@ -626,21 +644,38 @@ func _process(delta: float) -> void:
 				stand_up()
 				clear_input()
 			else:
+				var prev_facing := facing
 				facing = LOCKS.find(axis)
 				rules.state.facing = facing
 				if rules.is_open(rules.state.zone, from + axis):
+					slide_axis = Vector2i.ZERO
+					slide_hold = 0.0
 					destination = from + axis
 					progress = minf(remaining / MOVE_TIME, .999)
 					walked += progress
 				elif from_stick:
-					var slide := doorway_slide(axis)
-					if slide != Vector2i.ZERO:
-						facing = LOCKS.find(slide)
-						rules.state.facing = facing
-						destination = from + slide
-						progress = minf(remaining / MOVE_TIME, .999)
-						walked += progress
+					if prev_facing == facing and slide_axis == axis:
+						slide_hold += delta
+					else:
+						slide_axis = axis
+						slide_hold = 0.0
+					if slide_hold >= SLIDE_HOLD_TIME:
+						var slide := doorway_slide(axis)
+						if slide != Vector2i.ZERO:
+							slide_axis = Vector2i.ZERO
+							slide_hold = 0.0
+							facing = LOCKS.find(slide)
+							rules.state.facing = facing
+							destination = from + slide
+							progress = minf(remaining / MOVE_TIME, .999)
+							walked += progress
+				else:
+					slide_axis = Vector2i.ZERO
+					slide_hold = 0.0
 				update_focus()
+		else:
+			slide_axis = Vector2i.ZERO
+			slide_hold = 0.0
 	if walk_save_dirty:
 		walk_save_elapsed += delta
 		if walk_save_elapsed >= WALK_SAVE_INTERVAL:
