@@ -697,7 +697,8 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	bridge_mist.clear()
 	if rules.linear_active() and state.zone == "town":
 		add_bridge_mist("SouthBridgeMist", Rect2(732,882-south_rise,420,252), 2.7)
-		add_bridge_mist("EastBridgeMist", Rect2(1064,350,92,221), 7.1)
+		if not rules.flag("linearCh4BridgeOpen"):
+			add_bridge_mist("EastBridgeMist", Rect2(1064,350,92,221), 7.1)
 	elif state.zone == StoryRules.Terraces.SLOPE and rules.station_slope_sealed():
 		add_bridge_mist("StationSlopeMist", Rect2(68,-16,312,226), 3.4, true)
 	elif state.zone == "village-upper" and rules.shrine_stairs_sealed():
@@ -732,7 +733,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	if state.zone == "prologue-school" and rules.linear_active():
 		preload("res://scripts/classroom.gd").pin_timetable(world)
 	var closed_shop: bool = state.zone == "town" and (state.get("linear_step", "") in ["aftermath", "discovery", "complete", "interlude_search"]
-		or (str(state.get("linear_step", "")).begins_with("ch3_") and rules.active_era() == "present"))
+		or ((str(state.get("linear_step", "")).begins_with("ch3_") or step in StoryRules.SCHOOL_STEPS) and rules.active_era() == "present"))
 	for entries: Array in [map.scenery, map.buildings]:
 		for asset: Dictionary in entries:
 			if closed_shop and asset.has("closed_region"):
@@ -922,10 +923,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var twin := sprite(pose, anchor - Vector2(20, 43), anchor.y)
 			crane_twins.append(twin)
 	elif step in ["search_riku", "interlude_search"]:
-		if saya_frames.is_empty():
-			for dir: int in 4:
-				for frame: int in 5:
-					saya_frames.append(cropped(SAYA_FOLLOW,5,4,frame,dir))
+		cache_saya_walk()
 		saya_shadow = sprite(shadow_texture,Vector2.ZERO,0.0)
 		saya = sprite(saya_frames[0],Vector2.ZERO,0.0,Vector2(36,56))
 		saya.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -1173,10 +1171,7 @@ func walk_actor(id: String, cells: Array, end_facing: int, seconds: float, insta
 		path.add_point(ground_position(feet(Vector2(cell))))
 	var length := path.get_baked_length()
 	var character := int(actor.character)
-	if character == 7 and saya_frames.is_empty():
-		for dir in 4:
-			for frame in 5:
-				saya_frames.append(cropped(SAYA_FOLLOW, 5, 4, frame, dir))
+	if character == 7: cache_saya_walk()
 	var pose := func(distance: float):
 		var foot := path.get_point_position(0) if length == 0.0 else path.sample_baked(distance)
 		var dir := end_facing
@@ -1453,10 +1448,26 @@ static func stride_frames(actor: int) -> Array[Texture2D]:
 			poses.append(cropped(STRIDES[actor], MIO_FRAME_COUNT, 4, frame, facing))
 	return poses
 
+func cache_saya_walk() -> void:
+	if not saya_frames.is_empty(): return
+	for facing in 4:
+		for pose in 5: saya_frames.append(cropped(SAYA_FOLLOW, 5, 4, pose, facing))
+
 func party_frame(actor: int, direction: int, frame: int) -> Texture2D:
 	if not party_frames.has(actor):
-		party_frames[actor] = stride_frames(actor)
-	return party_frames[actor][direction * MIO_FRAME_COUNT + frame]
+		if actor == 6:
+			var poses: Array[AtlasTexture] = []
+			for facing in 4: poses.append(actor_frame(actor, facing))
+			party_frames[actor] = preload("res://scripts/party_walk.gd").build(poses, actor)
+		elif actor == 7:
+			cache_saya_walk()
+			party_frames[actor] = saya_frames
+		else:
+			party_frames[actor] = stride_frames(actor)
+	var frames: Array = party_frames[actor]
+	var count := floori(frames.size() / 4.0)
+	var pose := 0 if frame == 0 else 1 + floori((frame - 1) * (count - 1.0) / (MIO_FRAME_COUNT - 1.0))
+	return frames[direction * count + pose]
 
 func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float, walked := 0.0) -> void:
 	var time := Time.get_ticks_msec() * .001
@@ -1619,7 +1630,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
 			hero_reflect.z_index = hero.z_index - 3
 	hero.visible = not hide_player
-	var guarding := controlled == 8 and actors.has("linear-mio")
+	var guarding := controlled in [6, 7, 8] and actors.has("linear-mio")
 	lamp.visible = not hide_player and rules.flag("lampFound") and (controlled == 0 or guarding)
 	var grip: Array = GRIPS.data[facing * MIO_FRAME_COUNT + frame]
 	var hand := anchor + (Vector2(10, -14) if show_sit_pose else Vector2(grip[0], grip[1]))

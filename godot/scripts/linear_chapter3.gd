@@ -883,11 +883,13 @@ static func end_card(game: Node) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.custom_minimum_size.y = 90
 	hud.body.add_child(title)
-	var ending := hud.text_label("下一章 · 旧校舍与苍真\n尚未开放" if remembered else "陆与葵仍未找到。", 16, GameHUD.IVORY)
+	var ending := hud.text_label("东口的桥对面，是苍真地图上的旧校。" if remembered else "陆与葵仍未找到。", 16, GameHUD.IVORY)
 	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.body.add_child(ending)
 	if not remembered:
 		hud.option("进入间章 · 隔窗两声", func(): game.linear_preview.Interlude.start_window(game)).grab_focus()
+	else:
+		hud.option("进入第四章 · 门外的人", func(): game.linear_preview.Chapter4.start(game)).grab_focus()
 	hud.option("回看手记", game.show_journal)
 	if game.rules.flag("linearCraneMemory"):
 		hud.option("重玩第三章", func():

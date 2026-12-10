@@ -262,7 +262,8 @@ switch ($Command) {
             @{ Name = 'linear'; Script = 'res://tests/linear_preview.gd'; Args = @() },
             @{ Name = 'linear-touch'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--skip-notice') },
             @{ Name = 'linear-legacy'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--legacy') },
-            @{ Name = 'linear-dock'; Script = 'res://tests/linear_dock.gd'; Args = @() }
+            @{ Name = 'linear-dock'; Script = 'res://tests/linear_dock.gd'; Args = @() },
+            @{ Name = 'linear-school'; Script = 'res://tests/linear_school.gd'; Args = @() }
         )
         $previousAppData = $env:APPDATA
         $previousXdg = $env:XDG_DATA_HOME
@@ -282,7 +283,7 @@ switch ($Command) {
             $env:APPDATA = $previousAppData
             $env:XDG_DATA_HOME = $previousXdg
         }
-        Write-Host '四套端到端测试和线性界面专项测试通过。' -ForegroundColor Green
+        Write-Host '原版、线性章节、触屏、旧档、界面及旧校专项测试通过。' -ForegroundColor Green
         exit 0
     }
     'export' {

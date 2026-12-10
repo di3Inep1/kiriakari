@@ -8,6 +8,7 @@ const Evidence := preload("res://scripts/linear_evidence.gd")
 const Investigation := preload("res://scripts/investigation_viewer.gd")
 const Interlude := preload("res://scripts/linear_interlude.gd")
 const Chapter3 := preload("res://scripts/linear_chapter3.gd")
+const Chapter4 := preload("res://scripts/linear_chapter4.gd")
 const FILM_APPROACH := Vector2i(15, 18)
 const FULL_WELL := preload("res://content/dv-linear-full.png")
 const DRY_WELL := preload("res://content/dv-linear-dry.png")
@@ -83,7 +84,7 @@ func show_menu() -> void:
 	var saved: Variant = SaveFile.read(SAVE_PATH, valid_save)
 	game.hud.panel("线性章节试玩", false, false)
 	game.hud.on_back = game.show_home
-	game.hud.paragraph("从放学后的约定玩到第三章后的双子间章。日期随剧情推进，分头行动时会接手同伴。")
+	game.hud.paragraph("从放学后的约定玩到第四章《门外的人》。日期随剧情推进，分头行动时会接手同伴。")
 	if saved != null:
 		game.hud.option("继续试玩", func():
 			if rules.restore(saved):
@@ -125,6 +126,8 @@ func area_label(area: String) -> String:
 		date = "日期未明" if date_uncertain() or step() == "ch3_confirm" else "07·15"
 	elif rules.active_era() == "0716":
 		date = "07·16" if knows_festival_date() else "日期未明"
+	elif rules.active_era() == "0712":
+		date = "07·12"
 	return area + " · " + date
 
 func date_uncertain() -> bool:
@@ -141,6 +144,8 @@ func overlay_object(action: String, label: String, x: int, y: int, character := 
 	return entry
 
 func zone_overlay(zone: Dictionary) -> Dictionary:
+	if step() in StoryRules.SCHOOL_STEPS:
+		return Chapter4.zone_overlay(game, zone)
 	if step().begins_with("ch3_"):
 		return Chapter3.zone_overlay(game, zone)
 	var zone_id: String = rules.state.zone
@@ -341,6 +346,10 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 	return result
 
 func before_travel(target: String) -> bool:
+	if step() in StoryRules.SCHOOL_STEPS:
+		if Chapter4.can_travel(rules, target): return false
+		game.hud.show_notice(rules.objective())
+		return true
 	if step().begins_with("ch3_"):
 		if Chapter3.can_travel(rules, target):
 			return false
@@ -373,6 +382,9 @@ func before_travel(target: String) -> bool:
 	return false
 
 func after_travel(previous: String) -> void:
+	if step() in StoryRules.SCHOOL_STEPS:
+		Chapter4.after_travel(game, previous)
+		return
 	if step().begins_with("ch3_"):
 		Chapter3.after_travel(game, previous)
 		return
@@ -553,6 +565,8 @@ func classroom_discussion() -> void:
 			game.talk([["纱夜", "澪，我在楼下等你。别忘了拿书包。"]]), true))
 
 func interact(action: String) -> bool:
+	if step() in StoryRules.SCHOOL_STEPS:
+		return Chapter4.interact(game, action)
 	if rules.state.zone == StoryRules.MioRoom.ID:
 		return StoryRules.MioRoom.interact(game, action)
 	if step().begins_with("ch3_"):
@@ -1603,6 +1617,9 @@ func show_complete() -> void:
 	game.score.set_duck(1.0)
 	game.score.set_scene(GameScore.Scene.CHAPTER_SILENCE)
 	game.score.set_environment(0.0, 0.0)
+	if step() == "ch4_complete":
+		Chapter4.end_card(game)
+		return
 	if step() == "ch3_complete":
 		Chapter3.end_card(game)
 		return

@@ -13,6 +13,8 @@ const ERA := preload("res://content/era.wav")
 const STEP_STONE := preload("res://content/step_stone.wav")
 const STEP_WOOD := preload("res://content/step_wood.wav")
 const DOOR := preload("res://content/door.wav")
+const SCHOOL_DOUBLE := preload("res://content/school-double.wav")
+const SCHOOL_LONG := preload("res://content/school-long.wav")
 const PICKUP := preload("res://content/pickup.wav")
 const MATCH_SFX := preload("res://content/match.wav")
 const STATIC_SFX := preload("res://content/static.wav")
@@ -205,6 +207,11 @@ func _next_voice() -> AudioStreamPlayer:
 	sfx_cursor = (sfx_cursor + 1) % sfx_pool.size()
 	return chosen
 
+func stop_school_signal() -> void:
+	for player in sfx_pool:
+		if player.playing and player.stream in [SCHOOL_DOUBLE, SCHOOL_LONG]:
+			player.stop()
+
 func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> void:
 	if not sfx_enabled or sfx_pool.is_empty():
 		return
@@ -255,6 +262,14 @@ func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> vo
 		"window_knocks":
 			stream = preload("res://content/window-knocks.wav")
 			base_db = -4.0
+		"school_double":
+			stop_school_signal()
+			stream = SCHOOL_DOUBLE
+			base_db = -3.0
+		"school_long":
+			stop_school_signal()
+			stream = SCHOOL_LONG
+			base_db = -3.0
 		"train_horn":
 			stream = preload("res://content/train-horn.wav")
 			base_db = -9.0

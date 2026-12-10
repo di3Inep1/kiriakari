@@ -2,6 +2,7 @@ extends RefCounted
 
 # The cuts are in pixels inside a 72 × 112 cell of the party sprite sheet.
 const LEG_CUTS := {
+	6: [82, 82, 82, 82],
 	7: [89, 88, 88, 89],
 	5: [86, 86, 86, 86],
 	8: [89, 88, 88, 89],

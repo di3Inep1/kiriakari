@@ -1,0 +1,296 @@
+extends "res://tests/journey.gd"
+
+func reload_preview() -> void:
+	game.show_home()
+	press("线性章节试玩")
+	press("继续试玩")
+
+func school_stage(step: String, zone: String, era: String, actor: int) -> bool:
+	var ok: bool = game.linear_preview.step() == step and rules.state.zone == zone and rules.active_era() == era and rules.controlled_actor() == actor
+	require(ok, "%s in %s on %s, controlling actor %d" % [step,zone,era,actor])
+	if ok:
+		require(rules.is_open(zone, StoryRules.cell(rules.state.player)), "Player has a walkable tile in " + zone)
+		if actor in [6,7]:
+			var idle: Texture2D = game.map.party_frame(actor, game.facing, 0)
+			require(idle != null and game.map.hero.texture == idle and game.map.party_frame(actor, game.facing, 8) != idle, "The controlled companion has an idle pose and a walking cycle")
+		var cast := rules.linear_staged_actors(zone)
+		for who: String in cast:
+			require(not path_to(object(who)).is_empty() and cast[who] != StoryRules.cell(rules.state.player), "Reachable companion " + who)
+	return ok and not failed
+
+func run() -> void:
+	game = load("res://main.tscn").instantiate()
+	root.add_child(game)
+	await process_frame
+	if "--school-film" in OS.get_cmdline_user_args():
+		await film_playback()
+		return
+	game.set_process(false)
+	game.score.set_enabled(false)
+	game.start_fresh()
+	game.show_home()
+	rules = game.rules
+	var classic := JSON.stringify(game.profile.data.journey)
+	var gallery := JSON.stringify(game.gallery)
+	# Save through the previous chapter's schema, with no fourth-chapter flags.
+	rules.reset()
+	rules.state.merge({"zone":"town","player":[15,23],"linear_step":"ch3_complete","solved":["station"]},true)
+	for key in ["lampFound","lantern","linearPendantFound","linearCraneMemory","linearCh3EvidenceFound","linearCh3WindowMemory"]:
+		rules.state.flags[key] = true
+	game.begin_play(false)
+	reload_preview()
+	press("进入第四章 · 门外的人")
+	var southern_party := rules.linear_staged_actors("town")
+	require(rules.state.player == [15,23] and southern_party["linear-saya"] == Vector2i(16,22) and southern_party["linear-soma"] == Vector2i(16,24), "All three read the map together where the interlude ended")
+	drain()
+	require(rules.state.player == [26,15], "The party reaches the east street together after reading the map")
+	if not school_stage("ch4_bridge","town","present",0): return
+	game.change_zone("archive")
+	require(rules.state.zone == "town" and not rules.is_open("town", StoryRules.Terraces.EAST_BRIDGE), "Fog seals the east approach until the lamp is lowered")
+	inspect("ch4-south-fog")
+	inspect("ch4-bridge")
+	if failed: return
+	require(rules.is_open("town", StoryRules.Terraces.EAST_BRIDGE) and game.map.world.find_child("EastBridgeMist", true, false) == null, "Only the east bridge opens")
+	await screenshot("ch4-east-bridge")
+	inspect("go-archive")
+	inspect("ch4-archive-index",false)
+	await screenshot("ch4-work-order")
+	press("放大 / 还原")
+	press("抄下登记")
+	drain()
+	inspect("go-school-corridor")
+	inspect("ch4-door")
+	game.change_zone("school-broadcast")
+	require(rules.state.zone == "school-corridor", "The present-day boards block direct travel into the booth")
+	inspect("ch4-cor-speaker")
+	inspect("go-school-infirmary")
+	inspect("ch4-inf-records",false)
+	press("合上登记簿")
+	require(not rules.flag("linearCh4Matched"), "The register alone cannot associate the desks")
+	inspect("ch4-inf-medcab")
+	inspect("go-school-corridor")
+	inspect("go-school-classroom")
+	inspect("ch4-cls-mio-desk")
+	inspect("ch4-cls-shiori-desk")
+	inspect("go-school-corridor")
+	inspect("go-school-infirmary")
+	inspect("ch4-inf-records",false)
+	press("窗边写澪，门边写栞")
+	require(not rules.flag("linearCh4Matched"), "An incorrect attribution keeps both sources available")
+	press("窗边写栞，门边写澪")
+	drain()
+	inspect("go-school-corridor")
+	inspect("ch4-door",false)
+	press("沿印口照过去")
+	drain()
+	if not school_stage("ch4_seal","school-corridor","0715",0): return
+	await screenshot("ch4-sealed-hall")
+	inspect("ch4-door",false)
+	press("核对记录")
+	require(game.linear_preview.step() == "ch4_seal", "An incorrect chronology cannot move the date")
+	press("翻看三份原始记录")
+	press("交换前两张")
+	reload_preview()
+	require(game.linear_preview.Chapter4.Inquiry.card_order(rules.state.ch4_order) == [0,2,1], "A partial arrangement survives loading a JSON save")
+	inspect("ch4-door",false)
+	press("交换后两张")
+	await process_frame
+	await process_frame
+	for label: Node in game.hud.body.find_children("*","Label",true,false):
+		if label.text in game.linear_preview.Chapter4.Inquiry.CARDS:
+			require(label.get_line_count() == 1, "Each dated observation fits on one line")
+	for button: Node in game.hud.body.find_children("*","Button",true,false):
+		if button.text.begins_with("交换"): require(button.size.x >= 100.0 and button.size.y >= 34.0, "Chronology swap labels have readable touch targets")
+	await screenshot("ch4-dates")
+	press("核对记录")
+	press("十五日从屋里打开封板")
+	require(game.linear_preview.step() == "ch4_seal", "The prediction must agree with the external nail heads")
+	press("十二日进门，分别试磁带和话筒")
+	drain()
+	if not school_stage("ch4_test","school-corridor","0712",6): return
+	inspect("go-school-broadcast")
+	await screenshot("ch4-open-booth")
+	inspect("ch4-brd-console")
+	inspect("ch4-brd-tapes")
+	inspect("ch4-brd-console",false)
+	press("白圈带")
+	press("试送信号")
+	press("蓝圈带")
+	press("走廊喇叭")
+	press("试送信号")
+	require(not rules.flag("linearCh4SentSample"), "Sending an unverified reel cannot satisfy the reference test")
+	press("监听耳机")
+	press("试送信号")
+	require(rules.flag("linearCh4HeardSample"), "The two-note reference is audible or readable in monitoring")
+	reload_preview()
+	if not school_stage("ch4_test","school-broadcast","0712",6): return
+	inspect("ch4-brd-console",false)
+	require(int(rules.state.ch4_source) == 1 and int(rules.state.ch4_output) == 0, "Console settings and audition survive resume")
+	await screenshot("ch4-console")
+	if capture:
+		var device: TextureRect = game.hud.body.find_child("SchoolConsole", true, false)
+		var image_size := device.texture.get_size()
+		var fitted := image_size * minf(device.size.x/image_size.x, device.size.y/image_size.y)
+		var mouse := InputEventMouseButton.new()
+		mouse.button_index = MOUSE_BUTTON_LEFT
+		mouse.position = device.get_global_transform_with_canvas() * ((device.size-fitted)*.5 + fitted*Vector2(.81,.30))
+		mouse.pressed = true
+		root.push_input(mouse, true)
+		mouse.pressed = false
+		root.push_input(mouse, true)
+		await process_frame
+		require(int(rules.state.ch4_source) == 2, "A mouse click on the depicted microphone selects live input")
+		for uv in [Vector2(.23,.50), Vector2(.23,.65)]:
+			var touch := InputEventScreenTouch.new()
+			touch.position = device.get_global_transform_with_canvas() * ((device.size-fitted)*.5 + fitted*uv)
+			touch.pressed = true
+			root.push_input(touch, true)
+			touch.pressed = false
+			root.push_input(touch, true)
+			await process_frame
+			require(int(rules.state.ch4_source) == (0 if uv.y < .55 else 1), "Touch on the pictured cassette selects its actual source")
+	press("走廊喇叭")
+	press("试送信号")
+	press("台式话筒")
+	press("试送信号")
+	drain()
+	var checkpoint := rules.state.duplicate(true)
+	for candy in [true,false]:
+		if not candy:
+			rules.state = checkpoint.duplicate(true)
+			game.begin_play(false)
+			inspect("ch4-brd-console",false)
+			press("试送信号")
+			drain()
+		press("提起陆的橘子糖" if candy else "提起葵画的票夹")
+		drain()
+		if not school_stage("ch4_echo","school-corridor","present",7): return
+		reload_preview()
+		drain()
+		require(rules.flag("linearCh4Candy") == candy and not rules.linear_staged_actors("school-corridor").has("linear-soma"), "The chosen live phrase survives, Soma is absent")
+		inspect("ch4-cor-speaker",false)
+		press("请澪把灯移开")
+		press("问一个他没听过的问题")
+		require(not rules.flag("linearCh4Asked"), "Asking in silence supplies no comparison")
+		reload_preview()
+		inspect("ch4-cor-speaker",false)
+		press("把灯照回朱印")
+		press("问一个他没听过的问题")
+		var subtitle: String = game.linear_preview.Chapter4.Inquiry.phrase(game)
+		var labels: Array[Node] = game.hud.body.find_children("*","Label",true,false)
+		require(labels.any(func(label): return subtitle in label.text), "The return signal repeats the player's own phrase")
+		press("拿复写页回十二日找他")
+		drain()
+		if not school_stage("ch4_return","school-corridor","0712",7): return
+	inspect("go-school-broadcast")
+	inspect("go-school-corridor")
+	require(game.linear_preview.step() == "ch4_return", "Leaving early cannot award the missing glasses or completion")
+	inspect("go-school-broadcast")
+	inspect("ch4-brd-console",false)
+	await screenshot("ch4-glasses")
+	drain()
+	reload_preview()
+	inspect("go-school-corridor")
+	drain()
+	if not school_stage("ch4_report","school-corridor","present",7): return
+	inspect("go-archive")
+	inspect("ch4-go-tower-trail", false)
+	press("苍真正隔着门同我对话")
+	press("十二日的台脚有他的眼镜")
+	require(not rules.flag("linearCh4LiveRuledOut"), "The glasses alone cannot determine whether the voice answers in real time")
+	press("对着朱印问新问题，只有原句重来")
+	reload_preview()
+	require(rules.flag("linearCh4LiveRuledOut") and not rules.flag("linearCh4TapeRuledOut"), "A half-finished testimony can be saved independently")
+	inspect("ch4-go-tower-trail",false)
+	press("带子事先录好了一整句话")
+	press("母带和门外都听得到末尾的沙声")
+	press("带轮停后，苍真才临时挑了一句话")
+	press("翻过侧门的移交牌")
+	drain()
+	reload_preview()
+	if not school_stage("ch4_complete","archive","present",7): return
+	press("回看手记")
+	var end := JSON.stringify(rules.state)
+	press("回看 · 南巷封路登记")
+	press("返回手记")
+	press("回看 · 调音台下的镜架")
+	press("返回手记")
+	press("返回章末")
+	require(JSON.stringify(rules.state) == end, "Journal reviews leave the completed school save unchanged")
+	press("重玩第四章")
+	press("返回章末")
+	require(JSON.stringify(rules.state) == end, "Canceling replay preserves all notes")
+	press("重玩第四章")
+	press("开始重玩")
+	drain()
+	require(rules.flag("linearCh3WindowMemory") and not rules.flag("linearCh4Glasses") and not rules.state.has("ch4_order") and not rules.state.has("ch4_source"), "Replaying clears only the school investigation")
+	inspect("ch4-bridge")
+	inspect("go-archive")
+	inspect("go-school-corridor")
+	inspect("go-school-classroom")
+	inspect("ch4-cls-shiori-desk")
+	inspect("ch4-cls-mio-desk")
+	inspect("go-school-corridor")
+	inspect("go-school-infirmary")
+	inspect("ch4-inf-records",false)
+	press("窗边写栞，门边写澪")
+	drain()
+	inspect("go-school-corridor")
+	inspect("ch4-cor-speaker")
+	inspect("go-archive")
+	inspect("ch4-archive-index",false)
+	press("抄下登记")
+	require("工单上写的乙三" in game.active_dialogue.back()[1], "A late archive visit acknowledges the matched desks")
+	drain()
+	inspect("go-school-corridor")
+	inspect("ch4-door",false)
+	press("沿印口照过去")
+	drain()
+	require(game.linear_preview.step() == "ch4_seal", "Finding the docket last still opens the investigation")
+	game.show_home()
+	require(JSON.stringify(game.profile.data.journey) == classic and JSON.stringify(game.gallery) == gallery, "Classic saves and endings remain independent")
+	game.free()
+	if not failed: quit(0)
+
+func film_playback() -> void:
+	rules = game.rules
+	rules.reset()
+	rules.state.merge({"zone":"school-corridor","player":[18,3],"linear_step":"ch4_echo"},true)
+	rules.state.flags.lampFound = true
+	rules.state.flags.lantern = true
+	rules.state.flags.linearCh4Candy = true
+	game.set_reduced_motion(false)
+	game.begin_play(false)
+	var still: TextureRect = game.hud.closeup_picture
+	var video := still.get_node_or_null("SchoolDoorFilm") as VideoStreamPlayer
+	if not is_instance_valid(video):
+		require(false,"Normal motion must create the school film player")
+		return
+	var deadline := Time.get_ticks_msec() + 14000
+	while video.stream_position < 4.05 and Time.get_ticks_msec() < deadline: await process_frame
+	require(video.is_playing() and video.stream_position >= 4.0 and still.texture == video.get_video_texture(), "The exported-format Theora frames play inside the dialogue cell")
+	require(still.get_node("SchoolFilmCaption").text == "断线的喇叭响了两声。", "The final sound cue has a timed caption")
+	await screenshot("ch4-speaker-film")
+	while video.is_playing() and Time.get_ticks_msec() < deadline: await process_frame
+	await process_frame
+	require(still.texture == game.linear_preview.Chapter4.SPEAKER and game.dialogue_at == 0, "The film settles on the witness and waits for the player")
+	game.linear_preview.Chapter4.witness(game)
+	var skipped: VideoStreamPlayer = game.hud.closeup_picture.get_node("SchoolDoorFilm")
+	game.next_line()
+	await process_frame
+	await process_frame
+	require(not is_instance_valid(skipped) and game.dialogue_at == 1, "Advancing immediately releases the film without advancing the story twice")
+	game.set_reduced_motion(true)
+	game.linear_preview.Chapter4.witness(game)
+	require(game.hud.closeup_picture.get_node_or_null("SchoolDoorFilm") == null and game.hud.closeup_picture.texture == game.linear_preview.Chapter4.SPEAKER,
+		"Reduced motion presents the still and keeps the complete dialogue")
+	game.score.set_sfx_enabled(true)
+	game.linear_preview.Chapter4.Inquiry.echo(game)
+	press("请澪把灯移开")
+	press("把灯照回朱印")
+	var playing_double := func(player: AudioStreamPlayer): return player.playing and player.stream == GameScore.SCHOOL_DOUBLE
+	require(game.score.sfx_pool.any(playing_double), "Lighting the seal starts the two-note signal")
+	press("请澪把灯移开")
+	require(not game.score.sfx_pool.any(playing_double), "Moving the lamp cuts off the signal immediately")
+	game.free()
+	quit(1 if failed else 0)

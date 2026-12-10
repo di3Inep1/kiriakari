@@ -66,6 +66,8 @@ const FOG_TARGETS := {
 }
 const FOG_SECONDS := {"riku": 50.0, "aoi": 38.0, "soma": 23.0}
 const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete", "interlude", "interlude_search", "interlude_complete", "ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south", "ch3_search", "ch3_complete", "ch3_interlude"]
+const SCHOOL_STEPS := ["ch4_bridge", "ch4_records", "ch4_seal", "ch4_test", "ch4_echo", "ch4_return", "ch4_report", "ch4_complete"]
+const SCHOOL_ROOMS := ["archive", "school-corridor", "school-classroom", "school-infirmary", "school-broadcast"]
 const MioRoom := preload("res://scripts/mio_room.gd")
 const LINEAR_ZONES := ["prologue-school", MioRoom.ID, "prologue-train", "station", "station-office", "station-shed", Terraces.SLOPE, "town", "town-workshop", "village-lane", "village-upper", "village-shrine", "shrine-hall", "town-se-shop"]
 const RIKU_AT_WORKSHOP := Vector2i(5, 7)
@@ -113,10 +115,12 @@ func active_era() -> String:
 	return str(state.get("era", "0716" if state.get("phase", "present") == "echo" else "present"))
 
 func linear_active() -> bool:
-	return state.get("linear_step", "") in LINEAR_STEPS
+	return state.get("linear_step", "") in LINEAR_STEPS or state.get("linear_step", "") in SCHOOL_STEPS
 
 func controlled_actor() -> int:
 	match state.get("linear_step", ""):
+		"ch4_test": return 6
+		"ch4_echo", "ch4_return", "ch4_report", "ch4_complete": return 7
 		"bucket_search", "dry_well", "ask_water", "river_water", "deliver", "film": return 5
 		"ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south": return 8
 	return 0
@@ -147,6 +151,24 @@ func workshop_phone_charging() -> bool:
 
 func linear_staged_actors(zone: String) -> Dictionary:
 	var stage: String = state.get("linear_step", "")
+	if stage in SCHOOL_STEPS:
+		var saya_leads := controlled_actor() == 7
+		match zone:
+			"town":
+				if stage == "ch4_bridge" and not flag("linearCh4Intro"):
+					return {"linear-saya": Vector2i(16,22), "linear-soma": Vector2i(16,24)}
+				return {"linear-saya": Vector2i(30,15), "linear-soma": Vector2i(31,13)}
+			"archive":
+				return {"linear-mio": Vector2i(15,5)} if saya_leads else {"linear-saya": Vector2i(9,10), "linear-soma": Vector2i(11,7)}
+			"school-corridor":
+				if saya_leads: return {"linear-mio": Vector2i(17,4)}
+				if stage == "ch4_test": return {"linear-mio": Vector2i(17,4), "linear-saya": Vector2i(18,4)}
+				return {"linear-soma": Vector2i(16,4), "linear-saya": Vector2i(12,5)}
+			"school-classroom": return {"linear-saya": Vector2i(4,6), "linear-soma": Vector2i(11,6)}
+			"school-infirmary": return {"linear-saya": Vector2i(8,5), "linear-soma": Vector2i(5,4)}
+			"school-broadcast":
+				return {"linear-mio": Vector2i(8,7)} if saya_leads else {"linear-mio": Vector2i(8,8), "linear-saya": Vector2i(6,8)}
+		return {}
 	if zone == "station-office" and stage in ["arrival", "station"]:
 		return {"linear-saya": SAYA_AT_CABINET}
 	if zone == "station" and stage in ["arrival", "station"] and saya_visited_office() and not flag("townReached"):
@@ -268,6 +290,10 @@ func station_slope_sealed() -> bool:
 		or str(state.linear_step).begins_with("ch3_"))
 
 func can_visit(zone: String) -> bool:
+	if state.get("linear_step", "") in SCHOOL_STEPS:
+		if zone == "town": return state.linear_step in ["ch4_bridge", "ch4_records"]
+		if zone == "school-broadcast": return state.linear_step in ["ch4_test", "ch4_return"]
+		return zone in SCHOOL_ROOMS and maps.has(zone)
 	if (zone.begins_with("village-") or zone == MioRoom.ID) and not linear_active():
 		return false
 	if linear_active() and zone in ["shrine-hall", "town-se-shop"] and not str(state.linear_step).begins_with("ch3_"):
@@ -287,6 +313,8 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
 		return false
+	if zone == "town" and tile == Terraces.EAST_BRIDGE and state.get("linear_step", "") == "ch4_records" and flag("linearCh4BridgeOpen"):
+		return true
 	if linear_active() and zone == "prologue-train":
 		var train := preload("res://scripts/night_train.gd")
 		if tile == train.COMMUTERS[train.Pose.EAR_STRAP].tile and not train.on_fog_line(state.flags):
@@ -320,6 +348,8 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 		if tile == cell(target.tile):
 			return false
 	for gate: Dictionary in map.gates:
+		if zone == "school-corridor" and state.get("linear_step", "") in SCHOOL_STEPS and gate.get("untilFlag", "") in ["somaMissing","towerReached"]:
+			continue
 		if not original_actors.is_empty() and gate.has("untilFlag") and not gate.has("id") and gate.cells.size() == 1 and cell(gate.cells[0]) == tile:
 			continue
 		if gate.cells.size() == 1 and fog_targets.any(func(target: Dictionary) -> bool: return cell(gate.cells[0]) == cell(target.origin)):
@@ -685,6 +715,19 @@ func objective() -> String:
 			return status if call.is_empty() else status + "\n" + call
 	if linear_active():
 		match state.linear_step:
+			"ch4_bridge": return "澪 · 沿下街向东，去小桥的近岸栏杆。"
+			"ch4_records":
+				if not flag("linearCh4File"): return "澪 · 去旧校书库北墙，查南巷封路当晚的登记。"
+				if not flag("linearCh4WindowDesk") or not flag("linearCh4AisleDesk"): return "澪 · 比一比一年甲班靠窗和靠门的两张旧桌。"
+				if not flag("linearCh4Matched"): return "澪 · 用保健室的体检簿核对两张桌子的使用者。"
+				if not flag("linearCh4Wire"): return "澪 · 在长廊挂钟下面，看看喇叭背后的支线。"
+				return "澪 · 把书库抄下的工单与广播室门外的封条对照。"
+			"ch4_seal": return "澪 · 核对十五日的封门联，把三次观察排回对应的日期。"
+			"ch4_test": return "苍真 · 进广播室，检查磁带柜，在总控台跟门口的纱夜试音。"
+			"ch4_echo": return "纱夜 · 回到走廊喇叭下，试试刚才听见的声音能不能应答。"
+			"ch4_return": return "纱夜 · 带上苍真的复写页，和澪进十二日的广播室找人。"
+			"ch4_report": return "纱夜 · 回书库，查东北侧门边的避难交接去向。"
+			"ch4_complete": return "第四章结束。钟楼的避难交接册是下一条线索。"
 			"arrival":
 				if state.zone == MioRoom.ID:
 					if flag("linearRoomPacked"):

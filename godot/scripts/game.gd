@@ -314,12 +314,14 @@ func begin_play(prologue: bool) -> void:
 	save()
 	if not rules.state.ending.is_empty():
 		show_ending(rules.state.ending)
-	elif rules.state.get("linear_step", "") in ["complete", "ch3_complete"]:
+	elif rules.state.get("linear_step", "") in ["complete", "ch3_complete", "ch4_complete"]:
 		linear_preview.show_complete()
 	elif rules.state.get("linear_step", "") in ["interlude", "interlude_search"]:
 		linear_preview.resume_interlude()
 	elif rules.state.get("linear_step", "") == "ch3_interlude":
 		linear_preview.Interlude.resume_window(self)
+	elif rules.state.get("linear_step", "") in StoryRules.SCHOOL_STEPS:
+		linear_preview.Chapter4.resume(self)
 	elif rules.state.get("linear_step", "") in ["ch3_route", "ch3_shop", "ch3_search"]:
 		linear_preview.resume_chapter3()
 	elif rules.state.get("linear_step", "") == "aftermath" and rules.state.zone == "town" and linear_preview.searches_complete():
@@ -1241,10 +1243,11 @@ func item_art(index: int) -> AtlasTexture:
 	return MapView.cropped(load("res://content/item-icons-48.png"), 4, 3, index % 4, floori(index / 4.0))
 
 func show_journal(tab := "journey") -> void:
-	hud.panel("手记", false, rules.state.get("linear_step", "") != "ch3_complete")
+	var chapter_end: bool = rules.state.get("linear_step", "") in ["ch3_complete", "ch4_complete"]
+	hud.panel("手记", false, not chapter_end)
 	if rules.linear_active():
 		preload("res://scripts/linear_evidence.gd").journal(self)
-		if rules.state.linear_step == "ch3_complete":
+		if chapter_end:
 			hud.on_back = linear_preview.show_complete
 			hud.option("返回章末", linear_preview.show_complete, false, hud.footer)
 		return

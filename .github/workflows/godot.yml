@@ -69,6 +69,7 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/linear-touch-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_preview.gd -- --skip-notice
           XDG_DATA_HOME="$RUNNER_TEMP/linear-legacy-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_preview.gd -- --legacy
           XDG_DATA_HOME="$RUNNER_TEMP/linear-dock-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_dock.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/linear-school-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_school.gd
 
   build-apk:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_packages }}

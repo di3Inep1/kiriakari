@@ -55,6 +55,8 @@ static func journal(game: Node) -> void:
 	var hud: GameHUD = game.hud
 	var rules: StoryRules = game.rules
 	hud.paragraph(rules.objective(), GameHUD.GOLD)
+	if rules.state.linear_step in StoryRules.SCHOOL_STEPS:
+		school_journal(game)
 	if rules.state.linear_step == "search_riku":
 		hud.option("问问纱夜", func(): game.linear_preview.ask_saya())
 	hud.paragraph("调查记录 · 已见的事实", GameHUD.GOLD)
@@ -128,8 +130,36 @@ static func journal(game: Node) -> void:
 	if rules.flag("linearCh3EvidenceFound"):
 		entry(game, "落石下的发带与手机", "澪、纱夜、苍真 · 下街 · 现世", "发现黄色发带和黑屏碎裂手机，均被压在旧落石下。未能取出，未读取手机，也未找到葵。挂饰最后由葵持有，去向未知。", null, false,
 			func(): preload("res://scripts/linear_chapter3.gd").inspect_art(game, "调查 · 落石下的遗物", "ch3-ribbon-phone.png", "历史观察记录 · 遗物仍在石缝深处。", game.show_journal, true))
-	if rules.state.linear_step != "ch3_complete":
+	if rules.state.linear_step not in ["ch3_complete", "ch4_complete"]:
 		hud.option("设置与存档", game.show_pause)
+
+static func school_journal(game: Node) -> void:
+	var rules: StoryRules = game.rules
+	var inquiry := preload("res://scripts/linear_school_inquiry.gd")
+	game.hud.paragraph("第四章 · 旧校勘查", GameHUD.GOLD)
+	if rules.flag("linearCh4File"):
+		entry(game,"南巷封路登记","三人 · 旧校书库 · 现世","十六日夜封路。附在卷内的乙三底联记录了十二日的广播试音。", inquiry.FILE, false, func(): inquiry.file(game, true))
+	for record: Array in preload("res://scripts/linear_chapter4.gd").OBSERVATIONS.values():
+		if rules.flag(record[0]): entry(game,record[1],"三人 · 旧校 · 现世",record[2])
+	if rules.flag("linearCh4Medical"):
+		entry(game,"校医的双人登记","校医守屋 · 七月十一日","十七号栞，惯用左手，左腕有月牙旧疤；二十一号澪，惯用右手。"
+			+ ("已用桌边的借物牌对上两人的座位。" if rules.flag("linearCh4Matched") else "还需与教室里的借物牌核对。"))
+	if rules.flag("linearCh4Wire"): entry(game,"喇叭背后的空隙","纱夜 · 走廊 · 现世","两截铜线不相接。从中间能看见墙。")
+	if rules.flag("linearCh4Door"): entry(game,"门外的钉头","三人 · 走廊 · 现世","封板的钉头朝向门外，门框上有半圈旧校印。")
+	if rules.state.linear_step not in ["ch4_bridge","ch4_records"]:
+		entry(game,"乙三验收联","三人 · 门外 · 七月十五日","验收时门板已经钉好，朱砂还没干。裂口可以和书库底联的朱印接起来。",inquiry.JOINED)
+	if rules.flag("linearCh4HeardSample"):
+		entry(game,"试音台的对照","苍真 · 门内 · 七月十二日","蓝圈带是一高一低加一小段沙声。耳机可以单独试听。",inquiry.DESK)
+	if rules.state.linear_step in ["ch4_echo","ch4_return","ch4_report","ch4_complete"]:
+		entry(game,"门槛上的交接","纱夜 · 十二日与现世","纱夜接过复写页。停带后，苍真说了「" + inquiry.phrase(game) + "」回到现世，空走廊里又响起同一句。")
+	if rules.flag("linearCh4Asked") and rules.flag("linearCh4Relit"):
+		entry(game,"第二个问题","纱夜亲自复验 · 现世","光离开朱印就静下来，照回去又从头重复。声音没有回答新的问题。")
+	if rules.flag("linearCh4Glasses"):
+		entry(game,"调音台下的镜架","纱夜、澪 · 七月十二日","镜架留在台脚。半页笔记与纱夜手中那页的压痕相合。苍真本人下落未明。",preload("res://content/cg-broadcast-seal.png"))
+	if rules.flag("linearCh4TapeRuledOut") and rules.flag("linearCh4LiveRuledOut"):
+		entry(game,"纱夜的两条反证","纱夜和澪 · 书库 · 现世","停带后才说的话排除了试音带上预录的整句话。新的问题只换来旧句，听见他不能证明他仍在门后应答。")
+	if rules.state.linear_step == "ch4_complete":
+		entry(game,"避难册的去向","纱夜、澪 · 现世","旧校书库侧门的移交牌指向钟楼值守。地图和蓝色复写页都在纱夜手里。")
 
 static func entry(game: Node, title: String, source: String, fact: String, art: Texture2D = null, recorded_rain := false, review: Callable = Callable()) -> void:
 	var hud: GameHUD = game.hud

@@ -133,3 +133,29 @@ for (const [onset, strength] of [[.02, .85], [.25, .65]]) {
   }
 }
 save('window-knocks', windowKnocks);
+
+// The PA test reel always reproduces the same two tones and tail of tape hiss.
+const schoolDouble = new Float32Array(Math.round(1.38 * rate));
+let hiss = 413;
+for (let i = 0; i < schoolDouble.length; i++) {
+  const t = i / rate;
+  const age = t < .48 ? t - .06 : t - .48;
+  if (age >= 0 && age < .29) {
+    const frequency = t < .48 ? 584 : 438;
+    schoolDouble[i] = .36 * Math.sin(tau * frequency * age)
+      * Math.min(1, age / .014) * Math.min(1, (.29 - age) / .038) * Math.exp(-age * 3.8);
+  }
+  hiss = (Math.imul(hiss, 1664525) + 1013904223) >>> 0;
+  if (t > .9 && t < 1.26) {
+    schoolDouble[i] += (hiss / 0x80000000 - 1) * .054 * Math.sin(Math.PI * (t - .9) / .36);
+  }
+}
+save('school-double', schoolDouble);
+
+const schoolLong = new Float32Array(rate);
+for (let i = 0; i < schoolLong.length; i++) {
+  const t = i / rate;
+  const envelope = Math.max(0, Math.min(1, t / .016, (.9 - t) / .08));
+  schoolLong[i] = .26 * envelope * Math.sin(tau * 523.25 * t);
+}
+save('school-long', schoolLong);
