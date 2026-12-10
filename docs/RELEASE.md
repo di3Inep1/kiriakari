@@ -8,7 +8,7 @@
 
 本地检查可在安装同版本 Godot 导出模板后运行 `pwsh godot/tools/godot.ps1 export -Preset Web`。用本地 HTTP 服务打开导出目录，例如在仓库根目录运行 `python -m http.server 4177 --directory godot/build/web`，再访问 `http://localhost:4177/`。
 
-两条原生工作流均执行原版 `journey.gd` 与线性试玩 `linear_preview.gd` 的照片主线、`--skip-notice` 触屏路径、`--legacy` 旧日历兼容路径，使用独立用户数据目录。本地阶段性试玩包沿用调试签名及当前应用版本，见 [线性试玩基线](LINEAR-PREVIEW-BASELINE.md)；阶段里程碑标签不属于正式发布的 `vX.Y.Z` 标签。
+两条原生工作流均用独立存档运行六套回归，覆盖原版、线性主线、触屏路径、旧日历存档、界面和第四章旧校调查。本地试玩包沿用当前应用版本和 Android 调试签名。正式发布使用 `vX.Y.Z` 标签。 [试玩基线](LINEAR-PREVIEW-BASELINE.md) · [验收记录](QA.md)
 
 ## 第一次配置
 
