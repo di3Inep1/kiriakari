@@ -69,7 +69,7 @@ func run() -> void:
 	require(railbed.get_cell_tile_data(painted_track) != null and not rules.is_open("station",painted_track)
 		and railbed.to_global(railbed.map_to_local(painted_track)) == game.map.world.to_global(Vector2(368,144)),
 		"The two rails follow the station grid on the inaccessible side of the platform")
-	var gate_closed := station_gate_sprite(false)
+	var gate_closed := prop_sprite("ticket-gate")
 	require(gate_closed != null, "The physical barrier is drawn while the ticket gate is locked")
 	var gate_origin := gate_closed.position
 	inspect("go-station-office")
@@ -128,7 +128,7 @@ func run() -> void:
 	inspect("go-station")
 	inspect("ren")
 	require(rules.flag("ticketPunched"), "Ren punches the ticket after Mio lights the lamp")
-	var gate_open := station_gate_sprite(true)
+	var gate_open := prop_sprite("ticket-gate", true)
 	require(gate_open != null and gate_open.position == gate_origin and rules.is_open("station",Vector2i(23,13))
 		and not rules.is_open("station",Vector2i(22,13)) and not rules.is_open("station",Vector2i(24,13)),
 		"The opened leaves keep both posts fixed and free the path to the village stairs")
@@ -472,7 +472,20 @@ func run() -> void:
 	inspect("village-basin")
 	inspect("village-hall")
 	inspect("go-shrine-hall")
-	require(rules.state.zone == "shrine-hall" and game.linear_preview.step() == "ch3_hall", "Aoi leads everyone into the hall")
+	require(rules.state.zone == "shrine-hall" and game.linear_preview.step() == "ch3_hall"
+		and game.from == Vector2i(8,9) and rules.front_cell() == Vector2i(8,8), "Aoi enters facing the shrine mirror")
+	var hall := game.map.world.get_node_or_null("TileLayer_ShrineHall") as TileMapLayer
+	require(hall != null and hall.tile_set.tile_size == Vector2i(64,64) and hall.scale == Vector2.ONE * 0.5
+		and hall.get_used_cells().size() == 16 * 11 and hall.get_cell_atlas_coords(Vector2i(8,10)) == Vector2i(8,10),
+		"The painted hall covers all 176 cells including the south threshold")
+	for pair in [["sh-altar", "sh-altar"], ["sh-desk", "sh-scrolls"], ["sh-miko", "sh-miko-stand"]]:
+		var furniture := prop_sprite(pair[0])
+		var clue := object(pair[1])
+		var focus := Vector2(clue.focusAt[0], clue.focusAt[1])
+		require(furniture != null and furniture.scale == Vector2.ONE * 0.5
+			and furniture.get_rect().has_point(furniture.to_local(game.map.world.to_global(focus))),
+			"The hall interaction points at its painted furniture: " + str(pair[1]))
+	await screenshot("linear-13-shrine-hall")
 	check_ch3_actors()
 	inspect("sh-altar")
 	inspect("sh-scrolls")
@@ -491,7 +504,7 @@ func run() -> void:
 	require(sigils.is_empty(), "The ritual uses all four wooden stamp illustrations")
 	for symbol in ["舟","月","山","川","按下灯印"]:
 		press(symbol)
-	require(not rules.flag("linearCh3RiteSolved"), "Incorrect lantern order can be retried")
+	require(not rules.flag("linearCh3RiteSolved") and prop_sprite("sh-altar") != null, "An incorrect order keeps the drawer closed for a retry")
 	press("月")
 	game.hud.close()
 	game.show_home()
@@ -503,6 +516,13 @@ func run() -> void:
 		press(symbol)
 	drain()
 	require(rules.flag("linearCh3RiteSolved") and "shrine" not in rules.state.solved, "The register gives a receipt independently of the classic shrine key")
+	require(prop_sprite("sh-altar", true) != null and prop_sprite("sh-altar") == null,
+		"Seating the four stamps opens the drawer on the altar")
+	await screenshot("linear-13b-shrine-drawer")
+	game.show_home()
+	press("线性章节试玩")
+	press("继续试玩")
+	require(prop_sprite("sh-altar", true) != null, "Resuming the hall preserves the open drawer")
 	inspect("go-village-shrine")
 	if old_ch3:
 		require(object("linear-miko").is_empty(), "A legacy party that already shared the recording skips both repeated encounters")
@@ -600,14 +620,18 @@ func screenshot(name: String) -> void:
 	game.map.update_view(Vector2(game.from), game.facing, -1.0, rules, 1.0)
 	await super.screenshot(name)
 
-func station_gate_sprite(open: bool) -> Sprite2D:
-	var gates: Array = rules.layout("station").props.filter(func(p): return p.id == "ticket-gate")
-	var gate: Dictionary = gates.front()
-	var crop: Array = gate.variant_region if open else gate.region
+func prop_sprite(id: String, variant := false) -> Sprite2D:
+	var matches: Array = rules.layout(rules.state.zone).props.filter(func(p): return p.id == id)
+	if matches.is_empty():
+		return null
+	var prop: Dictionary = matches.front()
+	var crop: Array = prop.get("variant_region" if variant else "region", [])
+	if crop.is_empty():
+		return null
 	var region := Rect2(crop[0],crop[1],crop[2],crop[3])
 	for child in game.map.world.get_children():
 		if child is Sprite2D and child.texture is AtlasTexture:
-			if child.texture.region == region and child.texture.atlas.resource_path.get_file() == str(gate.art)+".png":
+			if child.texture.region == region and child.texture.atlas.resource_path.get_file() == str(prop.art)+".png":
 				return child
 	return null
 

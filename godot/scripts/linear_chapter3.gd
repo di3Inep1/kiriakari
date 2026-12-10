@@ -9,6 +9,7 @@ const Inquiry := preload("res://scripts/linear_shrine_inquiry.gd")
 const ART := "res://content/investigation/"
 const ROUTE := ["town", "village-lane", "village-upper", "village-shrine"]
 const SOUTH := Vector2i(15,23)
+const HALL_FOCUS := {"sh-altar":[256,104], "sh-scrolls":[126,161], "sh-miko-stand":[418,155]}
 
 static func start(game: Node) -> void:
 	var rules: StoryRules = game.rules
@@ -90,6 +91,8 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 				fixture.merge({"action":"go-village-shrine","name":"走出拜殿"}, true)
 			else:
 				fixture.mark = "inspect"
+				if HALL_FOCUS.has(fixture.action):
+					fixture.focusAt = HALL_FOCUS[fixture.action]
 			objects.append(fixture)
 	elif id == "town-se-shop":
 		for entry: Dictionary in zone.objects:

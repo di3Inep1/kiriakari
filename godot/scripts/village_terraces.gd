@@ -19,6 +19,12 @@ const SOUTHEAST_ROOM := "res://content/village-southeast-interior-64.png"
 const SOUTHEAST_PROPS := "res://content/village-southeast-furniture.png"
 const SHRINE_ART := "res://content/village-shrine-structures.png"
 const SHRINE_COURT := "res://content/village-shrine-court-64.png"
+const HALL_ROOM := "res://content/shrine-hall-interior-64.png"
+const HALL_FURNITURE := "res://content/shrine-hall-furniture-64.png"
+const HALL_REGIONS := {
+	"sh-altar": Rect2i(0,0,128,150), "sh-desk": Rect2i(0,160,120,88),
+	"sh-miko": Rect2i(136,160,120,130),
+}
 const VILLAGE_DETAILS := "res://content/village-cherries-keepsakes.png"
 const KEEPSAKE_REGIONS := {
 	"pl-town-crane": Rect2i(0,240,42,54), "pl-well-strap": Rect2i(64,240,28,52),
@@ -161,6 +167,8 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 	install_room_floor(workshop, WORKSHOP, "LanternWorkshop")
 	replace_fixtures(workshop)
 	furnish_southeast_shop(maps["town-se-shop"], zones["town-se-shop"])
+	furnish_shrine_hall(maps["shrine-hall"])
+	zones["shrine-hall"].arrivalFacing["village-shrine"] = 3
 	for upper in [false,true]:
 		var key := "village-upper" if upper else "village-lane"
 		var down := 13 if upper else 5
@@ -186,7 +194,6 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 		zones[key] = {"name":"上街" if upper else "坡中巷", "sub":"", "objects":objects,
 			"spawn":[down,14], "arrivalFrom":{prev:[down,14],next:[up,2]},
 			"arrivalFacing":{prev:3,next:0}}
-	# The precinct and linear hall use the same artwork as their classic counterparts.
 	var precinct: Dictionary = maps.shrine.duplicate(true)
 	precinct.gates.clear()
 	var soil := []
@@ -219,6 +226,23 @@ static func install_room_floor(room: Dictionary, texture: String, layer_name: St
 		for x in int(room.width):
 			cells.append([x,y,0,x,y])
 	room.tilemap = detail([texture], [{"name":layer_name,"z":-6,"cells":cells}])
+
+static func furnish_shrine_hall(room: Dictionary) -> void:
+	var hall := room.duplicate(true)
+	install_room_floor(hall, HALL_ROOM, "ShrineHall")
+	for prop: Dictionary in hall.props:
+		if not HALL_REGIONS.has(prop.id):
+			continue
+		var center_x: float = prop.at[0] + prop.extent[0] * 0.5
+		var foot_y: float = prop.at[1] + prop.extent[1]
+		fit_sprite(prop, HALL_FURNITURE, HALL_REGIONS[prop.id], center_x, foot_y)
+		if prop.id == "sh-altar":
+			prop.clearFlag = "linearCh3RiteSolved"
+			prop.variant = prop.art
+			prop.variant_region = [136,0,128,150]
+	hall.lights = [{"x":7.03,"y":2.2,"radius":1.65,"power":0.14},
+		{"x":7.97,"y":2.2,"radius":1.65,"power":0.14}]
+	room.linear_layout = hall
 
 static func shop_furniture(id: String, region: Rect2i, center_x: int, foot_y: int) -> Dictionary:
 	var prop := {"id":id,"depth":foot_y-1}

@@ -647,6 +647,9 @@ func run() -> void:
 	drain()
 	inspect("go-shrine-hall")
 	require(rules.state.zone == "shrine-hall", "Can enter the new Moonview Shrine inner hall")
+	require(rules.layout("shrine-hall").tilemap.tile_size == 32
+		and not rules.is_open("shrine-hall", Vector2i(8,3)) and rules.is_open("shrine-hall", Vector2i(8,4))
+		and rules.is_open("shrine-hall", Vector2i(8,10)), "The classic hall keeps its altar aisle and south doorway")
 	inspect("sh-miko-stand")
 	require("shrineRobe" in rules.state.clues, "Inspecting inner shrine miko robe records Shiori embroidered clue")
 	inspect("go-shrine")
