@@ -6,7 +6,7 @@ signal era_selected(era_id: String)
 
 const FONT := preload("res://content/KiriakariUI.ttf")
 const IVORY := Color("#f0e9d9")
-const GOLD := Color("#bc9861")
+const GOLD := Color("#cbb181")
 const GOLD_BRIGHT := Color("#f1d5a0")
 const SLATE_BG := Color("#0c1a23f0")
 const SLATE_PANEL := Color("#0b1822f4")
@@ -51,36 +51,25 @@ const UI_ORB_INSPECT := preload("res://content/pl-ui-orb-inspect.png")
 const UI_ORB_IDLE := preload("res://content/pl-ui-orb-idle.png")
 const UI_ORB_PRESENT := preload("res://content/pl-ui-orb-present.png")
 const UI_ORB_ECHO := preload("res://content/pl-ui-orb-echo.png")
+const SMOKED_BRONZE := preload("res://content/ui-smoked-bronze.webp")
 const GRID_GAP := 8.0
 const GRID_DOCK_HEIGHT := 126.0
 const GRID_SIDE_MIN := 208.0
 
-class LacquerPanel extends Control:
-	var folio := false
+class InkSurface extends StyleBox:
+	const PAPER := preload("res://content/ui-ink-washi.webp")
+	var edge := Color("#b3a38570")
 
-	func _ready() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		resized.connect(queue_redraw)
-
-	func _draw() -> void:
-		if size.x < 32.0 or size.y < 24.0:
+	func _draw(canvas: RID, rect: Rect2) -> void:
+		if not rect.has_area():
 			return
-		var corners := PackedVector2Array([Vector2.ZERO, Vector2(size.x,0), size, Vector2(0,size.y)])
-		draw_polygon(corners, PackedColorArray([Color("#223533"),Color("#192725"),Color("#101a1b"),Color("#152322")]))
-		# Concentric water lines are confined to the far right, behind the controls.
-		var origin := Vector2(size.x - 18, size.y + 26)
-		for ring in range(4):
-			var radius := 42.0 + ring * 18.0
-			draw_arc(origin, radius, PI, TAU, 48, Color("#c0a77918"), 1.0, true)
-			draw_arc(origin, radius + 3, PI, TAU, 48, Color("#c0a7790c"), 1.0, true)
-		draw_line(Vector2.ZERO, Vector2(size.x,0), Color("#b79c70"), 2)
-		draw_line(Vector2(0,3), Vector2(size.x,3), Color("#ae9a7345"), 1)
-		if folio:
-			draw_rect(Rect2(Vector2(5,5),size-Vector2(10,10)),Color("#aa91624a"),false,1)
-		for side in [0.0, 1.0]:
-			var x: float = lerpf(14, size.x-14, side)
-			var dx: float = 1.0 if side == 0 else -1.0
-			draw_polyline(PackedVector2Array([Vector2(x,10),Vector2(x,6),Vector2(x+dx*14,6)]),Color("#d0ae73"),1)
+		var paper_size := PAPER.get_size()
+		var scale_factor := maxf(rect.size.x / paper_size.x, rect.size.y / paper_size.y)
+		var crop := rect.size / scale_factor
+		# Keep the grain square and the painted ridge in frame on both tall and wide panels.
+		var origin := (paper_size - crop) * Vector2(.76, .59)
+		RenderingServer.canvas_item_add_texture_rect_region(canvas, rect, PAPER.get_rid(), Rect2(origin, crop), Color("#edf1ee"))
+		RenderingServer.canvas_item_add_rect(canvas, Rect2(rect.position, Vector2(rect.size.x, 1)), edge)
 
 class WatchSeal extends Control:
 	func _draw() -> void:
@@ -210,7 +199,7 @@ func _ready() -> void:
 	play.add_child(side_panel)
 	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_panel.clip_contents = true
-	side_panel.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e79575c"), 2, 0))
+	side_panel.add_theme_stylebox_override("panel", ink_surface())
 
 	# Date is an in-scene HUD; location and actions live in the side column.
 	area_plate = PanelContainer.new()
@@ -263,10 +252,16 @@ func _ready() -> void:
 	var journal_btn := button_on(side_panel, "手记", "journal", Vector2(64, 36), Vector2.ZERO, Control.PRESET_TOP_LEFT)
 	var saves_btn := button_on(side_panel, "存档", "saves", Vector2(64, 36), Vector2.ZERO, Control.PRESET_TOP_LEFT)
 	utility_buttons.assign([bag_btn, journal_btn, saves_btn])
-	for top_btn: Button in [bag_btn, journal_btn, saves_btn]:
+	var nav_row := skin(Color("#172a294d"), Color("#93ada36b"), 0, 4, 0)
+	nav_row.border_width_bottom = 1
+	nav_row.set_content_margin(SIDE_LEFT, 8)
+	nav_row.set_content_margin(SIDE_RIGHT, 8)
+	for top_btn in utility_buttons:
 		top_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		top_btn.add_theme_font_size_override("font_size", 14)
-		top_btn.add_theme_stylebox_override("normal", button_skin("normal", false, 8, 4))
+		top_btn.add_theme_stylebox_override("normal", nav_row)
+		top_btn.add_theme_stylebox_override("disabled", nav_row)
+		top_btn.add_theme_color_override("font_disabled_color", Color("#a6b6b1"))
 		top_btn.add_theme_stylebox_override("hover", button_skin("hover", false, 8, 4))
 		top_btn.add_theme_stylebox_override("pressed", button_skin("pressed", false, 8, 4))
 	bag_badge = add_key_badge(bag_btn, "B", Vector2(0, 6))
@@ -275,7 +270,7 @@ func _ready() -> void:
 	# Permanent Split-Stage Bottom Narrative & Control Deck (strictly below the 73% pure game viewport!)
 	play_dock = Panel.new()
 	play_dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	play_dock.add_theme_stylebox_override("panel", dock_skin(0, 0))
+	play_dock.add_theme_stylebox_override("panel", ink_surface())
 	play.add_child(play_dock)
 	play_dock.anchor_left = 0.0
 	play_dock.anchor_right = 1.0
@@ -285,7 +280,6 @@ func _ready() -> void:
 	play_dock.offset_right = 0.0
 	play_dock.offset_top = 0.0
 	play_dock.offset_bottom = 0.0
-	add_lacquer(play_dock)
 
 	# Bottom-left virtual stick neatly seated inside the dedicated bottom deck (hidden on PC desktop)
 	play_dock.add_child(stick)
@@ -378,7 +372,7 @@ func _ready() -> void:
 func add_key_badge(host: Control, key_text: String, shift := Vector2.ZERO) -> PanelContainer:
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_theme_stylebox_override("panel", pill_skin(Color("#11201ef5"), Color("#a58a5999"), 2, 4, 0))
+	badge.add_theme_stylebox_override("panel", pill_skin(Color("#172726"), Color("#83998d77"), 2, 4, 0, 0))
 	host.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	badge.offset_left = -12 + shift.x
@@ -408,7 +402,6 @@ func set_desktop_mode(enabled: bool) -> void:
 			badge.visible = enabled
 	for badge: Control in [bag_badge, journal_badge]:
 		if not is_instance_valid(badge): continue
-		(badge.get_parent() as Button).alignment = HORIZONTAL_ALIGNMENT_LEFT if enabled else HORIZONTAL_ALIGNMENT_CENTER
 		badge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
 		badge.offset_left = -22
 		badge.offset_right = -4
@@ -586,9 +579,16 @@ func update_safe_area() -> void:
 	root.offset_right = (safe.end.x - display.x) * ratio.x
 	root.offset_bottom = (safe.end.y - display.y) * ratio.y
 
-static func button_skin(state := "normal", accent := false, pad_x := 14, pad_y := 8) -> StyleBoxFlat:
-	var background := Color("#223330f5")
-	var edge := Color("#98846589")
+static func button_skin(state := "normal", accent := false, pad_x := 14, pad_y := 8) -> StyleBox:
+	if accent and state in ["normal", "hover", "pressed"]:
+		var bronze_tint := Color("#dacdbb")
+		if state == "hover":
+			bronze_tint = Color.WHITE
+		elif state == "pressed":
+			bronze_tint = Color("#ab9b87")
+		return tex_skin(SMOKED_BRONZE, 3, pad_x, pad_y, bronze_tint)
+	var background := Color("#213230")
+	var edge := Color("#83998d77")
 	match state:
 		"hover":
 			background = Color("#344740")
@@ -597,15 +597,12 @@ static func button_skin(state := "normal", accent := false, pad_x := 14, pad_y :
 			background = Color("#534535")
 			edge = GOLD
 		"disabled":
-			background = Color("#172220bd")
-			edge = Color("#8b846345")
+			background = Color("#192725")
+			edge = Color("#70837c48")
 		"focus":
 			background = Color.TRANSPARENT
 			edge = GOLD_BRIGHT
-	if accent and state == "normal":
-		background = Color("#504532")
-		edge = Color("#d3b17a")
-	var box := skin(background, edge, 2, pad_y, 1)
+	var box := skin(background, edge, 2, pad_y, 2 if state == "focus" else 1)
 	box.set_content_margin(SIDE_LEFT, pad_x)
 	box.set_content_margin(SIDE_RIGHT, pad_x)
 	return box
@@ -646,8 +643,8 @@ static func skin(background: Color, edge: Color, radius: int, padding: int,
 		box.set_content_margin(side, padding)
 	return box
 
-static func pill_skin(background: Color, edge: Color, radius: int, pad_x: int, pad_y: int) -> StyleBoxFlat:
-	var box := skin(background, edge, radius, pad_y, 1, 4)
+static func pill_skin(background: Color, edge: Color, radius: int, pad_x: int, pad_y: int, shadow := 4) -> StyleBoxFlat:
+	var box := skin(background, edge, radius, pad_y, 1, shadow)
 	box.set_content_margin(SIDE_LEFT, pad_x)
 	box.set_content_margin(SIDE_RIGHT, pad_x)
 	return box
@@ -655,14 +652,8 @@ static func pill_skin(background: Color, edge: Color, radius: int, pad_x: int, p
 static func round_skin(background: Color, edge: Color, radius: int, border := 1, shadow := 4) -> StyleBoxFlat:
 	return skin(background, edge, radius, 6, border, shadow)
 
-static func dock_skin(pad_x := 16, pad_y := 8) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("#0e1821fa")
-	box.border_color = Color("#c5b38e66")
-	box.border_width_top = 1
-	box.border_width_left = 0
-	box.border_width_right = 0
-	box.border_width_bottom = 0
+static func ink_surface(pad_x := 0, pad_y := 0) -> InkSurface:
+	var box := InkSurface.new()
 	box.set_content_margin(SIDE_LEFT, pad_x)
 	box.set_content_margin(SIDE_RIGHT, pad_x)
 	box.set_content_margin(SIDE_TOP, pad_y)
@@ -673,12 +664,6 @@ static func fill(parent: Control, child: Control) -> void:
 	parent.add_child(child)
 	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	child.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-static func add_lacquer(host: Control, folio := false) -> void:
-	var trim := LacquerPanel.new()
-	trim.folio = folio
-	trim.clip_contents = true
-	fill(host, trim)
 
 static func text_label(text: String, font_size := 16, color := IVORY) -> Label:
 	var result := Label.new()
@@ -819,6 +804,8 @@ func close() -> void:
 		child.queue_free()
 	overlay.hide()
 	panel_open = false
+	for button in utility_buttons:
+		button.disabled = false
 	dialog = false
 	cinematic_dialog = false
 	on_back = Callable()
@@ -913,13 +900,15 @@ func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	logo.anchor_top = .08
 	logo.anchor_bottom = .77
 
-	var rule := ColorRect.new()
-	rule.color = Color(accent, .54)
-	overlay.add_child(rule)
-	rule.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	rule.offset_top = -62
-	rule.offset_bottom = -61
-	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var menu_bar := Panel.new()
+	var menu_ink := ink_surface()
+	menu_ink.edge = Color(accent, .54)
+	menu_bar.add_theme_stylebox_override("panel", menu_ink)
+	menu_bar.self_modulate.a = .92
+	overlay.add_child(menu_bar)
+	menu_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	menu_bar.offset_top = -62
+	menu_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body = HBoxContainer.new()
 	overlay.add_child(body)
 	body.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -936,7 +925,7 @@ func show_departure_news(advance: Callable) -> void:
 	if not reduced_motion:
 		fade_in_overlay(0.45)
 
-func show_dialogue_still(art: Texture2D) -> void:
+func show_dialogue_still(art: Texture2D) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.name = "DialogueStill"
 	picture.texture = art
@@ -947,6 +936,7 @@ func show_dialogue_still(art: Texture2D) -> void:
 	overlay.add_child(picture)
 	closeup_picture = picture
 	place_rect(picture, scene_rect)
+	return picture
 
 func show_closeup(art: Texture2D, advance: Callable, title := "", description := "", use_grid := true) -> TextureRect:
 	var stage := ending_stage()
@@ -965,7 +955,7 @@ func show_closeup(art: Texture2D, advance: Callable, title := "", description :=
 		# of HUD badges and do not expose exploration actions while it is open.
 		var side := Panel.new()
 		side.name = "CGSide"
-		side.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e79575c"), 2, 0))
+		side.add_theme_stylebox_override("panel", ink_surface())
 		stage.add_child(side)
 		closeup_side = side
 		place_rect(side, side_rect)
@@ -980,12 +970,12 @@ func show_closeup(art: Texture2D, advance: Callable, title := "", description :=
 		info.add_child(text_label(location_title.text, 18))
 		if not actor_label.text.is_empty():
 			info.add_child(text_label(actor_label.text, 13, GOLD))
-		var deck := Control.new()
+		var deck := Panel.new()
 		deck.name = "CGDeck"
+		deck.add_theme_stylebox_override("panel", ink_surface())
 		stage.add_child(deck)
 		closeup_controls = deck
 		place_rect(deck, dock_rect)
-		add_lacquer(deck)
 		var row := HBoxContainer.new()
 		fill(deck, row)
 		row.offset_left = 22
@@ -1078,6 +1068,8 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	clear_pressed()
 	play.visible = (dialogue or investigation) and gameplay_active
 	if dialogue or investigation:
+		for button in utility_buttons:
+			button.disabled = true
 		play_dock.hide()
 		stick.hide()
 	overlay.show()
@@ -1108,10 +1100,8 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		card.offset_bottom = -10
 
 	var bg := PanelContainer.new()
-	var padding := dock_skin(22, 10) if dialogue else skin(Color("#162321"), Color("#b89c70"), 2, 20, 1)
-	padding.draw_center = false
+	var padding := ink_surface(22, 10) if dialogue else ink_surface(20, 20)
 	bg.add_theme_stylebox_override("panel", padding)
-	add_lacquer(card, not dialogue)
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	if dialogue and not has_choices:
@@ -1216,7 +1206,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	footer.hide()
 	if dialogue and has_choices:
 		choice_panel = PanelContainer.new()
-		choice_panel.add_theme_stylebox_override("panel", skin(Color("#142321"), Color("#8e7957"), 2, 12))
+		choice_panel.add_theme_stylebox_override("panel", ink_surface(12, 12))
 		overlay.add_child(choice_panel)
 		place_rect(choice_panel, side_rect)
 		var column := VBoxContainer.new()
@@ -1282,7 +1272,7 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 			result.add_theme_stylebox_override("pressed", button_skin("pressed", true, 12, py))
 		destination.add_child(result)
 		if dialog and desktop_mode and caption == "继续":
-			var key_tip := text_label("按 E / 空格", 11, Color("#dfc083b8"))
+			var key_tip := text_label("按 E / 空格", 11, Color("#edd7ac"))
 			key_tip.autowrap_mode = TextServer.AUTOWRAP_OFF
 			key_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			key_tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

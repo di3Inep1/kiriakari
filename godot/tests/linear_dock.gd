@@ -52,6 +52,8 @@ func run() -> void:
 	require(game.game_viewport.size == Vector2i(1280, 720) and map.get_viewport() == game.game_viewport
 		and is_equal_approx(explore_rect.size.aspect(), 16.0 / 9.0), "Independent native 1280x720 viewport is displayed at 16:9")
 	require(outside_scene(hud, hud.play_dock) and outside_scene(hud, hud.side_panel), "Desktop controls live in exterior grid cells")
+	require(hud.side_panel.get_theme_stylebox("panel") is GameHUD.InkSurface
+		and hud.play_dock.get_theme_stylebox("panel") is GameHUD.InkSurface, "The reading deck and location column share the painted paper")
 	require(not hud.phase.visible and hud.inspect.get_global_rect().end.y <= hud.play_dock.get_global_rect().end.y,
 		"The fixed deck fits its action and hides the linear phase button")
 	for btn in hud.utility_buttons:
@@ -59,6 +61,8 @@ func run() -> void:
 	await capture_grid("01-explore")
 	hud.set_desktop_mode(false)
 	await process_frame
+	for btn in hud.utility_buttons:
+		require(btn.alignment == HORIZONTAL_ALIGNMENT_LEFT, "Touch navigation shares one text margin: " + btn.text)
 	require(hud.scene_frame.get_rect().is_equal_approx(explore_rect) and hud.stick.visible
 		and hud.play_dock.get_global_rect().encloses(hud.stick.get_global_rect())
 		and not hud.stick.grab_rect().intersects(hud.scene_frame.get_global_rect()),
@@ -68,7 +72,13 @@ func run() -> void:
 	hud.panel("纱夜", true, false, false, game.character_portrait(7))
 	hud.paragraph("分你半个饭团。……墙上那张图，是你以前住的地方吧？")
 	hud.finish_typing()
-	hud.option("继续", func(): pass, false, hud.footer)
+	var next := hud.option("继续", func(): pass, false, hud.footer)
+	var normal := next.get_theme_stylebox("normal") as StyleBoxTexture
+	var pressed := next.get_theme_stylebox("pressed") as StyleBoxTexture
+	require(normal != null and pressed != null and normal.texture == GameHUD.SMOKED_BRONZE
+		and normal.modulate_color != pressed.modulate_color and next.get_theme_stylebox("focus") is StyleBoxFlat,
+		"The active reading key has a bronze surface, press feedback and an independent focus ring")
+	require(hud.utility_buttons[0].disabled, "Exploration actions appear inactive during dialogue")
 	await capture_grid("03-dialogue")
 	hud.panel("澪", true, false, false)
 	hud.paragraph("这是需要读完的长篇对话。".repeat(100))
@@ -98,7 +108,8 @@ func run() -> void:
 	await capture_grid("04-choices")
 	hud.close()
 	await process_frame
-	require(hud.scene_frame.get_rect().is_equal_approx(explore_rect), "Closing dialogue leaves the game frame unchanged")
+	require(hud.scene_frame.get_rect().is_equal_approx(explore_rect) and not hud.utility_buttons[0].disabled,
+		"Closing dialogue restores the exploration actions in the same frame")
 	# CGs must use the same grid as exploration and not expose gameplay input.
 	game.playing = true
 	var completed := [0]
