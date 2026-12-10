@@ -15,6 +15,7 @@ const CLIFF := "res://content/village-rock-terraces-64.png"
 const FRONTAGES := "res://content/village-frontages-64.png"
 const WELL := "res://content/village-stone-well-64.png"
 const WORKSHOP := "res://content/village-lantern-workshop-64.png"
+const CHARGER_FOCUS := Vector2(111,200)
 const SOUTHEAST_ROOM := "res://content/village-southeast-interior-64.png"
 const SOUTHEAST_PROPS := "res://content/village-southeast-furniture.png"
 const SHRINE_ART := "res://content/village-shrine-structures.png"
@@ -63,6 +64,12 @@ static func point(action: String, label: String, x: int, y: int, mark := "scener
 
 const SOUTH_BRIDGE := Vector2i(24,31)
 const EAST_BRIDGE := Vector2i(34,14)
+const SLOPE := "village-station-slope"
+const SLOPE_FOG := Vector2i(6,5)
+const SHRINE_FOG := Vector2i(8,3)
+const EAVES_FOCUS := Vector2(883,296)
+const SLOPE_VISTA := "res://content/station-slope-vista.png"
+const SLOPE_RAIL := "res://content/station-slope-handrail.png"
 
 static func fog_crossing(action: String) -> Dictionary:
 	var east := action == "go-archive"
@@ -84,6 +91,16 @@ static func extend_south_approach(lower: Dictionary) -> void:
 			lower.solids[y*width+x] = 1
 
 static func install(maps: Dictionary, zones: Dictionary) -> void:
+	maps[SLOPE] = station_slope()
+	zones[SLOPE] = {"name":"车站折坡","sub":"","spawn":[20,14],
+		"arrivalFrom":{"station":[6,2],"town":[20,14]}, "arrivalFacing":{"station":0,"town":3},
+		"objects":[point("go-station","上坡 · 雾灯站",6,1,"exit",1),
+			point("go-town","下坡 · 下街西口",20,15,"exit",1),
+			point("slope-rail","折坡的铁栏",13,6)]}
+	zones.station.arrivalFrom[SLOPE] = [23,18]
+	zones.station.arrivalFacing[SLOPE] = 3
+	zones.town.arrivalFrom[SLOPE] = [3,14]
+	zones.town.arrivalFacing[SLOPE] = 2
 	var lower: Dictionary = maps.town.duplicate(true)
 	lower.scenery = lower.scenery.filter(func(p): return p.id != "shrine-torii")
 	lower.props = lower.props.filter(func(p): return p.id != "se-rockslide-top" and not p.id.ends_with("-rockslide-mid"))
@@ -142,6 +159,10 @@ static func install(maps: Dictionary, zones: Dictionary) -> void:
 			"town-se-house":
 				fit_sprite(building,FRONTAGES,Rect2i(464,304,368,210),914,768)
 	maps.town.buildings = lower.buildings.duplicate(true)
+	for house: Dictionary in lower.buildings:
+		if house.id == "town-east-house":
+			fit_sprite(house,"res://content/east-eaves-veranda.png",Rect2i(0,0,512,282),892,332)
+			house.depth = 282 # Feet on the raised boards overlap the front wall.
 	for prop: Dictionary in maps.town.props:
 		if prop.id == "eave-crane":
 			prop.at[1] = 235
@@ -355,6 +376,50 @@ static func terrace(upper: bool, down: int, up: int) -> Dictionary:
 	Nature.terrace(m, upper)
 	return m
 
+static func station_slope() -> Dictionary:
+	var floor_cells := []
+	var gravel := []
+	var stairs := []
+	var cliff := []
+	var solids := []
+	var map := {"width":W,"height":H,"spawn":[20,14],"solids":solids,"gates":[],
+		"lights":[],"buildings":[],"scenery":[],"props":[],"water":[]}
+	for y in H:
+		for x in W:
+			floor_cells.append([x,y,0,x,y])
+			var landing := y >= 7 and y <= 9 and x >= 5 and x <= 21
+			var upper := y >= 1 and y <= 6 and absi(x-6) <= 1
+			var lower := y >= 10 and y <= 15 and absi(x-20) <= 1
+			solids.append(int(not (landing or upper or lower)))
+			if landing:
+				gravel.append([x,y,1,x-5,y-7])
+			if y in [5,6,10,11] and not (absi(x-(6 if y < 7 else 20)) <= 2):
+				cliff.append([x,y,3,x,7+y%2])
+	for y in range(7):
+		stair_row(stairs,6,y,LAST_TREAD if y == 6 else y%4,2)
+	for y in range(10,17):
+		stair_row(stairs,20,y,UPPER_APPROACH if y == 10 else (y-11)%4,2)
+	map.tilemap = detail([Nature.FLOOR,GRAVEL,GRANITE,CLIFF],[
+		{"name":"WoodlandFloor","z":-7,"cells":floor_cells},
+		{"name":"SlopePath","z":-5,"cells":gravel},{"name":"RockFace","z":-4,"cells":cliff},
+		{"name":"Granite","z":-3,"cells":stairs}])
+	for x in [280,376,472]:
+		map.scenery.append(Nature.sprite_data("iron-rail-%d"%x,"station-platform-fittings",Rect2i(0,320,192,58),Vector2(x+48,224),96))
+	map.scenery.append({"id":"village-lights","art":SLOPE_VISTA.get_file().get_basename(),"at":[253,-24],
+		"extent":[530,224],"depth":-1})
+	map.scenery.append({"id":"upper-handrail","art":SLOPE_RAIL.get_file().get_basename(),"at":[248,69],
+		"extent":[12,150],"depth":98})
+	for cell: Vector2i in [Vector2i(8,6),Vector2i(17,6),Vector2i(22,12)]:
+		art(map,"lamp-%d"%cell.x,"pl-town-lamp",cell.x,cell.y,22,58)
+		map.lights.append({"x":cell.x,"y":cell.y-.6,"power":.23,"radius":2.4})
+	for cell: Vector2i in [Vector2i(2,4),Vector2i(1,7),Vector2i(25,5),Vector2i(3,14),Vector2i(11,15)]:
+		art(map,"grove-%d"%cell.x,"pl-ext-cedar-tall" if cell.x%2 else "pl-ext-pine-twin",cell.x,cell.y,92,130)
+	Nature.retarget_plants(map)
+	Nature.plantings(map,[[Nature.Plant.FERN,136,213,50],[Nature.Plant.IVY,349,227,62],
+		[Nature.Plant.FLOWERS,462,208,60],[Nature.Plant.STONES,156,321,46],[Nature.Plant.IVY,260,326,62],
+		[Nature.Plant.FERN,514,325,38],[Nature.Plant.SHRUB,594,327,43],[Nature.Plant.STONES,722,360,52]])
+	return map
+
 static func stair_row(cells: Array, axis: int, row: int, atlas_row: int, source := 1) -> void:
 	# Columns 1–3 are treads. Outer columns are adjoining curb and earth.
 	for column in range(5):
@@ -402,6 +467,44 @@ static func replace_fixtures(room: Dictionary) -> void:
 				asset.variant_region = [128,272,108,88]
 			elif asset.id == "shrine-altar":
 				asset.variant_region = [304,304,160,82]
+
+static func dress_workshop_charger(view: Node, charging: bool) -> void:
+	# The old kettle sits behind the workbench. The phone rests on the adjoining stool.
+	view.add_art({"at":[77,151], "extent":[29,29], "region":[2,73,52,52], "depth":180}, "pl-rsw-2")
+	var outlet := Node2D.new()
+	outlet.name = "WorkshopCharger"
+	outlet.position = CHARGER_FOCUS
+	outlet.z_index = 446 # Just above the stool's surface, below anyone walking in front.
+	view.world.add_child(outlet)
+	outlet.draw.connect(func():
+		outlet.draw_line(Vector2(-2,3), Vector2(5,1), Color("#734d31"))
+		outlet.draw_polyline(PackedVector2Array([Vector2(-9,-7),Vector2(-15,-8),Vector2(-20,-16)]),Color("#5b4936"),1.0)
+		outlet.draw_rect(Rect2(-9,-8,7,4), Color("#433629"))
+		outlet.draw_rect(Rect2(-9,-8,7,3), Color("#c4ad83"))
+		outlet.draw_rect(Rect2(-8,-7,1,1), Color("#4b4135"))
+		outlet.draw_rect(Rect2(-5,-7,1,1), Color("#4b4135")))
+	var handset := Node2D.new()
+	handset.name = "Handset"
+	outlet.add_child(handset)
+	handset.visible = charging
+	handset.draw.connect(func():
+		handset.draw_polyline(PackedVector2Array([Vector2(-6,-6),Vector2(-9,-4),Vector2(-8,1),Vector2(-3,2)]),Color("#c1b8a8"),1.0))
+	var phone := Sprite2D.new()
+	phone.texture = preload("res://content/mio-room-phone.png")
+	phone.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	phone.scale = Vector2(.62,.48)
+	phone.rotation = -.18
+	phone.position = Vector2(1,0)
+	var resting := Color("#506261")
+	phone.modulate = resting
+	handset.add_child(phone)
+	handset.visibility_changed.connect(func():
+		if handset.is_visible_in_tree():
+			phone.modulate = Color("#b0ddd2")
+			if not view.reduced_motion:
+				var dim := phone.create_tween()
+				dim.tween_interval(.65)
+				dim.tween_property(phone, "modulate", resting, .4))
 
 static func detail(assets: Array, layers: Array) -> Dictionary:
 	var sources := []

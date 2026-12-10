@@ -134,7 +134,7 @@ static func complete_ritual(game: Node) -> void:
 static func slips(game: Node, feedback := "") -> void:
 	var hud: GameHUD = game.hud
 	hud.panel("东南小铺 · 核对交接联")
-	hud.paragraph("同一天有三张交接联。葵把存根压在柜台边，记起纸架上的半月水印和碟下那对细针。")
+	hud.paragraph("同一天有三张交接联。葵把神社带来的存根摊在灯下。拿哪张来拼？")
 	hud.illustration(SLIP_STUB, 140)
 	if not feedback.is_empty():
 		hud.paragraph(feedback, GameHUD.GOLD)
@@ -150,3 +150,4 @@ static func slips(game: Node, feedback := "") -> void:
 			game.talk([["", "两张薄纸对上了。沿着撕口读下去，收灯地点写的是「南巷西口，石墙外收灯」。"],
 				["葵", "是我拍到的那个墙角。要是陆问过路，收灯的人也许见过他。"],
 				["纱夜", "那我们一起去。到墙外就停，好吗？"]]))
+	hud.option("问问纱夜", func(): slips(game, "纱夜把灯挪近了些。「你看，透出半个月亮。再把边沿合起来，看两个针眼能不能一起对上。」"))

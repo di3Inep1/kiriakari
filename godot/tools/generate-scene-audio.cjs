@@ -100,3 +100,36 @@ for (let i = 0; i < tunnel.length; i++) {
   tunnel[i] = (1.5 * train[i] + Math.sin(tau * (66 * t - 2.0 * t * t)) * .07) * envelope;
 }
 save('train-tunnel', tunnel);
+
+// Tires and a low engine heard through Mio's closed upstairs window.
+const car = new Float32Array(Math.round(2.45 * rate));
+let noiseSeed = 314117;
+let tread = 0;
+let windowRumble = 0;
+let enginePhase = 0;
+for (let i = 0; i < car.length; i++) {
+  const t = i / rate;
+  const distance = (t - 0.95) / 0.42;
+  const proximity = 1 / (1 + distance * distance);
+  const edge = Math.min(1, t / 0.16, (car.length - 1 - i) / (0.38 * rate));
+  noiseSeed = (Math.imul(noiseSeed, 1664525) + 1013904223) >>> 0;
+  tread += (noiseSeed / 0x80000000 - 1 - tread) * (0.14 + 0.20 * proximity);
+  windowRumble += (tread - windowRumble) * 0.05;
+  enginePhase += tau * (82 - 12 * Math.tanh(distance)) / rate;
+  const motor = Math.sin(enginePhase) + 0.35 * Math.sin(2 * enginePhase);
+  car[i] = edge * proximity * (0.38 * tread + 0.43 * windowRumble + 0.075 * motor);
+}
+save('passing-car', car);
+
+// Two knuckles on the same wooden window frame, the second tap slightly softer.
+const windowKnocks = new Float32Array(Math.round(.58 * rate));
+for (const [onset, strength] of [[.02, .85], [.25, .65]]) {
+  for (let i = 0; i < .25 * rate; i++) {
+    const t = i / rate;
+    const attack = Math.min(1, t / .0015);
+    const body = .55 * Math.sin(tau * 295 * t) * Math.exp(-t * 37);
+    const click = .30 * Math.sin(tau * 1070 * t) * Math.exp(-t * 125);
+    windowKnocks[Math.round(onset * rate) + i] += strength * attack * (body + click);
+  }
+}
+save('window-knocks', windowKnocks);

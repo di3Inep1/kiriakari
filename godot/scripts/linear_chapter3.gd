@@ -9,6 +9,9 @@ const Inquiry := preload("res://scripts/linear_shrine_inquiry.gd")
 const ART := "res://content/investigation/"
 const ROUTE := ["town", "village-lane", "village-upper", "village-shrine"]
 const SOUTH := Vector2i(15,23)
+const DESCENT_START := Vector2i(20,5)
+const DESCENT_END := Vector2i(20,7)
+const SLEEVE_REACH := Vector2(19.25,5)
 const HALL_FOCUS := {"sh-altar":[256,104], "sh-scrolls":[126,161], "sh-miko-stand":[418,155]}
 
 static func start(game: Node) -> void:
@@ -66,8 +69,15 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 				objects.append(Terraces.fog_crossing(entry.action))
 			elif entry.action == "go-town-se-shop" and stage in ["ch3_shop","ch3_south"]:
 				objects.append(entry)
-			elif entry.action in ["well", "notice", "save-lantern", "go-station"]:
+			elif entry.action == "go-station":
+				var slope := entry.duplicate()
+				slope.merge({"action":"go-"+Terraces.SLOPE,"name":"上坡 · 车站方向"},true)
+				objects.append(slope)
+			elif entry.action in ["well", "notice", "save-lantern"]:
 				objects.append(entry)
+	elif id == Terraces.SLOPE:
+		for entry: Dictionary in zone.objects:
+			objects.append(game.linear_preview.slope_fog_object() if entry.action == "go-station" else entry)
 	elif id in ["village-lane", "village-upper"]:
 		for entry: Dictionary in zone.objects:
 			objects.append(entry)
@@ -111,7 +121,11 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 			actor.facing = 3
 		elif id == "town-se-shop":
 			actor.facing = 2 if action == "linear-mio" else (1 if action == "linear-soma" else 3)
-		elif action == "linear-miko" or id == "town" and stage in ["ch3_route","ch3_ascent","ch3_south","ch3_search"]:
+		elif id == "village-lane" and stage == "ch3_shop":
+			actor.facing = 2 if action == "linear-saya" else 3
+		elif id == "town" and stage in ["ch3_south","ch3_search","ch3_complete","ch3_interlude"]:
+			actor.facing = 3 if action == "linear-soma" else 1
+		elif action == "linear-miko" or id == "town" and stage in ["ch3_route","ch3_ascent"]:
 			actor.facing = 1
 		objects.append(actor)
 	result.objects = objects
@@ -120,6 +134,8 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 static func can_travel(rules: StoryRules, target: String) -> bool:
 	var stage: String = rules.state.linear_step
 	var origin: String = rules.state.zone
+	if target == Terraces.SLOPE or origin == Terraces.SLOPE:
+		return (target == "town" or origin == "town") and target != origin
 	if target == "shrine-hall" or origin == "shrine-hall":
 		return (target == "village-shrine" or origin == "village-shrine") and rules.flag("linearCh3HallOpen")
 	if target == "town-se-shop" or origin == "town-se-shop":
@@ -130,15 +146,50 @@ static func can_travel(rules: StoryRules, target: String) -> bool:
 
 static func after_travel(game: Node, previous: String) -> void:
 	var rules: StoryRules = game.rules
-	if rules.state.linear_step == "ch3_shop" and previous == "village-upper" and rules.state.zone == "village-lane" and not rules.flag("linearCh3DescentTalked"):
-		game.talk([
-			["纱夜", "下坡的石头有点滑……我老想着录像里那张突然被噪点糊住的脸，一眨眼人就从石径上没了。", "worried"],
-			["苍真", "她都特意让我们别分开了，下到街上以后谁都不要落单。", "worried"],
-			["澪", "嗯。葵，拉着我的袖口。"],
-			["葵", "……好。先去东南旧灯铺把存根对上，我不会乱跑。", "worried"],
-		], func():
-			rules.state.flags.linearCh3DescentTalked = true
-			game.save())
+	if rules.state.linear_step == "ch3_ascent" and previous == "village-upper" and rules.state.zone == "village-shrine" and not rules.flag("linearShrineMistLifted"):
+		rules.state.flags.linearShrineMistLifted = true
+		game.save()
+		game.talk([["葵","雾散了。从这儿能看见鸟居底下的石阶了。"],["纱夜","我和澪就是在这里喊的……当时连下一级都看不清。" if rules.flag("linearShrineFogHeard") else "嗯，最上面那一级也看得清。我们一起走。"]])
+
+static func descent(game: Node) -> void:
+	game.linear_preview.place_player(DESCENT_START, 1)
+	var beside := DESCENT_START + Vector2i.LEFT
+	game.map.walk_actor("linear-mio", [beside], 2, 0.0, true)
+	game.map.set_interaction_marks_visible(false)
+	game.map.set_cinematic_focus(true, MapView.feet(Vector2(19.4,6)), 1.33, true)
+	game.talk([
+		["纱夜", "底下这一级是斜的。我刚踩上去，脚滑了一下。", "worried"],
+		["澪", "葵，拉着我的袖口。"],
+		["葵", "嗯。你别松，我把手机收好。"],
+	], func(): walk_down_together(game), func(line: int):
+		if line == 1:
+			game.map.walk_actor("linear-mio", [beside, SLEEVE_REACH], 2, .18, game.instant_cinematics()))
+
+static func walk_down_together(game: Node) -> void:
+	var instant: bool = game.instant_cinematics()
+	game.in_cutscene = true
+	game.clear_input()
+	game.map.walk_actor("linear-mio", [SLEEVE_REACH, Vector2(SLEEVE_REACH.x, 7), DESCENT_END + Vector2i.LEFT],
+		2, game.MOVE_TIME * 2, instant)
+	if instant:
+		game.linear_preview.place_player(DESCENT_END, 0)
+	else:
+		var token: int = game.cutscene_token
+		game.facing = 0
+		game.rules.state.facing = 0
+		for row in range(DESCENT_START.y + 1, DESCENT_END.y + 1):
+			game.destination = Vector2i(DESCENT_END.x, row)
+			game.progress = 0.0
+			while game.progress >= 0 and game.cutscene_token == token and game.playing:
+				await game.get_tree().process_frame
+			if game.cutscene_token != token or not game.playing:
+				return
+	game.in_cutscene = false
+	game.rules.state.flags.linearCh3DescentTalked = true
+	game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, instant)
+	game.map.set_interaction_marks_visible(true)
+	game.update_focus()
+	game.save()
 
 static func travel(game: Node, target: String) -> bool:
 	var rules: StoryRules = game.rules
@@ -146,7 +197,10 @@ static func travel(game: Node, target: String) -> bool:
 		game.hud.show_notice(rules.objective())
 		return true
 	var landing := Vector2i(-1,-1)
-	if target == "town" and rules.state.zone == "village-lane":
+	if target == "village-lane" and rules.state.zone == "village-upper" and rules.state.linear_step == "ch3_shop" and not rules.flag("linearCh3DescentTalked"):
+		game.linear_preview.cut_to(target, func(): descent(game), DESCENT_START)
+		return true
+	elif target == "town" and rules.state.zone == "village-lane":
 		landing = Vector2i(18,3)
 	elif target == "village-shrine" and rules.state.zone == "shrine-hall":
 		landing = Vector2i(14,9)
@@ -158,13 +212,15 @@ static func interact(game: Node, action: String) -> bool:
 	var stage: String = rules.state.linear_step
 	if Inquiry.interact(game, action):
 		return true
+	if action == "slope-fog":
+		game.linear_preview.inspect_slope_fog()
+		return true
+	if action == "slope-rail":
+		game.note("坡灯还在，铁栏另一头却看不见了。")
+		return true
 	if action.begins_with("go-"):
-		if action == "go-station":
-			game.note("上山回车站的路仍没入白雾。谁也不敢单独走进去。")
-		elif action == "go-river":
-			game.note("桥头也被雾遮住了。看不见桥的另一端。")
-		elif action == "go-archive":
-			game.note("桥面没入浓雾。地图上的旧校在东岸，连对岸桥栏都看不清。")
+		if action in ["go-river","go-archive"]:
+			game.linear_preview.inspect_bridge_fog(action)
 		else:
 			travel(game, action.trim_prefix("go-"))
 		return true
@@ -661,14 +717,25 @@ static func south_lane(game: Node) -> void:
 	game.talk([
 		["", "原先堵住西侧南巷的石头不见了。青石板连到屋檐下，旁边的墙角还没有苔。"],
 		["葵", "真的是刚才那条巷子……我拍下来，对比一下。", "worried"],
-	], func(): compare_lane(game, func(): game.show_cg("linearAoiLastPromise", func():
+	], func(): compare_lane(game, func():
+		game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 1)
+		frame_wall(game)
+		game.show_cg("linearAoiLastPromise", func():
 			game.talk([
-					["葵", "陆……等找到你，你还欠我一张照片呢。", "worried"],
-					["葵", "我就站在外面拍，不进去。"],
-				["澪", "葵，退一点。石头上面有响声。", "startled"],
-				["", "手机屏幕里的画面猛地一斜。山壁传来一声沉闷的响动。"],
+				["葵", "陆……等找到你，你还欠我一张照片呢。", "worried"],
+				["澪", "我给你照着。就站在我旁边。"],
+				["", "两个人的鞋尖都停在街面上。葵举着手机，澪把灯往她手边送了送。"],
+				["纱夜", "你们听，墙那边……", "startled"],
+				["", "山壁闷响了一声。葵的手机猛地一斜。"],
 				["葵", "等一下——", "startled"],
-				], func(): incident(game)), true)))
+			], func(): incident(game)), true)))
+
+static func frame_wall(game: Node) -> void:
+	var center: Vector2 = game.map.ground_position(MapView.feet(Vector2(14.55,23)))
+	game.map.set_cinematic_focus(true, center, 1.44, true)
+	game.map.set_interaction_marks_visible(false)
+	game.hud.play.hide()
+	game.map.update_view(Vector2(game.from), game.facing, -1, game.rules, 0.0)
 
 static func incident(game: Node) -> void:
 	game.score.play_sfx("era", 1.5)
@@ -681,24 +748,33 @@ static func incident(game: Node) -> void:
 		game.rules.state.flags.linearCh3OpenSeen = true
 		game.rules.state.flags.linearCh3AoiMissing = true
 		game.linear_preview.advance("ch3_search", "present")
-		game.linear_preview.place_player(SOUTH, 1)
+		game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 1)
 		game.score.play_sfx("whisper", -3.0)
 		game.changed()
-		game.map.update_view(Vector2(game.from), game.facing, -1.0, game.rules, 0.0),
+		frame_wall(game),
 		func(): aftermath(game), .32)
 
 static func aftermath(game: Node) -> void:
 	if game.rules.flag("linearCh3Aftermath"):
 		return
+	frame_wall(game)
+	game.in_cutscene = true
+	game.clear_input()
+	game.wait_beat(1.4, func():
+		game.in_cutscene = false
+		call_for_aoi(game))
+
+static func call_for_aoi(game: Node) -> void:
 	game.talk([
-		["", "那声响动戛然而止。灯下又是长满青苔的落石。"],
 		["澪", "葵？", "startled"],
+		["", "澪的灯还举在原处。刚才并着的两双鞋，只剩下她自己的。"],
 		["纱夜", "刚刚她就站在前面……我没看见她进去！", "startled"],
 		["苍真", "葵！听得到吗？", "worried"],
 		["", "三个人停在石堆前，喊声没有得到回应。"],
 		["澪", "不要碰松动的石头。先看看能不能发现她留下的东西。", "worried"],
 	], func():
 		game.rules.state.flags.linearCh3Aftermath = true
+		game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics())
 		game.changed(game.rules.objective()))
 
 static func search_rubble(game: Node) -> void:
@@ -800,21 +876,24 @@ static func review_ema(game: Node, aged := false) -> void:
 
 static func end_card(game: Node) -> void:
 	var hud: GameHUD = game.hud
-	hud.panel("第三章 · 完", false, false)
+	var remembered: bool = game.rules.flag("linearCh3WindowMemory")
+	hud.panel("间章 · 完" if remembered else "第三章 · 完", false, false)
 	hud.on_back = game.show_home
-	var title := hud.text_label("未能兑现的约定", 26, GameHUD.GOLD)
+	var title := hud.text_label("隔窗两声" if remembered else "未能兑现的约定", 26, GameHUD.GOLD)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.custom_minimum_size.y = 90
 	hud.body.add_child(title)
-	var ending := hud.text_label("陆与葵仍未找到。\n\n下一章 · 旧校舍与苍真\n尚未开放", 16, GameHUD.IVORY)
+	var ending := hud.text_label("下一章 · 旧校舍与苍真\n尚未开放" if remembered else "陆与葵仍未找到。", 16, GameHUD.IVORY)
 	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.body.add_child(ending)
+	if not remembered:
+		hud.option("进入间章 · 隔窗两声", func(): game.linear_preview.Interlude.start_window(game)).grab_focus()
 	hud.option("回看手记", game.show_journal)
 	if game.rules.flag("linearCraneMemory"):
 		hud.option("重玩第三章", func():
 			hud.panel("重玩第三章", false, false)
 			hud.on_back = func(): end_card(game)
-			hud.paragraph("从四人在南巷碰头时开始。确认后将重新记录本章的调查进度，前两章和纸鹤间章的记录会保留。")
+			hud.paragraph("从四人在南巷碰头时开始。第三章及其后的间章进度将重新记录，前两章和纸鹤间章的记录会保留。")
 			hud.option("开始重玩", func():
 				for key: String in game.rules.state.flags.keys():
 					if key.begins_with("linearCh3"):

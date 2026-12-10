@@ -76,9 +76,14 @@ static func journal(game: Node) -> void:
 		entry(game, "检票后的票根", "澪 · 雾灯站 · " + ("07·16" if game.linear_preview.knows_festival_date() else "日期未明"), "莲剪掉了票根的右下角。", null, false,
 			func(): Investigation.ticket_document(game, true, "检票后，右下角留有缺口。", game.show_journal, "返回手记", true))
 	if rules.flag("linearTimetableRead") or rules.flag("linearFestivalNoticeRead") or rules.flag("linearWorkshopDate"):
-		entry(game, "灯见祭", "澪 · 雾灯町 · 07·16", "祭典在七月十六日。站务室里那张车票也是这一天。")
+		var festival := "祭典在七月十六日。站务室里那张车票也是这一天。"
+		if rules.flag("linearTimetableRead"):
+			festival += "站台上的临时班次只写了到站，返程一栏空着。"
+		entry(game, "灯见祭", "澪 · 雾灯町 · 07·16", festival)
 	if rules.flag("linearFirstRecording"):
 		entry(game, "涨水的井 · DV", "陆 · 下街 · 07·16", "井绳断了，附近没有桶。", FULL_WELL, true)
+	if rules.flag("linearEmptySocketSeen"):
+		entry(game, "炉边的小凳", "制灯铺", "陆把手机留在炉边充电。再回去看时，还是那张凳子，插座却空着。")
 	if rules.flag("linearPhotoTouched"):
 		entry(game, "坡顶的旧照片", "澪、纱夜 · 上街 · 日期未明", "澪指给纱夜看树后的红屋顶时，雨停了。", preload("res://content/cg-village-photo.png"))
 		if not game.linear_preview.date_uncertain():
@@ -95,6 +100,10 @@ static func journal(game: Node) -> void:
 	if rules.flag("linearCraneMemory"):
 		hud.paragraph("回忆 · 尚未核实的片段", GameHUD.GOLD)
 		entry(game, "纸鹤的愿望", "澪 · 东檐民居 · 童年片段", "想起两名出生相隔很短的姐妹在屋檐下折纸鹤，约定明年也一起折。回忆未标明具体日期或姓名。", preload("res://content/cg-crane-wish.png"))
+		if rules.flag("linearCh3WindowMemory"):
+			var memory := preload("res://scripts/linear_interlude.gd")
+			entry(game, "隔窗两声", "澪 · 东檐民居 · 童年片段", "上学前，姐妹俩隔窗敲了两下。妹妹等姐姐系好鞋带才背起书包。", memory.WINDOW, false,
+				func(): memory.window_memory(game, game.show_journal))
 	if rules.flag("linearCh3BlockedSeen"):
 		hud.paragraph("第三章 · 南巷与神社", GameHUD.GOLD)
 		entry(game, "南巷的落石", "葵 · 下街 · 现世", "西侧巷口被长苔的旧落石堵住。", null, false,

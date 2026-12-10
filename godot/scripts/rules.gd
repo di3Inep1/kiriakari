@@ -29,7 +29,8 @@ const ANSWERS := {
 	"station": [0, 7, 1, 6], "shrine": ["moon", "mountain", "river", "boat"],
 	"archive": [0, 1, 1, 0, 0, 1, 1, 0], "tower": [3, 1, 2]
 }
-const PARTS := {"town": 1, "shrine": 1, "shrine-hall": 1, "town-workshop": 1,
+const Terraces := preload("res://scripts/village_terraces.gd")
+const PARTS := {"town": 1, Terraces.SLOPE: 1, "shrine": 1, "shrine-hall": 1, "town-workshop": 1,
 	"town-east-home": 1, "town-sw-home": 1, "town-se-shop": 1,
 	"archive": 2, "school-corridor": 2, "school-classroom": 2, "school-infirmary": 2, "school-broadcast": 2,
 	"tower": 3, "tower-trail": 3, "river": 4}
@@ -64,13 +65,17 @@ const FOG_TARGETS := {
 	]
 }
 const FOG_SECONDS := {"riku": 50.0, "aoi": 38.0, "soma": 23.0}
-const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete", "interlude", "interlude_search", "interlude_complete", "ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south", "ch3_search", "ch3_complete"]
-const LINEAR_ZONES := ["prologue-school", "prologue-train", "station", "station-office", "station-shed", "town", "town-workshop", "village-lane", "village-upper", "village-shrine", "shrine-hall", "town-se-shop"]
+const LINEAR_STEPS := ["arrival", "station", "workshop", "bucket_search", "calendar", "search_riku", "dry_well", "ask_water", "river_water", "deliver", "film", "fog", "aftermath", "discovery", "complete", "interlude", "interlude_search", "interlude_complete", "ch3_route", "ch3_ascent", "ch3_confirm", "ch3_court", "ch3_hall", "ch3_warning", "ch3_share", "ch3_shop", "ch3_south", "ch3_search", "ch3_complete", "ch3_interlude"]
+const MioRoom := preload("res://scripts/mio_room.gd")
+const LINEAR_ZONES := ["prologue-school", MioRoom.ID, "prologue-train", "station", "station-office", "station-shed", Terraces.SLOPE, "town", "town-workshop", "village-lane", "village-upper", "village-shrine", "shrine-hall", "town-se-shop"]
 const RIKU_AT_WORKSHOP := Vector2i(5, 7)
 const MIO_AT_WORKSHOP := Vector2i(4, 4)
 const MIO_AT_SHUTTER := Vector2i(8, 10)
 const MIO_AT_WELL := Vector2i(15, 18)
 const MIO_AT_EAVES := Vector2i(26, 10)
+const SAYA_AT_CABINET := Vector2i(3, 5)
+const AOI_AT_WALL := Vector2i(14, 23)
+const MIO_AT_WALL := Vector2i(15, 23)
 
 var state := {}
 var maps: Dictionary
@@ -118,11 +123,15 @@ func controlled_actor() -> int:
 
 func linear_base_actor_visible(zone: String, action: String, era: String) -> bool:
 	match zone:
+		"prologue-train":
+			return not linear_staged_actors(zone).has(action)
 		"prologue-school":
 			return not flag("proAgreed")
 		"station":
 			if action == "ren":
 				return era == "0716"
+			if action == "st-saya" and saya_visited_office():
+				return false
 			return action != "st-saya-depart" and not flag("townReached")
 		"town":
 			if active_fog_hunt() == "riku":
@@ -130,19 +139,36 @@ func linear_base_actor_visible(zone: String, action: String, era: String) -> boo
 			return state.linear_step == "workshop" and not flag("linearWorkshopKnotReady") and action in ["town-riku", "town-saya", "town-aoi", "town-soma"]
 	return true
 
+func saya_visited_office() -> bool:
+	return flag("linearOfficeVisited") or flag("ticketFound")
+
+func workshop_phone_charging() -> bool:
+	return active_era() == "0716" and state.get("linear_step", "") in ["bucket_search", "search_riku", "calendar"]
+
 func linear_staged_actors(zone: String) -> Dictionary:
 	var stage: String = state.get("linear_step", "")
+	if zone == "station-office" and stage in ["arrival", "station"]:
+		return {"linear-saya": SAYA_AT_CABINET}
+	if zone == "station" and stage in ["arrival", "station"] and saya_visited_office() and not flag("townReached"):
+		return {"st-saya": Vector2i(7,8)}
+	if zone == "prologue-train":
+		return preload("res://scripts/night_train.gd").AFTER_ARRIVAL if flag("linearTrainArrived") else {"trn-riku":Vector2i(10,4)}
 	if stage.begins_with("ch3_"):
 		match zone:
 			"town":
-				if stage in ["ch3_search", "ch3_complete"]:
-					return {"linear-saya": Vector2i(15,22), "linear-soma": Vector2i(17,23)}
-				if stage in ["ch3_route", "ch3_ascent", "ch3_south"]:
+				if stage in ["ch3_south", "ch3_search", "ch3_complete", "ch3_interlude"]:
+					var witnesses := {"linear-saya": Vector2i(16,22), "linear-soma": Vector2i(16,24)}
+					if stage == "ch3_south":
+						witnesses["linear-mio"] = MIO_AT_WALL
+					return witnesses
+				if stage in ["ch3_route", "ch3_ascent"]:
 					return {"linear-mio": Vector2i(16,22), "linear-saya": Vector2i(15,22), "linear-soma": Vector2i(17,23)}
 				if stage == "ch3_shop":
 					return {"linear-mio": Vector2i(21,22), "linear-saya": Vector2i(25,23), "linear-soma": Vector2i(29,24)}
 				return {"linear-mio": Vector2i(17,10), "linear-saya": Vector2i(19,10), "linear-soma": Vector2i(20,11)}
 			"village-lane":
+				if stage == "ch3_shop":
+					return {"linear-mio": Vector2i(19,7), "linear-saya": Vector2i(18,7), "linear-soma": Vector2i(21,8)}
 				return {"linear-mio": Vector2i(7,9), "linear-saya": Vector2i(11,8), "linear-soma": Vector2i(17,9)}
 			"village-upper":
 				return {"linear-mio": Vector2i(10,8), "linear-saya": Vector2i(15,9), "linear-soma": Vector2i(18,8)}
@@ -163,6 +189,14 @@ func linear_staged_actors(zone: String) -> Dictionary:
 			"town-se-shop":
 				return {"linear-mio": Vector2i(3,7), "linear-saya": Vector2i(1,4), "linear-soma": Vector2i(7,5)}
 		return {}
+	if zone == Terraces.SLOPE:
+		if stage == "station":
+			return {"linear-aoi":Vector2i(8,7),"linear-riku":Vector2i(10,7),"linear-saya":Vector2i(6,8),"linear-soma":Vector2i(15,7)}
+		if stage == "aftermath":
+			var party := {"linear-aoi":Vector2i(7,6),"linear-saya":Vector2i(5,7)}
+			if not (flag("linearSlopeSearched") and flag("linearShutterSearched")):
+				party["linear-soma"] = Vector2i(8,8)
+			return party
 	if stage == "film" and flag("linearPhotoTouched"):
 		if zone == "town":
 			return {"linear-mio":Vector2i(8,10),"linear-saya":Vector2i(6,10)}
@@ -180,7 +214,7 @@ func linear_staged_actors(zone: String) -> Dictionary:
 	if zone == "town":
 		if stage == "interlude_search":
 			return {"linear-soma": Vector2i(25,10), "linear-aoi": Vector2i(14,18)}
-		if stage == "aftermath" and flag("linearShutterSearched"):
+		if stage == "aftermath" and flag("linearShutterSearched") and flag("linearSlopeSearched"):
 			return {"linear-soma": Vector2i(6,10)}
 		if stage in ["discovery", "complete"]:
 			# Old saves used Aoi as the controlled actor at these same locations.
@@ -226,12 +260,21 @@ func pickup(key: String) -> void:
 	state.flags[key] = true
 	add_item(PICKUPS[key])
 
+func shrine_stairs_sealed() -> bool:
+	return linear_active() and not str(state.linear_step).begins_with("ch3_")
+
+func station_slope_sealed() -> bool:
+	return linear_active() and (state.linear_step in ["aftermath","discovery","complete","interlude","interlude_search","interlude_complete"]
+		or str(state.linear_step).begins_with("ch3_"))
+
 func can_visit(zone: String) -> bool:
-	if zone.begins_with("village-") and not linear_active():
+	if (zone.begins_with("village-") or zone == MioRoom.ID) and not linear_active():
 		return false
 	if linear_active() and zone in ["shrine-hall", "town-se-shop"] and not str(state.linear_step).begins_with("ch3_"):
 		return false
 	if linear_active() and zone not in LINEAR_ZONES:
+		return false
+	if zone == "village-shrine" and shrine_stairs_sealed():
 		return false
 	return maps.has(zone) and state.solved.size() >= PARTS.get(zone, 0)
 
@@ -243,6 +286,13 @@ func is_open(zone: String, tile: Vector2i, phase_override := "", era_override :=
 	var map := layout(zone)
 	var width := int(map.width)
 	if tile.x < 0 or tile.y < 0 or tile.x >= width or tile.y >= int(map.height):
+		return false
+	if linear_active() and zone == "prologue-train":
+		var train := preload("res://scripts/night_train.gd")
+		if tile == train.COMMUTERS[train.Pose.EAR_STRAP].tile and not train.on_fog_line(state.flags):
+			return false
+	if (zone == Terraces.SLOPE and station_slope_sealed() and tile.y <= Terraces.SLOPE_FOG.y
+		or zone == "village-upper" and shrine_stairs_sealed() and tile.y <= Terraces.SHRINE_FOG.y):
 		return false
 	# During the search, everyone stays on the street side of the western lane.
 	if zone == "town" and str(state.get("linear_step", "")).begins_with("ch3_") and tile.x == 13 and tile.y in [23,24]:
@@ -636,13 +686,21 @@ func objective() -> String:
 	if linear_active():
 		match state.linear_step:
 			"arrival":
+				if state.zone == MioRoom.ID:
+					if flag("linearRoomPacked"):
+						return "从房门出去，去始发站台找纱夜。"
+					if flag("linearRoomTextRead"):
+						return "收拾床脚的书包，准备出门。"
+					return "窗下的手机亮了。去书桌看看纱夜的短信。"
 				if state.zone == "station-office":
 					return "看看售票台上有没有返程车次。"
 				if state.zone in ["station", "station-office", "station-shed"]:
 					return "站台上没有人。去西边亮着灯的站务室看看。"
 			"station":
 				if flag("ticketPunched"):
-					return "通过南侧检票闸门，从石阶下到下街。"
+					if state.zone == "station" and not flag("linearTimetableRead"):
+						return "下坡前，和纱夜看看站台时刻表上明早的返程。"
+					return "沿折坡的灯下山，去下街找人问路。" if state.zone == Terraces.SLOPE else "过南侧检票闸门，沿石阶去车站折坡。"
 				if flag("matchesFound") and not flag("lantern"):
 					return "在背包里用防潮火柴点亮引灯。"
 				if flag("lampFound") and not flag("lantern"):
@@ -671,11 +729,13 @@ func objective() -> String:
 			"deliver": return "陆 · 把河水送回制灯铺。"
 			"film": return "陆 · 回井边，用 DV 拍下干涸的井。"
 			"aftermath":
-				if flag("linearWellSearched"):
-					return "澪 · 井边没人应。去制灯铺看看陆有没有回去拿手机。"
-				if flag("linearShutterSearched"):
-					return "澪 · 苍真守着制灯铺。去街南的井边找陆。"
-				return "澪 · 找陆。他去井边拍录像，手机还留在制灯铺。"
+				if state.zone == Terraces.SLOPE:
+					return "澪 · 回下街继续找陆。" if flag("linearSlopeSearched") else "澪 · 沿铁栏走到坡灯旁，看看能不能回车站。"
+				var places := PackedStringArray()
+				if not flag("linearWellSearched"): places.append("石井")
+				if not flag("linearShutterSearched"): places.append("制灯铺")
+				if not flag("linearSlopeSearched"): places.append("西口的车站折坡")
+				return "澪 · 去%s找陆。" % "、".join(places) if not places.is_empty() else "澪 · 和葵一起回井边。"
 			"discovery": return "澪 · 去井边给葵照明，一起查看石栏。"
 			"complete": return "已找到陆的挂饰。第二章结束，可进入间章。"
 			"interlude": return "间章 · 纸鹤的愿望"
@@ -690,13 +750,14 @@ func objective() -> String:
 			"ch3_share": return "葵 · 回到苍真身边，给同伴看手机记录。"
 			"ch3_south": return "葵 · 带上交接联，回南巷西口，在街上对照两次拍下的石路。"
 			"ch3_search": return "澪 · 查看南巷落石，寻找葵的踪迹。"
-			"ch3_complete": return "第三章结束。下一站：旧校书库。"
+			"ch3_interlude": return "间章 · 隔窗两声"
+			"ch3_complete": return "下一站：旧校书库。" if flag("linearCh3WindowMemory") else "第三章结束，可进入间章《隔窗两声》。"
 	if state.zone == "town" and flag("waterDrawn") and not flag("rikuMissing") and "town-save-lantern" not in state.seen:
 		return "陆还在井边。井东边亮着一盏存档灯。"
 	if state.zone == "prologue-school":
 		if flag("proAgreed"):
 			if linear_active():
-				return "纱夜在楼下等你。从右下方的教室门出去，今晚搭末班车。"
+				return "纱夜在楼下等你。从右下的教室门出去，先回家收拾书包。"
 			return "已和同学们约好夜探雾灯町。从右下教室门出发前往车站吧。"
 		var remaining := classmates_to_talk_to()
 		if remaining.is_empty():
@@ -705,7 +766,9 @@ func objective() -> String:
 	if state.zone == "prologue-train":
 		if linear_active():
 			if flag("linearTrainArrived"):
-				return "雾灯站到了。从车厢中间的门下车。"
+				return "雾灯站到了。从刚才上车的那扇门下车。"
+			if not preload("res://scripts/night_train.gd").on_fog_line(state.flags):
+				return "车还在市区。看看窗外，或找同伴说说话。"
 			var waiting := preload("res://scripts/night_train.gd").remaining(state.flags)
 			return "列车正在减速。" if waiting.is_empty() else "看看车窗，或和同伴聊聊「茧」。"
 		return "末班电车正驶入山间浓雾。和车厢里的伙伴聊聊，或走向车门准备下车。"
@@ -819,6 +882,10 @@ func restore(raw: Variant) -> bool:
 		state.facing = 3
 	elif state.get("linear_step", "") == "ch3_south" and not flag("linearCh3DeliveryMatched"):
 		state.linear_step = "ch3_shop"
+	if shrine_stairs_sealed() and (state.zone == "village-shrine" or (state.zone == "village-upper" and cell(state.player).y <= Terraces.SHRINE_FOG.y)):
+		state.zone = "village-upper"
+		state.player = [8,4]
+		state.facing = 0
 	if not can_visit(state.zone):
 		state.zone = "station"
 	if in_fog_hunt():
@@ -858,6 +925,8 @@ func restore(raw: Variant) -> bool:
 	var tile := cell(state.player)
 	if not is_open(state.zone, tile):
 		state.player = maps[state.zone].spawn.duplicate()
+		if linear_active() and state.zone == "prologue-train" and is_open(state.zone,Vector2i(tile.x,5)):
+			state.player = [tile.x,5]
 	else:
 		state.player = [tile.x, tile.y]
 	if not can_end(state.ending):

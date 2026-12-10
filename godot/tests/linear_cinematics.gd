@@ -306,8 +306,168 @@ func saya_intro() -> void:
 		"Saya's CG fades back to classroom exploration"):
 		return
 	game.linear_preview.interact("pro-saya")
-	require(not game.hud.panel_open and not game.in_cutscene and rules.flag("proTalkedSaya")
-		and rules.state.seen.count("cg-prologueSaya") == 1, "Saya's first encounter is not replayed on repeated interaction")
+	require(game.hud.dialog and game.active_dialogue[0][0] == "纱夜" and not closeup_visible()
+		and rules.flag("proTalkedSaya") and rules.state.seen.count("cg-prologueSaya") == 1,
+		"Saya gives her short repeat response without replaying the first encounter")
+	await drain_dialogue()
+
+func memory_face_pixels(picture: TextureRect) -> PackedByteArray:
+	var frame := root.get_texture().get_image()
+	var scene := picture.get_global_rect()
+	var scale_to_frame := Vector2(frame.get_size()) / root.get_visible_rect().size
+	var cheek := Vector2i((scene.position + scene.size * Vector2(0.73,0.27)) * scale_to_frame)
+	return frame.get_region(Rect2i(cheek - Vector2i(20,14), Vector2i(40,28))).get_data()
+
+func check_memory_motion(frozen: bool) -> void:
+	var picture: TextureRect = game.hud.closeup_picture
+	var effect := picture.material as ShaderMaterial
+	if not require(effect != null and effect.shader == StoryRules.MioRoom.MEMORY_SHADER
+		and effect.get_shader_parameter("still") == frozen, "The memory uses the selected motion setting"):
+		return
+	if not await wait_for(func(): return picture.modulate.a >= 0.999, "The memory is readable"):
+		return
+	await RenderingServer.frame_post_draw
+	var first := memory_face_pixels(picture)
+	await create_timer(0.42).timeout
+	await RenderingServer.frame_post_draw
+	require((first == memory_face_pixels(picture)) == frozen,
+		"Reduced motion freezes the face pixels" if frozen else "The mosaic visibly displaces pixels inside the face")
+
+func capture_memory_clip() -> void:
+	if "--capture-room-memory" not in OS.get_cmdline_user_args():
+		return
+	var folder := ProjectSettings.globalize_path("res://.godot/qa-mio-memory")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var start := Time.get_ticks_msec()
+	for index in 36:
+		while Time.get_ticks_msec() < start + index * 80:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		if not require(root.get_texture().get_image().save_jpg(folder.path_join("frame-%02d.jpg" % index), 0.97) == OK,
+			"Captured memory frame %d" % index):
+			return
+
+func enter_mio_room() -> void:
+	fixture("arrival","prologue-school","present",{"proAgreed":true})
+	game.actions.leave_classroom()
+	if not await wait_for(func(): return (is_instance_valid(game.viewpoint_cover)
+		and game.viewpoint_cover.get_node("Intertitle").is_visible_in_tree()), "The school exit displays the room intertitle"):
+		return
+	var cover: ColorRect = game.viewpoint_cover
+	var title: Label = cover.get_node("Intertitle")
+	require(cover.color == Color.BLACK and cover.get_global_rect().is_equal_approx(game.get_viewport_rect())
+		and cover.get_child_count() == 1 and title.get_theme_color("font_color") == Color.WHITE
+		and title.text == "当晚　22:40\n澪的房间", "The entire frame contains only the white time and place on black")
+	await capture_investigation("mio-room-title")
+	if not await wait_for(func(): return rules.state.zone == StoryRules.MioRoom.ID and game.hud.dialog and not game.in_cutscene,
+		"The title resolves into the apartment before the phone rings"):
+		return
+	await drain_dialogue()
+	await capture_investigation("mio-room")
+	game.linear_preview.place_player(Vector2i(6,2),2)
+	game.update_focus()
+	game.on_action("inspect")
+	if not await continue_to_line("一个人住的头一晚"):
+		return
+	game.hud.finish_typing()
+	await capture_investigation("mio-room-rabbit")
+	await drain_dialogue()
+	var prop_visible := func(path: String):
+		return game.map.world.get_children().any(func(n): return n is Sprite2D and n.texture != null and n.texture.resource_path == path)
+	require(prop_visible.call(StoryRules.MioRoom.PHONE) and prop_visible.call(StoryRules.MioRoom.BAG)
+		and not game.map.is_outdoor, "The phone and satchel are drawn in the quiet apartment")
+	game.linear_preview.place_player(Vector2i(3,4),3)
+	game.update_focus()
+	var brackets: Sprite2D = game.map.focus_frame
+	var visual_center: Vector2 = brackets.position + brackets.texture.get_size() * 0.5 + game.map.focus_ring.position
+	require(visual_center.is_equal_approx(Vector2(110,82)), "The visible corners frame the phone on the desktop")
+	await capture_investigation("mio-room-phone-focus")
+	game.on_action("inspect")
+	require(game.hud.dialog and game.active_dialogue[0][0] == "纱夜 · 短信", "Facing the desk reads the incoming message")
+	require(not game.map.focus_ring.visible and is_zero_approx(game.map.markers["room-phone"].modulate.a), "The investigation prompt clears while Mio texts")
+	game.hud.finish_typing()
+	await capture_investigation("mio-room-sms")
+	await drain_dialogue()
+	require(not prop_visible.call(StoryRules.MioRoom.PHONE) and prop_visible.call(StoryRules.MioRoom.BAG),
+		"Reading pockets the phone while the satchel stays on the bed")
+	game.linear_preview.place_player(Vector2i(7,5),3)
+	game.update_focus()
+	game.on_action("inspect")
+	if not await continue_to_line("一截白袖"):
+		return
+	require(shows_still("mio-room-cord.png"), "The cord memory occupies one dialogue beat")
+	game.hud.finish_typing()
+	await check_memory_motion(false)
+	await capture_investigation("mio-room-memory")
+	await capture_memory_clip()
+	game.score.set_sfx_enabled(true)
+	if not await continue_to_line("楼下有辆车"):
+		return
+	require(game.score.sfx_pool.any(func(voice: AudioStreamPlayer):
+		return voice.playing and voice.stream.resource_path == "res://content/passing-car.wav"), "A passing car sounds as the bedroom returns")
+	game.score.set_sfx_enabled(false)
+	require(not is_instance_valid(game.hud.closeup_picture), "The apartment returns when Mio hears the car downstairs")
+	await drain_dialogue()
+	require(not prop_visible.call(StoryRules.MioRoom.BAG) and rules.flag("linearRoomPacked")
+		and saved_state().get("flags",{}).get("linearRoomPacked",false), "The packed satchel and its checkpoint agree")
+
+func boarding_platform() -> void:
+	await enter_mio_room()
+	if failed:
+		return
+	game.linear_preview.place_player(Vector2i(4,5),0)
+	game.update_focus()
+	game.on_action("inspect")
+	if not await wait_for(func():
+		if not is_instance_valid(game.map.railway):
+			return false
+		var wave: AtlasTexture = game.map.railway.people[3].texture
+		return wave.atlas == NightTrain.PASSENGERS and game.map.railway.people[4].position.x > 640,
+		"Saya waves while Mio walks in from the right"):
+		return
+	require(game.map.railway.commuters.size() == 3 and not game.hud.play_dock.visible,
+		"The other passengers wait nearby and the bedroom departure control clears")
+	await capture_investigation("departure-greeting")
+	if not await wait_for(func(): return is_instance_valid(game.map.railway) and game.map.railway.train.position.x > -440.0,
+		"The origin train approaches the five waiting passengers"):
+		return
+	require(rules.state.zone == StoryRules.MioRoom.ID and saved_state().get("zone","") == StoryRules.MioRoom.ID
+		and game.map.current_zone_id == "departure-platform"
+		and game.map.world.has_node("TileLayer_DepartureApron") and game.map.railway.people.size() == 5,
+		"The origin set preserves the packed apartment checkpoint until boarding")
+	var city: Array = game.map.world.get_children().filter(func(node: Node):
+		return node is Sprite2D and node.texture and node.texture.resource_path == "res://content/departure-skyline.png")
+	require(city.size() == 1 and is_equal_approx(city[0].scale.x, city[0].scale.y),
+		"The city backdrop retains its painted proportions in the live scene")
+	await capture_investigation("departure-platform")
+	if not await wait_for(func(): return is_instance_valid(game.map.railway) and float(game.map.railway.doors.get_shader_parameter("opening")) >= .98,
+		"The train stops and opens the physical door before the first passenger boards"):
+		return
+	await capture_investigation("departure-door")
+	if not await wait_for(func(): return (is_instance_valid(game.map.railway) and game.map.railway.people[1].visible
+		and game.map.railway.people[1].position.y < game.map.railway.sill.y - 10.0),
+		"The passengers cross the open sill in order"):
+		return
+	await capture_investigation("departure-boarding")
+	if not await wait_for(func(): return rules.state.zone == "prologue-train" and game.hud.dialog and not game.in_cutscene,
+		"All five passengers board before control transfers to the carriage"):
+		return
+	require(game.from == NightTrain.BOARDING_TILE and game.facing == 2, "Mio enters beside the middle door facing along the aisle")
+	await drain_dialogue()
+
+func slope_and_shrine() -> void:
+	for stage in ["station","aftermath","search_riku","ch3_ascent"]:
+		var shrine: bool = stage in ["search_riku","ch3_ascent"]
+		var zone: String = "village-upper" if shrine else StoryRules.Terraces.SLOPE
+		fixture(stage,zone,"present" if stage in ["aftermath","ch3_ascent"] else "0716",{"lantern":true,"ticketPunched":true})
+		var tile := Vector2i(8,4) if shrine else Vector2i(6,6)
+		game.linear_preview.place_player(tile,3)
+		game.changed()
+		game.map.update_view(Vector2(tile),3,-1.0,rules,1.0)
+		var sealed: bool = stage in ["search_riku","aftermath"]
+		require(game.map.bridge_mist.size() == int(sealed), "Fog state matches the walkable route in " + stage)
+		require(rules.is_open(zone,tile + Vector2i.UP) != sealed, "The first stair above the landing follows the visible fog")
+		await capture_investigation(("shrine-" if shrine else "slope-") + ("mist" if sealed else "open"))
 
 func train_arrival() -> void:
 	fixture("arrival", "prologue-train", "present", {"proAgreed": true})
@@ -317,9 +477,53 @@ func train_arrival() -> void:
 	game.linear_preview.interact("go-station-from-train")
 	if not require(rules.state.zone == "prologue-train" and not rules.flag("linearTrainArrived"), "The door cannot leave before arrival"):
 		return
-	game.linear_preview.interact("trn-aoi")
-	if not require(game.hud.dialog and game.active_dialogue[0][0] == "澪", "Approaching Aoi starts the group conversation"):
+	game.linear_preview.place_player(Vector2i(12,5),3)
+	game.update_focus()
+	require(game.focused.get("action", "") == "trn-laptop", "The developer's seat is reachable from the aisle")
+	require((game.map.focus_ring.position + game.map.focus_glow.position).is_equal_approx(Vector2(400,108)),
+		"The aisle prompt frames the computer on the seat")
+	require(game.map.carriage_air.material.get_shader_parameter("city_segment"), "City apartments pass behind the carriage windows")
+	var riders: Node2D = game.map.city_riders
+	if not await wait_for(func(): return riders.riders[NightTrain.Pose.PAPER_READ].texture == riders.gestures[NightTrain.Pose.PAPER_READ][1],
+		"The newspaper reader turns a page while the other riders keep their own time"):
 		return
+	require(riders.riders[NightTrain.Pose.CODER].texture == riders.gestures[NightTrain.Pose.CODER][0],
+		"The coder does not move in unison with the reader")
+	game.hud.show_notice("")
+	await capture_investigation("carriage-city")
+	game.on_action("inspect")
+	if not await continue_to_line("就改了一行"):
+		return
+	require(not game.map.focus_ring.visible, "The cameo is unobstructed during the optional conversation")
+	game.hud.finish_typing()
+	await capture_investigation("carriage-developer")
+	await drain_dialogue()
+	game.linear_preview.interact("trn-window")
+	await drain_dialogue()
+	if not await wait_for(func(): return (is_instance_valid(riders) and riders.leaving
+		and game.map.world.get_node("NearDoorLeft").position.x < 220.0
+		and riders.riders[NightTrain.Pose.EAR_STRAP].position.y > 202.0),
+		"The strap rider walks out through the open near-side doors before the coder"):
+		return
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	require(not saved_state().flags.get("linearTrainFogLine",false), "An interrupted unloading saves the occupied carriage")
+	await capture_investigation("carriage-last-stop")
+	if not await wait_for(func(): return rules.flag("linearTrainFogLine") and game.hud.dialog and not game.in_cutscene,
+		"The last city stop leads into the empty fog-line carriage"):
+		return
+	await drain_dialogue()
+	require(not game.map.world.has_node("CityPassengers") and not rules.flag("linearTrainArrived")
+		and not game.map.carriage_air.material.get_shader_parameter("city_segment"), "The seats empty and the city falls away before arrival")
+	await capture_investigation("carriage-fog-line")
+	game.linear_preview.interact("trn-aoi")
+	if not await wait_for(func(): return game.hud.dialog and game.active_dialogue[0][0] == "澪",
+		"Approaching Aoi starts the group conversation"):
+		return
+	require(is_instance_valid(game.map.train_party) and game.map.train_party.get_child_count() == 5
+		and not game.map.hero.visible and not game.map.actors["trn-aoi"].sprite.visible,
+		"Three friends sit under the windows and two face them across the aisle before the CG")
+	game.hud.finish_typing()
+	await capture_investigation("carriage-seated")
 	var dialogue_deadline := Time.get_ticks_msec() + TIMEOUT_MS
 	while game.hud.dialog and game.dialogue_at < 16 and Time.get_ticks_msec() < dialogue_deadline:
 		await process_frame
@@ -366,10 +570,15 @@ func train_arrival() -> void:
 		return
 	require(rules.flag("linearTrainArrived") and "cg-prologueTrain" in rules.state.seen,
 		"The announcement commits the arrival flag and CG")
+	if not await wait_for(func(): return game.hud.overlay.modulate.a > .99, "The train CG is fully revealed"):
+		return
+	await capture_investigation("carriage-cg")
 	if not press("继续"):
 		return
 	if not await wait_for(func(): return not game.hud.panel_open and not game.in_cutscene, "Arrival CG fades back to exploration"):
 		return
+	require(game.from == Vector2i(11,4) and game.map.actors["trn-saya"].anchor == MapView.feet(Vector2(12,4))
+		and not game.map.cam_override_active,"Mio and Saya stand up beside the same window bench after the close-up")
 	if not resume_preview():
 		return
 	await process_frame
@@ -377,6 +586,55 @@ func train_arrival() -> void:
 		and not game.in_cutscene and game.score.train_muffled
 		and is_equal_approx(float(game.map.carriage_air.material.get_shader_parameter("arrival")), 1.0),
 		"Resuming the arrived train keeps its atmosphere without replaying the announcement")
+	game.linear_preview.interact("go-station-from-train")
+	if not await wait_for(func(): return is_instance_valid(game.map.railway) and game.map.railway.people[1].modulate.a > .85 and game.map.railway.people[1].visible,
+		"The arrived save opens the same door and the party steps onto the station"):
+		return
+	require(game.in_cutscene and not game.map.hero.visible and not game.map.actors["st-aoi"].sprite.visible,
+		"Only the disembarking cast is visible at the door")
+	await capture_investigation("station-disembark")
+	if not await wait_for(func(): return not is_instance_valid(game.map.railway) and game.hud.dialog and not game.in_cutscene,
+		"The train clears the platform before Riku comments on its silent departure"):
+		return
+	await drain_dialogue()
+	require(game.map.hero.visible and game.map.actors["st-aoi"].sprite.visible and not game.map.cam_override_active
+		and game.from == Vector2i(17,10), "Control returns at the destination with the party and station office accessible")
+	await capture_investigation("station-control")
+
+func reduced_railway() -> void:
+	fixture("arrival","prologue-school","present",{"proAgreed":true})
+	game.on_action("pause")
+	if not press("动画与光雾 · 正常") or not press("回到游戏"):
+		return
+	game.actions.leave_classroom()
+	if not await wait_for(func(): return rules.state.zone == StoryRules.MioRoom.ID and game.hud.dialog and not game.in_cutscene,
+		"Reduced motion still takes Mio home through the static time card"):
+		return
+	await drain_dialogue()
+	game.linear_preview.interact("room-phone")
+	require(game.hud.reduced_motion and not game.hud.typing, "Changing the pause-menu preference immediately makes the SMS static")
+	await drain_dialogue()
+	game.linear_preview.interact("room-bag")
+	await continue_to_line("一截白袖")
+	require(shows_still("mio-room-cord.png"), "Reduced motion keeps the memory readable")
+	await check_memory_motion(true)
+	await capture_investigation("mio-room-memory-still")
+	await drain_dialogue()
+	game.linear_preview.interact("go-prologue-train")
+	require(game.in_cutscene and game.map.current_zone_id == "departure-platform" and game.hud.dialog
+		and "23:18" in game.active_dialogue[0][0] and not game.hud.typing, "Reduced motion shows the meeting and time on the still platform")
+	await capture_investigation("departure-still")
+	game.on_action("inspect")
+	require(game.from == NightTrain.BOARDING_TILE and rules.state.zone == "prologue-train" and game.hud.dialog
+		and not game.in_cutscene and not is_instance_valid(game.map.railway), "Continuing the still boards at the same carriage doorway")
+	fixture("arrival","prologue-train","present",{"proAgreed":true,"linearTrainArrived":true})
+	game.linear_preview.interact("go-station-from-train")
+	require(rules.state.zone == "station" and game.from == Vector2i(17,10) and game.map.hero.visible
+		and game.hud.dialog and not is_instance_valid(game.map.railway), "Reduced motion reaches the playable platform and arrival conversation immediately")
+	await drain_dialogue()
+	game.on_action("pause")
+	if not press("动画与光雾 · 静稳") or not press("回到游戏"):
+		return
 
 func dv_playback() -> void:
 	fixture("dry_well", "town", "0715", {"prologueDone": true, "townReached": true,
@@ -394,6 +652,9 @@ func dv_playback() -> void:
 	if not require(tapes.size() == 1 and not (tapes[0] as AudioStreamPlayer).playing, "DV tape starts paused"):
 		return
 	var tape := tapes[0] as AudioStreamPlayer
+	# Start with a rendered, idle viewer; loading the video can take an entire frame.
+	await RenderingServer.frame_post_draw
+	await process_frame
 	var started := Time.get_ticks_msec()
 	if not press("播放"):
 		return
@@ -481,9 +742,9 @@ func bridge_stills() -> void:
 	await capture_investigation("bridge-shoeprint")
 	require(shows_still("bridge-footprints-0715-end.png") and not rules.flag("linearBridgeChecked"),
 		"Stepping back reveals the aligned footprint before the clue is committed")
-	if not await continue_to_line("……他俩没走到这儿"):
+	if not await continue_to_line("……是我刚踩的"):
 		return
-	require(shows_still("bridge-footprints-0715-end.png"), "The print remains visible for Riku's question")
+	require(shows_still("bridge-footprints-0715-end.png"), "The print remains visible as Riku recognizes his own footprint")
 	if not await drain_dialogue():
 		return
 	require(rules.flag("linearBridgeChecked") and not is_instance_valid(game.hud.closeup_picture),
@@ -496,6 +757,8 @@ func crane_interlude() -> void:
 		and game.map.actors.is_empty() and game.from == StoryRules.MIO_AT_EAVES and game.hud.area.text == "童年",
 		"Only the two childhood actors appear beneath the eave"):
 		return
+	var eaves_camera: Vector2 = game.map.camera.position
+	game.hud.finish_typing()
 	await capture_investigation("twins-map-fold")
 	if not await continue_to_line("给我看看"):
 		return
@@ -504,7 +767,10 @@ func crane_interlude() -> void:
 	await capture_investigation("twins-map-lift")
 	if not await continue_to_line("女孩低下头") or not require(shows_still("cg-crane-wish-start.png"), "The twins' exchange leads into the folding CG"):
 		return
+	if not await wait_for(func(): return game.hud.overlay.modulate.a >= .999, "The folding illustration finishes fading in"):
+		return
 	game.hud.finish_typing()
+	await capture_investigation("crane-folding")
 	var key := InputEventKey.new()
 	key.physical_keycode = KEY_SPACE
 	key.pressed = true
@@ -530,6 +796,8 @@ func crane_interlude() -> void:
 		or not require(rules.active_era() == "present" and "葵一个人跑了" in game.active_dialogue[0][1],
 			"Saya tells Mio that Aoi ran off"):
 		return
+	require(game.map.camera.position == eaves_camera, "The childhood and present veranda match at identical screen coordinates")
+	game.hud.finish_typing()
 	await capture_investigation("eaves-saya")
 	if not resume_preview() or not require(game.hud.dialog and "葵一个人跑了" in game.active_dialogue[0][1], "A save during Saya's call repeats the lead"):
 		return
@@ -659,6 +927,116 @@ func sharing_aoi_recording() -> void:
 		return
 	require(rules.state.linear_step == "ch3_shop" and not rules.flag("linearCh3DeliveryMatched"), "Reading the recording leaves the shop inquiry pending")
 
+func chapter_blocking() -> void:
+	fixture("arrival", "station", "present", {"proTalkedRiku":true, "proTalkedSoma":true, "proAgreed":true})
+	game.change_zone("station-office")
+	var saya: Dictionary = game.map.actors["linear-saya"]
+	var cabinet := MapView.feet(Vector2(StoryRules.SAYA_AT_CABINET))
+	require(game.in_cutscene and not saya.anchor.is_equal_approx(cabinet), "Saya walks in through the office doorway")
+	if not await wait_for(func(): return not game.in_cutscene and saya.anchor.is_equal_approx(cabinet), "Saya reaches the light cabinet"):
+		return
+	await capture_investigation("saya-at-cabinet")
+	game.on_action("journal")
+	require(game.hud.panel_open and not game.hud.dialog and button("回看") != null, "The journal opens from the office with the classroom evidence")
+	await capture_investigation("ui-journal")
+
+	fixture("workshop", "town-workshop", "0716", {"linearWorkshopKnotReady":true, "linearWorkshopDate":true})
+	game.linear_preview.place_player(Vector2i(2,7), 3)
+	game.linear_preview.interact("workbench")
+	if not await continue_to_line("插头轻轻"):
+		return
+	game.hud.finish_typing()
+	await create_timer(.7).timeout
+	require(game.map.world.get_node("WorkshopCharger/Handset").visible, "The phone and its lead appear together at the outlet")
+	var phone_camera: Vector2 = game.map.cam_override
+	await capture_investigation("workshop-phone-july16")
+	fixture("ask_water", "town-workshop", "0715", {"linearPhotoTouched":true})
+	game.linear_preview.place_player(Vector2i(6,6), 3)
+	game.linear_preview.interact("linear-nagi")
+	if not await continue_to_line("陆转头"):
+		return
+	game.hud.finish_typing()
+	await create_timer(.7).timeout
+	require(game.map.cam_override == phone_camera and not game.map.world.get_node("WorkshopCharger/Handset").visible, "July 15 leaves the same stool and socket empty in the same shot")
+	await capture_investigation("workshop-phone-july15")
+
+	var flags := {"linearCh3RiteSolved":true, "linearCh3WarningShared":true, "lampFound":true, "lantern":true}
+	fixture("ch3_shop", "village-upper", "0715", flags)
+	game.linear_preview.interact("go-village-lane")
+	if not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "The downhill exchange opens on the stairs"):
+		return
+	if not resume_preview() or not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "Resuming on the stairs restores the downhill exchange"):
+		return
+	var mio: Dictionary = game.map.actors["linear-mio"]
+	require(mio.anchor == MapView.feet(Vector2(game.from + Vector2i.LEFT)), "Mio stands beside Aoi at the top of the last two steps")
+	if not await continue_to_line("葵，拉着我的袖口。"):
+		return
+	await create_timer(.24).timeout
+	game.hud.finish_typing()
+	require(mio.anchor.distance_to(MapView.feet(LinearPreview.Chapter3.SLEEVE_REACH)) < 1, "Mio steps within reach as she offers her sleeve")
+	await capture_investigation("descent-sleeve")
+	await drain_dialogue()
+	if not await wait_for(func(): return rules.flag("linearCh3DescentTalked"), "The pair walks down the last two steps"):
+		return
+	require(game.from == Vector2i(20,7) and mio.anchor.is_equal_approx(MapView.feet(Vector2(19,7))), "Both walkers stop side by side")
+
+	flags.linearCh3DeliveryMatched = true
+	fixture("ch3_south", "town", "0715", flags)
+	game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 1)
+	game.linear_preview.interact("ch3-south-west")
+	if not await drain_dialogue() or not press("切换日期") or not press("确认同一处墙角"):
+		return
+	if not await wait_for(func(): return closeup_visible() and game.hud.overlay.modulate.a >= .999, "Aoi looks down the lane from the street") or not press("继续"):
+		return
+	if not await wait_for(func(): return game.hud.dialog, "The camera returns to the group") or not await continue_to_line("两个人的鞋尖"):
+		return
+	game.hud.finish_typing()
+	await create_timer(.5).timeout
+	var camera_mark: Vector2 = game.map.camera.position
+	var hand_light: Vector2 = game.map.light.position
+	require(game.from == StoryRules.AOI_AT_WALL and game.map.actors["linear-mio"].anchor == MapView.feet(Vector2(StoryRules.MIO_AT_WALL)),
+		"Aoi and Mio occupy adjacent places on the street side")
+	await capture_investigation("south-before")
+	await drain_dialogue()
+	var holding := func(): return rules.flag("linearCh3AoiMissing") and not is_instance_valid(game.viewpoint_cover) and game.in_cutscene and not game.hud.panel_open
+	if not await wait_for(holding, "The uncovered street holds before anyone speaks"):
+		return
+	await create_timer(.50).timeout
+	require(not game.hud.panel_open and not game.hud.play.visible and game.in_cutscene, "The empty shot keeps both dialogue and the next search objective off screen")
+	await capture_investigation("south-empty-place")
+	if not await wait_for(func(): return rules.flag("linearCh3AoiMissing") and game.hud.dialog and not game.in_cutscene, "The empty place is visible after the return to the present"):
+		return
+	game.hud.finish_typing()
+	await create_timer(.5).timeout
+	require(game.from == StoryRules.MIO_AT_WALL and game.map.camera.position.distance_to(camera_mark) < 2.0
+		and game.map.light.position.distance_to(hand_light) < 2.0, "The shot and Mio's lantern hold across the disappearance")
+	await capture_investigation("south-after")
+
+func window_interlude() -> void:
+	fixture("station", "station", "0716", {"ticketFound":true, "lampFound":true, "lantern":true})
+	game.linear_preview.interact("date")
+	if not press("看明早的发车栏"):
+		return
+	if not require(shows_still("investigation/station-timetable.webp"), "The full timetable reveals both columns beneath the same glass"):
+		return
+	game.hud.finish_typing()
+	await capture_investigation("station-return-column")
+	fixture("ch3_complete", "town", "present", {"linearCraneMemory":true, "linearCh3EvidenceFound":true,
+		"linearCh3AoiMissing":true, "lampFound":true, "lantern":true})
+	game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 1)
+	if not press("进入间章 · 隔窗两声") or not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "The intertitle opens on the twins"):
+		return
+	if not await continue_to_line("妹妹把指节") or not require(shows_still("cg-window-knocks.webp"), "The window illustration fills the gameplay frame"):
+		return
+	game.hud.finish_typing()
+	await capture_investigation("window-knocks-choice")
+	if not press("贴近窗听一听") or not await continue_to_line("妹妹把指节") or not press("回敲两下"):
+		return
+	if not await drain_dialogue() or not await wait_for(func(): return game.hud.dialog and not game.in_cutscene and rules.flag("linearCh3WindowMemory"), "The twins give way to the three students in the lane"):
+		return
+	if not await drain_dialogue() or not await wait_for(func(): return button("回看手记") != null, "The interlude returns to its own end card"):
+		return
+
 func run() -> void:
 	var user_dir := OS.get_user_data_dir().replace("\\", "/")
 	if not require("/qa-cinematics-" in user_dir and not FileAccess.file_exists(LinearPreview.SAVE_PATH),
@@ -679,11 +1057,24 @@ func run() -> void:
 		"Game processing and normal motion stay enabled"):
 		quit(1)
 		return
+	if is_instance_valid(game.hud.opening):
+		await game.hud.opening.tree_exited
+	await capture_investigation("ui-title")
 	await saya_intro()
 	if not failed:
 		await investigation_modes()
 	if not failed:
+		await boarding_platform()
+	if not failed:
 		await train_arrival()
+	if not failed:
+		await reduced_railway()
+	if not failed:
+		await slope_and_shrine()
+	if not failed:
+		await chapter_blocking()
+	if not failed:
+		await window_interlude()
 	if not failed:
 		await dv_playback()
 	if not failed:

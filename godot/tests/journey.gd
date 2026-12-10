@@ -1067,7 +1067,7 @@ func verify_preferences_and_calm_mode() -> void:
 
 	game.show_pause()
 	press("动画与光雾 · 正常")
-	require(game.reduced_motion and game.map.reduced_motion
+	require(game.reduced_motion and game.map.reduced_motion and game.hud.reduced_motion
 		and is_equal_approx(float(game.map.atmosphere.get_shader_parameter("calm")), 1.0),
 		"Calm mode toggles map and atmosphere shader parameters")
 	var saved_prefs: Variant = game.load_json(game.PREF_PATH)
@@ -1075,7 +1075,7 @@ func verify_preferences_and_calm_mode() -> void:
 		and saved_prefs.get("ambience") == "off" and saved_prefs.get("sfx") == true,
 		"Preferences persist ambience, sfx, and calm mode")
 	press("动画与光雾 · 静稳")
-	require(not game.reduced_motion and not game.map.reduced_motion, "Calm mode can be turned back off")
+	require(not game.reduced_motion and not game.map.reduced_motion and not game.hud.reduced_motion, "Calm mode can be turned back off")
 	game.score.set_enabled(false)
 	game.hud.close()
 
@@ -1375,8 +1375,10 @@ func inspect(action: String, dismiss := true) -> void:
 		require(false, "Incorrect focused object for " + action + ": " + game.focused.get("action", "none"))
 		return
 	if game.map.markers.has(result.id):
-		var front: Vector2 = game.map.ground_position(MapView.feet(Vector2(rules.front_cell()))) - Vector2(0, 3)
-		if not game.map.focus_ring.visible or game.map.focus_ring.position != front:
+		var expected: Vector2 = game.map.ground_position(MapView.feet(Vector2(rules.front_cell()))) - Vector2(0, 3)
+		if result.get("focusOnArt", false):
+			expected = game.map.ground_position(MapView.point(result.focusAt)) - game.map.focus_glow.position
+		if not game.map.focus_ring.visible or not game.map.focus_ring.position.is_equal_approx(expected):
 			require(false, "Focus marker does not follow the inspected tile for " + action)
 			return
 	game.on_action("inspect")

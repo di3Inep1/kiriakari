@@ -3,6 +3,9 @@ render_mode unshaded;
 uniform float arrival = 0.0;
 uniform float approach = 0.0;
 uniform bool still = false;
+uniform bool city_segment = false;
+uniform float city_scroll = 0.0;
+uniform sampler2D skyline : source_color, filter_linear, repeat_disable;
 
 void fragment() {
 	vec2 p = UV * vec2(576.0,288.0);
@@ -22,7 +25,14 @@ void fragment() {
 		* smoothstep(0.37,0.99,arrival) + glass*0.16*approach*(1.0-arrival);
 	float station_light = 0.35 * exp(-length((p-vec2(307.0,55.0))*vec2(0.19,0.11)))
 		* smoothstep(0.76,1.0,arrival);
-	float a = passing + station_light + dim + veil;
-	vec3 col = (passing+station_light)*vec3(1.0,0.76,0.43) + dim*vec3(0.035,0.052,0.14) + veil*vec3(0.78,0.85,0.93);
+	// Leave the overhead straps and the vertical window bars in the carriage art.
+	float city_glass = city_segment ? 0.96 * glass * smoothstep(44.0, 50.0, p.y) * smoothstep(0.8, 2.3, pane) : 0.0;
+	vec3 buildings = vec3(0.0);
+	if (city_glass > 0.0) {
+		vec2 outside = vec2(fract((p.x + city_scroll) / 675.0), clamp((p.y - 40.0) / 57.0 + 0.23, 0.0, 0.92));
+		buildings = texture(skyline, outside).rgb;
+	}
+	float a = passing + station_light + dim + veil + city_glass;
+	vec3 col = (passing+station_light)*vec3(1.0,0.76,0.43) + dim*vec3(0.035,0.052,0.14) + veil*vec3(0.78,0.85,0.93) + buildings*city_glass;
 	COLOR = vec4(col/max(0.001,a),edge*a);
 }

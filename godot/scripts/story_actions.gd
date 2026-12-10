@@ -179,8 +179,8 @@ func interact(object: Dictionary) -> void:
 		game.map.face_actor(object.id, OPPOSITE_FACING[clampi(int(game.facing), 0, 3)])
 	if rules.linear_active() and game.linear_preview.interact(action):
 		return
-	if action == "go-prologue-train":
-		go_prologue_train()
+	if action in ["go-prologue-train", "go-" + StoryRules.MioRoom.ID]:
+		leave_classroom()
 	elif action == "go-station-from-train":
 		go_station_from_train()
 	elif action == "go-school-broadcast":
@@ -1152,7 +1152,7 @@ func pro_board() -> void:
 			game.changed()
 			game.note("五个人在橘红色的夕阳下击掌约好，晚上在山线站台集合，搭末班车去雾灯町。")))
 
-func go_prologue_train() -> void:
+func leave_classroom() -> void:
 	if not rules.flag("proAgreed"):
 		if rules.classmates_to_talk_to().is_empty():
 			pro_board()
@@ -1160,7 +1160,7 @@ func go_prologue_train() -> void:
 			game.note(rules.objective())
 		return
 	if rules.linear_active():
-		game.linear_preview.depart_from_classroom()
+		StoryRules.MioRoom.enter(game)
 	else:
 		game.change_zone("prologue-train")
 

@@ -83,7 +83,7 @@ func show_menu() -> void:
 	var saved: Variant = SaveFile.read(SAVE_PATH, valid_save)
 	game.hud.panel("线性章节试玩", false, false)
 	game.hud.on_back = game.show_home
-	game.hud.paragraph("从放学后的约定玩到第三章。日期随剧情推进，分头行动时会接手同伴。")
+	game.hud.paragraph("从放学后的约定玩到第三章后的双子间章。日期随剧情推进，分头行动时会接手同伴。")
 	if saved != null:
 		game.hud.option("继续试玩", func():
 			if rules.restore(saved):
@@ -114,7 +114,9 @@ func advance(next: String, era := "") -> void:
 func area_label(area: String) -> String:
 	if step() == "interlude":
 		return area + " · 童年"
-	if rules.state.zone in ["prologue-school", "prologue-train"]:
+	if step() == "ch3_interlude" and not rules.flag("linearCh3WindowMemory"):
+		return "东檐民居 · 童年"
+	if rules.state.zone in ["prologue-school", StoryRules.MioRoom.ID, "prologue-train"]:
 		return area
 	var date := "现世"
 	if rules.in_fog_hunt():
@@ -142,9 +144,15 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 	if step().begins_with("ch3_"):
 		return Chapter3.zone_overlay(game, zone)
 	var zone_id: String = rules.state.zone
-	if zone_id not in ["prologue-school", "prologue-train", "station", "station-office", "town", "town-workshop"]:
+	if zone_id == StoryRules.MioRoom.ID:
+		return StoryRules.MioRoom.zone_overlay(zone, rules.state.flags)
+	if zone_id not in ["prologue-school", "prologue-train", "station", "station-office", "town", "town-workshop", Terraces.SLOPE, "village-upper"]:
 		return zone
 	var result := zone.duplicate()
+	if zone_id == "prologue-train":
+		var fog := NightTrain.on_fog_line(rules.state.flags)
+		result.name = "雾灯线 · 深夜末班电车" if fog else "山线 · 末班电车"
+		result.sub = "车里只剩他们五个。" if fog else "暖灯下，还有几位晚归的乘客。"
 	if zone_id == "station-office":
 		result.name = "站务室"
 	if zone_id == "town":
@@ -155,6 +163,12 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 		if step() == "interlude" or (step() == "interlude_search" and action not in ["well", "save-lantern"]):
 			continue
 		if entry.has("character") and not rules.linear_base_actor_visible(zone_id, action, rules.active_era()):
+			continue
+		if zone_id == "village-upper" and action == "go-village-shrine" and rules.shrine_stairs_sealed():
+			objects.append(Terraces.point("shrine-fog","参道上的雾",Terraces.SHRINE_FOG.x,Terraces.SHRINE_FOG.y,"inspect",1))
+			continue
+		if zone_id == Terraces.SLOPE and action == "go-station" and rules.station_slope_sealed():
+			objects.append(slope_fog_object())
 			continue
 		if zone_id == "station-office" and action == "ticket-0716":
 			var counter := entry.duplicate()
@@ -204,11 +218,14 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 		if zone_id == "station" and action == "date":
 			var board := entry.duplicate()
 			board.focusAt = [368,263]
+			if step() != "arrival":
+				board.name = "站台时刻表"
 			objects.append(board)
 			continue
-		if zone_id == "station" and action == "go-town":
+		if (zone_id == "station" and action == "go-town") or (zone_id == "town" and action == "go-station"):
 			var street := entry.duplicate()
-			street.name = "前往下街"
+			street.name = "下坡 · 下街方向" if zone_id == "station" else "上坡 · 车站方向"
+			street.action = "go-" + Terraces.SLOPE
 			objects.append(street)
 			continue
 		if zone_id == "town-workshop" and action == "workbench" and step() == "workshop" and rules.flag("linearWorkshopKnotReady"):
@@ -221,6 +238,9 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 			var exit_town := entry.duplicate()
 			exit_town.name = "返回下街"
 			objects.append(exit_town)
+			continue
+		if zone_id == "prologue-school" and action == "go-prologue-train":
+			objects.append(entry.merged({"action":"go-" + StoryRules.MioRoom.ID, "name":"离开教室 · 回家"}, true))
 			continue
 		if zone_id == "prologue-school" and action == "pro-mio-desk":
 			var desk_entry := entry.duplicate()
@@ -235,9 +255,10 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 		if zone_id == "prologue-train":
 			if action == "go-station-from-train":
 				var door := entry.duplicate()
-				door.cells = [[8,3],[9,3]]
-				door.y = 3
-				door.focusAt = [288,108]
+				door.cells = [[8,8],[9,8]]
+				door.y = 8
+				door.focusAt = [288,251]
+				door.focusOnArt = true
 				if not rules.flag("linearTrainArrived"):
 					door.mark = "scenery"
 					door.name = "行驶中的车门"
@@ -245,7 +266,7 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 				continue
 			if action == "trn-window":
 				var window := entry.duplicate()
-				window.cells = [[2,3],[3,3],[5,3],[6,3],[11,3],[12,3],[14,3],[15,3]]
+				window.cells = [[3,3],[11,3],[14,3]]
 				objects.append(window)
 				continue
 		if zone_id == "town":
@@ -290,11 +311,29 @@ func zone_overlay(zone: Dictionary) -> Dictionary:
 		objects.append(entry)
 	if zone_id == "town" and step() == "river_water":
 		objects.append(overlay_object("linear-east-river", "东河浅水处", 34, 17))
+	if zone_id == "town-workshop":
+		var socket := Terraces.point("workshop-socket", "陆留在炉边的手机" if rules.workshop_phone_charging() else "炉边的插座", 3, 6)
+		socket.focusAt = [112,198]
+		objects.append(socket)
 	var staged_actors := rules.linear_staged_actors(zone_id)
 	for action: String in staged_actors:
 		var tile: Vector2i = staged_actors[action]
-		var label: String = "店里的婆婆" if action == "linear-nagi" and step() == "workshop" and not rules.flag("linearWorkshopKnotReady") else ACTORS[action][0]
-		objects.append(overlay_object(action, label, tile.x, tile.y, ACTORS[action][1]))
+		var cast_id := action.replace("trn-","linear-") if zone_id == "prologue-train" else action
+		if action == "st-saya":
+			cast_id = "linear-saya"
+		var label: String = "店里的婆婆" if action == "linear-nagi" and step() == "workshop" and not rules.flag("linearWorkshopKnotReady") else ACTORS[cast_id][0]
+		var actor := overlay_object(action, label, tile.x, tile.y, ACTORS[cast_id][1])
+		if zone_id == Terraces.SLOPE:
+			actor.facing = 3
+		elif zone_id == "station-office":
+			actor.facing = 2
+		elif action == "st-saya":
+			actor.facing = 1
+		elif zone_id == "prologue-train":
+			actor.facing = {"trn-riku":2,"trn-saya":1,"trn-aoi":1,"trn-soma":3}[action]
+		objects.append(actor)
+	if zone_id == "prologue-train":
+		objects.append_array(NightTrain.seat_objects(NightTrain.on_fog_line(rules.state.flags)))
 	if zone_id == "town-workshop" and step() == "calendar":
 		var desk := "灯骨下的垫纸" if rules.active_era() == "0716" else "回放 DV"
 		objects.append(overlay_object("linear-calendar", desk, 3, 3))
@@ -309,28 +348,27 @@ func before_travel(target: String) -> bool:
 		return true
 	if target in ["town-se-shop", "shrine-hall"]:
 		return true
+	if step() == "station" and rules.state.zone == "station" and target == Terraces.SLOPE and rules.flag("ticketPunched") and not rules.flag("linearTimetableRead"):
+		game.talk([["纱夜", "等一下。苍真说咱们明早坐第一班，可到底是几点？我们看一眼再下去。"]],
+			func(): timetable(false, func(): game.change_zone(target)))
+		return true
 	if step() in ["interlude", "interlude_search"] and target != rules.state.zone:
 		game.hud.show_notice(rules.objective())
 		return true
 	if step() == "calendar" and rules.state.zone == "town-workshop":
 		game.hud.show_notice("先把 DV 还给陆。")
 		return true
-	if rules.state.zone == "station" and target == "town" and step() == "station":
+	if rules.state.zone == Terraces.SLOPE and target == "station" and rules.station_slope_sealed():
+		inspect_slope_fog()
+		return true
+	if rules.state.zone == Terraces.SLOPE and target == "town" and step() == "station":
 		advance("workshop")
 	elif target == "town-workshop" and step() in ["aftermath", "discovery", "complete"]:
 		if step() == "aftermath" and not rules.flag("linearShutterSearched"):
 			closed_workshop()
 		return true
-	elif rules.state.zone == "town" and target == "station":
-		if not rules.flag("linearReturnBlocked"):
-			game.talk([
-				["", "石阶往上延伸，到了第三盏灯的位置就只剩白雾。连刚才的铁栏也看不见了。"],
-				["", "再往前一步，脚下就是湿滑的石沿。只好退回来。"],
-			], func():
-				rules.state.flags.linearReturnBlocked = true
-				game.changed(rules.objective()))
-		else:
-			game.hud.show_notice("山道仍被白雾遮住。")
+	elif (rules.state.zone == "town" and target == "station") or (rules.state.zone == "station" and target == "town"):
+		game.change_zone(Terraces.SLOPE)
 		return true
 	return false
 
@@ -338,7 +376,24 @@ func after_travel(previous: String) -> void:
 	if step().begins_with("ch3_"):
 		Chapter3.after_travel(game, previous)
 		return
-	if previous == "station" and rules.state.zone == "town":
+	if previous == "station" and rules.state.zone == "station-office" and step() == "arrival" and not rules.saya_visited_office():
+		rules.state.flags.linearOfficeVisited = true
+		game.save()
+		game.in_cutscene = true
+		game.clear_input()
+		game.map.walk_actor("linear-saya", [Vector2i(5,8), Vector2i(5,5), StoryRules.SAYA_AT_CABINET], 2, 1.05, game.instant_cinematics(), func():
+			game.in_cutscene = false
+			game.update_focus())
+	if previous == "station" and rules.state.zone == Terraces.SLOPE and step() == "station" and not rules.flag("linearSlopeWalked"):
+		rules.state.flags.linearSlopeWalked = true
+		game.save()
+		game.talk([["葵","从这儿能看见几扇亮窗。陆，你看，铁栏到那盏灯就往下转了。"],
+			["陆","看见了。等会儿要是往回走，我就认这盏灯。"]])
+	if previous == Terraces.SLOPE and rules.state.zone == "town" and step() == "aftermath" and searches_complete():
+		search_handover(false,true)
+	elif previous == Terraces.SLOPE and rules.state.zone == "town" and step() == "workshop" and not rules.flag("linearStreetGreeting"):
+		rules.state.flags.linearStreetGreeting = true
+		game.save()
 		game.talk([
 			["陆", "终于下来了。……这么多房子，怎么连个出来的人都没有？"],
 			["葵", "都这个点了，可能早就睡了吧。可刚才连只狗叫都没听见。"],
@@ -369,8 +424,7 @@ func ask_saya() -> void:
 	var hint := "陆说要找个桶。北坡有几户人家，去那边的屋檐下看看吧。"
 	match rules.state.zone:
 		"village-lane": hint = "这几户门都关着。东头还有段台阶，陆会不会去上面找桶了？"
-		"village-upper": hint = "右边那间照相馆，好像还挂着以前的街景。"
-		"village-shrine": hint = "拜殿也没人。下去看看上街那几家店吧。"
+		"village-upper": hint = "参道上听不见人声。去右边照相馆的屋檐下看看吧。" if rules.flag("linearShrineFogHeard") else "右边那间照相馆，好像还挂着以前的街景。"
 	game.talk([["纱夜",hint]])
 
 func street_photo() -> void:
@@ -410,7 +464,8 @@ func ask_nagi() -> void:
 	game.talk([
 		["陆","婆婆，桶找到了。可井里的水……"],
 		["凪婆婆","小伙子，你找哪家？"],
-		["陆","……刚才我还在这儿，帮您扎灯骨。"],
+		["", "陆转头望向炉边。插座还在，凳面上只有一道划痕。"],
+		["陆","我手机就搁在这儿的。……刚才我还帮您扎灯骨呢。"],
 		["凪婆婆","你是来帮忙糊灯的？明晚放灯，我正愁赶不及呢。"],
 		["陆","明晚才十六号？那今天是……十五号？"],
 		["凪婆婆","是啊。你还要打水？"],
@@ -421,8 +476,15 @@ func ask_nagi() -> void:
 		["凪婆婆","走有石阶的那边。青石上滑，半桶就够了。"],
 		["陆","好，半桶。我沿原路回来。"],
 	],func():
+		rules.state.flags.linearEmptySocketSeen = true
 		advance("river_water")
-		game.changed(rules.objective()))
+		game.changed(rules.objective()), func(line: int):
+			if line == 2:
+				game.map.set_interaction_marks_visible(false)
+				game.map.set_cinematic_focus(true, Terraces.CHARGER_FOCUS, 2.35, game.instant_cinematics())
+			elif line == 4:
+				game.map.set_interaction_marks_visible(true)
+				game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics()))
 
 func deliver_water() -> void:
 	game.talk([
@@ -432,18 +494,30 @@ func deliver_water() -> void:
 	],func():
 		rules.state.items.erase("waterJar")
 		advance("film")
-		cut_to("town",func(): game.talk([
-			["纱夜","陆！我们找你都找到上街去了。", "worried"],
-			["澪","雨停的时候，你在哪儿？"],
-			["陆","街南。……你们那儿也是一下就停的？"],
-			["澪","嗯。你袖口还在滴水。"],
-			["陆","可井都干了。婆婆也不记得我了。", "worried"],
-			["纱夜","怎么会？她还给我……"],
-			["纱夜","那就更不能一个人跑了。先等葵和苍真回来吧。"],
-			["陆","刚才那段录像还在。我只去街南的井，拍同一个位置，就回来。"],
-			["澪","那我们在门口等你。别去别的地方，听到我们喊就回来。"],
-			["陆","好。手机还在这儿充电，DV 我带着。"],
-		],offer_return_to_well),Vector2i(7,9)))
+		cut_to("town", reunite_at_workshop, Vector2i(7,9)))
+
+func bridge_recollection() -> Array:
+	if not rules.flag("linearBridgeChecked"):
+		return []
+	return [
+		["陆", "我刚在桥头喊了好几声。你们听见没有？"],
+		["纱夜", "没听见。我们也一路在喊你啊。" if rules.flag("linearPhotoTouched") else "我一直在铺子里，一声都没听见。"],
+	]
+
+func reunite_at_workshop() -> void:
+	game.talk([
+		["纱夜","陆！我们找你都找到上街去了。", "worried"],
+		["澪","雨停的时候，你在哪儿？"],
+		["陆","街南。……你们那儿也是一下就停的？"],
+	] + bridge_recollection() + [
+		["澪","你袖口还在滴水。"],
+		["陆","可井都干了。婆婆也不记得我了。", "worried"],
+		["纱夜","怎么会？她还给我……"],
+		["纱夜","那就更不能一个人跑了。先等葵和苍真回来吧。"],
+		["陆","刚才那段录像还在。我只去街南的井，拍同一个位置，就回来。"],
+		["澪","那我们在门口等你。别去别的地方，听到我们喊就回来。"],
+		["陆","好。我手上就这台 DV。你们喊我，我能听见。"],
+	], offer_return_to_well)
 
 func classroom_agreement() -> void:
 	game.talk([["", "五个人围到后墙的地图前。葵划开手机，找出一张从山上拍下来的照片。"]], func():
@@ -479,6 +553,8 @@ func classroom_discussion() -> void:
 			game.talk([["纱夜", "澪，我在楼下等你。别忘了拿书包。"]]), true))
 
 func interact(action: String) -> bool:
+	if rules.state.zone == StoryRules.MioRoom.ID:
+		return StoryRules.MioRoom.interact(game, action)
 	if step().begins_with("ch3_"):
 		return Chapter3.interact(game, action)
 	if step() == "interlude":
@@ -519,6 +595,17 @@ func interact(action: String) -> bool:
 	if action == "pro-board" and (rules.flag("proAgreed") or not rules.classmates_to_talk_to().is_empty()):
 		Investigation.map_document(game)
 		return true
+	if action == "go-" + Terraces.SLOPE or (rules.state.zone == Terraces.SLOPE and action in ["go-station","go-town"]):
+		game.change_zone(action.trim_prefix("go-"))
+		return true
+	if rules.state.zone == Terraces.SLOPE and action in rules.linear_staged_actors(Terraces.SLOPE):
+		var lines := {"linear-aoi":"你快看，那边的窗户亮了。","linear-riku":"这盏灯好认。回来的时候，我给你们带路。",
+			"linear-saya":"澪，拉我一下。下过雨的石头真滑。","linear-soma":"下面还有一段台阶。别走太快。"}
+		if step() == "aftermath":
+			lines = {"linear-aoi":"他走的时候带着 DV 呢。隔这么远，能看见我们手里的灯吗？",
+				"linear-saya":"陆要是也在喊我们……你听见什么了吗？","linear-soma":"靠铁栏这边走，我在后面。"}
+		game.talk([[ACTORS[action][0],lines[action]]])
+		return true
 	if action.begins_with("go-village-") or (action == "go-town" and rules.state.zone == "village-lane"):
 		var destination := action.trim_prefix("go-")
 		cut_to(destination, func(): terrace_arrival(destination), Vector2i(18,3) if destination == "town" else Vector2i(-1,-1))
@@ -527,7 +614,7 @@ func interact(action: String) -> bool:
 		game.note("光从售票台那边透过来。先看看还有没有回去的车。")
 		return true
 	if action in ["go-river", "go-archive"] and rules.state.zone == "town":
-		game.note("引道在这里折向东。西桥头还看得清，再往前，木栏和桥板一道消失在白雾里。" if action == "go-river" else "小桥那头就是旧校方向。白雾盖过桥栏，脚下已经看不见落脚的木板。")
+		inspect_bridge_fog(action)
 		return true
 	if action.begins_with("go-") and action.trim_prefix("go-") not in StoryRules.LINEAR_ZONES and action != "go-station-from-train":
 		var block_msg := "先别走远。"
@@ -551,6 +638,9 @@ func interact(action: String) -> bool:
 		"pro-blackboard": game.note("黑板右下角还留着今天的值日表。粉笔槽里有半截红粉笔，旁边的板擦还没收。")
 		"shed-lanterns": game.note("墙角叠着防雨帆布和几盏铁道信号灯，玻璃罩擦得很干净。")
 		"village-photo": street_photo()
+		"slope-fog": inspect_slope_fog()
+		"slope-rail": game.note("铁栏在坡灯下转了个弯。往上是车站，往下能望见街上的灯。")
+		"shrine-fog": inspect_shrine_fog()
 		"village-shop-window": game.note("木窗支着。几只旧碟摞在窗沿，旁边搁着一只碗。")
 		"village-rail":
 			if step() == "search_riku":
@@ -571,6 +661,12 @@ func interact(action: String) -> bool:
 				game.note("从石阶顶往下看，上街的老树旁边露出一角照相馆的屋檐。")
 		"village-basin": game.note("石槽里落满了杉叶。竹勺倒扣在边上。")
 		"trn-riku", "trn-soma", "trn-saya", "trn-aoi": train_talk(action)
+		"trn-paper", "trn-family", "trn-earphones", "trn-laptop":
+			game.map.set_focus("", Vector2i.ZERO)
+			game.talk(NightTrain.RIDER_LINES[action], game.update_focus)
+		"trn-empty-seat":
+			game.map.set_focus("", Vector2i.ZERO)
+			game.note("一排空座随着车厢轻轻摇晃。方才翻报纸的声音已经听不见了。", game.update_focus)
 		"trn-window":
 			if rules.flag("linearTrainArrived"):
 				game.note("澪用袖口擦出一小块亮处。玻璃那头，站台的灯一动不动。")
@@ -582,6 +678,15 @@ func interact(action: String) -> bool:
 		"notice": festival_notice()
 		"ren", "station-gate": station_gate(action)
 		"linear-nagi": workshop()
+		"workshop-socket":
+			if rules.workshop_phone_charging():
+				game.note("线插得很牢。陆的手机搁在小凳上，离炉火有一掌远。")
+			elif rules.active_era() == "0715":
+				rules.state.flags.linearEmptySocketSeen = true
+				game.save()
+				game.note("凳面那道划痕还在。插座的两个孔都空着。")
+			else:
+				game.note("炉边放着一张矮凳。插座边沿缺了一小块。")
 		"paste-table", "workbench":
 			if step() == "workshop" and rules.flag("linearWorkshopKnotReady"):
 				tie_workshop_lamp()
@@ -609,7 +714,14 @@ func interact(action: String) -> bool:
 			else:
 				game.note("陆把 DV 的带子绕到手腕上，朝铺门看了一眼。")
 		"linear-saya":
-			if step() == "workshop":
+			if rules.state.zone == "station-office":
+				if step() == "arrival":
+					game.talk([["纱夜", "我看看柜子。澪，你那边的窗口还开着吗？"]])
+				elif not rules.flag("lampFound"):
+					game.talk([["纱夜", "就是这扇柜门。你拿灯，我替你扶着。"]])
+				else:
+					game.talk([["纱夜", "灯拿稳。我帮你看着门口。"]])
+			elif step() == "workshop":
 				if rules.flag("linearWorkshopKnotReady"):
 					game.talk([["纱夜", "桌角那盏灯的红绳松了。我先按着灯纸，澪，你替婆婆系紧吧。"]])
 				else:
@@ -637,11 +749,7 @@ func interact(action: String) -> bool:
 		"town-saya": game.talk([["纱夜", "澪，冷不冷？伞往你那边挪一点吧。"]])
 		"town-aoi": game.talk([["葵", "奇怪，门口还摆着鞋，里面却一点声音都没有。"]])
 		"town-riku": game.talk([["陆", "镜头上全是水珠。……这里怎么连电视声都听不见？"]])
-		"town-soma":
-			if step() == "workshop" and rules.flag("linearReturnBlocked"):
-				game.talk([["苍真", "连回站台的石阶都被雾吞住了。先到那间亮着灯的屋子问问吧。", "worried"]])
-			else:
-				game.talk([["苍真", "手机还是没信号。西边有扇窗亮着，要是有人，可以去问问路。"]])
+		"town-soma": game.talk([["苍真", "手机还是没信号。西边有扇窗亮着，要是有人，可以去问问路。"]])
 		"bench": game.note("木板是干的，上面落着一层灰。" if step() == "arrival" else "靠外的半张椅子已经被雨打湿了。")
 		"office-window": game.note("玻璃上积着灰，外头看不见人影。" if step() == "arrival" else "水淌过玻璃。站台那头好像有个人。")
 		"office-umbrellas": game.note("伞面上积了一层灰。" if step() == "arrival" else "伞尖还在往下滴水。")
@@ -670,7 +778,7 @@ func station_companion(action: String) -> void:
 	var line: Array
 	if first:
 		match action:
-			"st-saya": line = ["纱夜", "那扇窗还亮着。你要是过去，记得喊我。"]
+			"st-saya": line = ["纱夜", "走，我陪你进去。门口那级台阶小心点。"]
 			"st-riku": line = ["陆", "什么都拍不到。我的相机快贴到站牌上了。"]
 			"st-aoi": line = ["葵", "我刚朝那边喊了一嗓子，站台那头压根没人搭理。"]
 			_: line = ["苍真", "先别下石阶。去有灯的那头看看。"]
@@ -712,13 +820,16 @@ func use_item(id: String, action: String) -> void:
 	else:
 		game.hud.show_notice(rules.objective())
 
-func depart_from_classroom() -> void:
-	if game.instant_cinematics():
-		cut_to("prologue-train", board_train)
-		return
+func depart_for_station() -> void:
 	game.in_cutscene = true
 	game.clear_input()
 	game.hud.close()
+	game.hud.play_dock.hide()
+	if game.instant_cinematics():
+		stage_departure()
+		game.map.railway.greeting_still()
+		game.talk([["23:18 · 山线始发站", "纱夜回头朝澪招了招手。澪站到她身旁，末班车的灯从远处照过来。"]], board_from_platform)
+		return
 	var cover := ColorRect.new()
 	cover.color = Color(0.0, 0.0, 0.0, 0.0)
 	cover.z_index = 100
@@ -736,36 +847,52 @@ func depart_from_classroom() -> void:
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var tw := cover.create_tween()
 	tw.tween_property(cover, "color:a", 1.0, 0.28)
-	tw.tween_callback(func():
-		game.map.stage_boarding_platform(game.story.zones, rules)
-		game.score.set_scene(GameScore.Scene.DEPARTURE)
-		game.score.play_sfx("train_tunnel", -6.0))
+	tw.tween_callback(stage_departure)
 	tw.tween_property(card, "modulate:a", 1.0, 0.35)
 	tw.tween_interval(1.0)
 	tw.tween_property(card, "modulate:a", 0.0, 0.35)
-	tw.tween_callback(func(): game.score.play_sfx("train_horn", -8.0))
 	tw.tween_property(cover, "color:a", 0.0, 0.35)
 	tw.tween_callback(func():
 		cover.queue_free()
-		game.map.animate_boarding(func(): game.score.play_sfx("door", -2.0), func():
-			game.score.play_sfx("door", -4.0)
-			game.in_cutscene = false
-			cut_to("prologue-train", board_train)))
+		game.map.railway.animate(game.score.play_sfx, board_from_platform))
+
+func stage_departure() -> void:
+	game.map.stage_boarding_platform(rules)
+	game.hud.set_location("山线始发站", "山线始发站", "澪")
+	game.hud.set_dock_status("")
+	game.hud.set_hint("")
+	game.hud.show_notice("")
+	game.score.set_scene(GameScore.Scene.DEPARTURE)
+
+func board_from_platform() -> void:
+	game.in_cutscene = false
+	cut_to("prologue-train", board_train, NightTrain.BOARDING_TILE)
 
 func board_train() -> void:
 	game.talk([
-		["", "当晚，山线末班车。过了桥，车厢里只剩下他们五个。"],
+		["", "末班车驶过一排亮灯的住宅。有人在窗边翻报纸，一顶小黄帽随着车身晃了晃。"],
 		["陆", "谁的书包一直碰我的脚？"],
 		["葵", "我的。等一下，白天那张照片下面又有人回复了。"],
 		["苍真", "进山以后不一定有信号。想看的先存下来。"],
 	])
 
 func train_talk(action: String) -> void:
+	if not NightTrain.on_fog_line(rules.state.flags):
+		game.talk([
+			["纱夜", "澪，扶一下。前面还有一站，有人要下车。"],
+			["", "广播里传来女声。『本站是市区最后一站。列车随后驶入雾灯线。』"],
+			["", "孩子拽了拽大人的袖口。戴耳机的人侧身让了让，车门一开，凉风贴着脚面吹过来。"],
+		], last_city_stop, func(i: int):
+			if i == 1:
+				game.map.city_riders.announced = true
+			elif i == 2:
+				game.score.play_sfx("page",-7.0))
+		return
 	if rules.flag("linearTrainArrived"):
 		var lines := {
-			"trn-saya": ["纱夜", "门好像松了……澪，书包背好再起身。", "worried"],
+			"trn-saya": ["纱夜", "澪，书包带子收一下，别给车门夹了。", "worried"],
 			"trn-riku": ["陆", "真停稳了。先下站台看看站牌是不是写着雾灯站。"],
-			"trn-aoi": ["葵", "好雾啊……车门在中间，走吧！"],
+			"trn-aoi": ["葵", "我们上来那边开门了。走吧！"],
 			"trn-soma": ["苍真", "车门开的时间不会太长，拿好东西一起下车。"],
 		}
 		if lines.has(action):
@@ -773,14 +900,34 @@ func train_talk(action: String) -> void:
 		else:
 			game.hud.show_notice(rules.objective())
 		return
-	# All entry points converge on the same group discussion.
+	game.change_viewpoint(game.map.seat_train_party, func(): seated_discussion(action))
+
+func last_city_stop() -> void:
+	var depart := func():
+		game.change_viewpoint(func():
+			rules.state.flags.linearTrainFogLine = true
+			game.changed(), func():
+				game.note("过了桥，澪才发现翻报纸的声音停了。纱夜把书包抱到腿上，给她腾出身边的位置。"))
+	if game.instant_cinematics():
+		game.score.play_sfx("door",-5.0)
+		depart.call()
+		return
+	game.in_cutscene = true
+	game.clear_input()
+	game.map.set_focus("",Vector2i.ZERO)
+	game.hud.set_hint("")
+	game.hud.set_dock_status("市区末站")
+	game.hud.set_inspect_visual(false,"调查")
+	game.map.city_riders.leave_at_stop(func(t: float): NightTrain.open_near_door(game.map.world,t), game.score.play_sfx, depart)
+
+func seated_discussion(action: String) -> void:
 	var lines: Array = NightTrain.discussion(action)
 	game.talk(lines, func():
 		for id: String in NightTrain.COMPANIONS:
 			rules.state.flags[NightTrain.COMPANIONS[id][0]] = true
 			rules.add_unique(rules.state.seen, id)
 		game.changed()
-		check_train_arrival(), func(line: int): game.map.train_approach(NightTrain.approach_at(line)))
+		check_train_arrival(), func(line: int): game.map.train_approach(maxf(0.22, NightTrain.approach_at(line))))
 
 func check_train_arrival() -> void:
 	if rules.flag("linearTrainArrived") or not NightTrain.remaining(rules.state.flags).is_empty():
@@ -788,6 +935,7 @@ func check_train_arrival() -> void:
 	game.clear_input()
 	game.in_cutscene = true
 	game.map.set_focus("",Vector2i.ZERO)
+	game.map.seat_train_party()
 	game.hud.set_hint("")
 	game.hud.set_inspect_visual(false,"调查")
 	game.score.train_muffled = true
@@ -806,8 +954,12 @@ func train_announcement() -> void:
 		["", "广播响了两声。『雾灯站，到了。』"],
 	], func():
 		rules.state.flags.linearTrainArrived = true
+		# A save taken during the CG resumes where Mio gets up from the bench.
+		rules.state.player = [11,4]
+		rules.state.facing = 0
 		game.show_cg("prologueTrain", func():
 			game.hud.close()
+			game.reposition(true)
 			game.changed(rules.objective()),true),func(i: int):
 		if i == 3:
 			game.score.play_sfx("static", -8.0))
@@ -817,22 +969,33 @@ func arrive() -> void:
 		game.hud.show_notice("车还在开。"+rules.objective())
 		return
 	rules.state.flags.prologueDone = true
-	game.score.play_sfx("door")
 	game.change_viewpoint(func():
 		game.change_zone("station", Vector2i(-1, -1), true)
 		if not game.instant_cinematics():
-			game.map.stage_departing_train(),
-		func(): game.talk([
-			["陆", "慢点，站台和车门中间有条缝。"],
-			["陆", "……车走了？尾灯呢？", "startled"],
-			["", "铁轨伸进黑暗，连远去的轮声都没有。"],
-			["苍真", "澪、纱夜、葵、陆。都在。先别分开。", "worried"],
-			["纱夜", "有人吗？……澪，那边窗户亮着。你陪我过去看看。", "worried"],
-		], func():
-			game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics()),
-		func(line: int):
-			if line == 1 and not game.instant_cinematics():
-				game.map.depart_train_silently()))
+			game.hud.set_dock_status("")
+			game.hud.show_notice("")
+			game.map.stage_railway(true,MapView.feet(Vector2(game.from))),
+		func():
+			if game.instant_cinematics():
+				arrival_dialogue()
+				return
+			game.in_cutscene = true
+			game.clear_input()
+			game.map.railway.animate(game.score.play_sfx,func():
+				game.map.finish_railway()
+				game.in_cutscene = false
+				game.map.update_view(Vector2(game.from),game.facing,-1.0,rules,0.0)
+				arrival_dialogue()))
+
+func arrival_dialogue() -> void:
+	game.talk([
+		["陆", "……车走了？我刚站稳，连轮子响都没听见。", "startled"],
+		["", "铁轨伸进黑暗，连一点尾灯的红光也没留下。"],
+		["苍真", "澪、纱夜、葵、陆。都在。先别分开。", "worried"],
+		["纱夜", "有人吗？……澪，那边窗户亮着。你陪我过去看看。", "worried"],
+	],func():
+		game.map.set_cinematic_focus(false,Vector2.ZERO,MapView.BASE_ZOOM.x,game.instant_cinematics())
+		game.hud.set_dock_status(rules.objective()))
 
 func ticket() -> void:
 	if step() != "arrival":
@@ -852,20 +1015,40 @@ func touch_ticket() -> void:
 			game.score.play_sfx("era")
 			game.changed(),
 		func(): game.talk([
-			["葵", "下雨了？……刚才站台的地还是干的。", "startled"],
-			["纱夜", "澪，柜子里有盏灯。拿上再出去吧。", "worried"],
-		]), 0.18))
+			["葵", "澪！下雨了！刚才站台上还是干的。", "startled"],
+			["", "葵的声音从门外传进来。纱夜朝门口看了一眼，又扶住身边的柜门。"],
+			["纱夜", "澪，这里有盏灯。拿上再出去吧。", "worried"],
+		], Callable(), func(line: int):
+			game.map.face_actor("linear-saya", 0 if line < 2 else 2)), 0.18))
 
-func timetable() -> void:
+func timetable(departures := false, after := Callable()) -> void:
 	if step() == "arrival":
-		game.note("时刻表褪了色，玻璃里面结着一层灰。")
+		game.note("澪用袖口擦了擦。灰在玻璃里面，勉强能认出「到站」和「发车」两栏，底下的字都褪白了。")
 		return
-	game.talk([
-		["", "玻璃下贴着一张新纸：「7 月 16 日 · 灯见祭 · 临时班次」。"],
-		["苍真", "跟票上是同一天。可是……怎么只有去程？"],
-	], func():
+	var sheet := preload("res://content/investigation/station-timetable.webp")
+	var first_read := not rules.flag("linearTimetableRead")
+	if not departures:
+		var arrivals := AtlasTexture.new()
+		arrivals.atlas = sheet
+		arrivals.region = Rect2(sheet.get_size() * Vector2(0.02, 0.10), sheet.get_size() * 0.62)
+		var choices := [["看明早的发车栏", func(): timetable(true, after)]]
+		if not after.is_valid():
+			choices.append(["退回站台", game.update_focus])
+		game.talk([["站台时刻表", "纱夜替澪遮住反光。到站栏写着「山线始发站 → 雾灯站」，就是她们来时坐的末班车。", choices]],
+			Callable(), func(_line: int): game.hud.show_dialogue_still(arrivals), true)
+		return
+	if first_read:
 		rules.state.flags.linearTimetableRead = true
-		game.changed())
+		game.changed()
+	var finish := func():
+		if first_read:
+			game.talk([["纱夜", "……连个时间都没写。"],
+				["澪", "下去找人问问吧。说不定还有别的车。"]], after)
+		elif after.is_valid():
+			after.call()
+	game.talk([["站台时刻表", "发车栏从第一行空到最后一行。纸边印着「七月十六日　灯见祭临时班次」。",
+		[["把这一栏指给纱夜" if first_read else "看完了", finish]]]], Callable(),
+		func(_line: int): game.hud.show_dialogue_still(sheet), true)
 
 func festival_notice() -> void:
 	match rules.active_era():
@@ -973,9 +1156,11 @@ func workshop() -> void:
 			game.talk([
 				["陆", "婆婆，水放这儿了。我照原路回去的，可那口井干了。"],
 				["凪婆婆", "当心桌上的纸。搁在脚边就好，我来倒。"],
-				["纱夜", "陆，你还出去？手机都没拿。"],
+			] + bridge_recollection() + [
+				["纱夜", "我刚看过炉边，插座空着。陆，你还要出去？"],
 				["陆", "就去井边。DV 里只有水满的那段，我想把现在的也拍下来。"],
 			], func():
+				rules.state.flags.linearEmptySocketSeen = true
 				rules.state.items.erase("waterJar")
 				advance("film")
 				game.changed()
@@ -991,6 +1176,8 @@ func workshop() -> void:
 			game.note("凪婆婆把修到一半的灯放在桌上，让出了一块放水的位置。")
 
 func tie_workshop_lamp() -> void:
+	var beside := Vector2i(4,6) if game.from != Vector2i(4,6) else Vector2i(3,7)
+	var socket_facing := 1 if beside.x == 4 else 3
 	game.talk([
 		["", "澪把短绳穿回红结下面。两端一收，提梁便稳稳立住了。"],
 		["凪婆婆", "就是这个结。你跟谁学的？"],
@@ -998,9 +1185,23 @@ func tie_workshop_lamp() -> void:
 		["", "婆婆用指腹摸了摸红结，才把灯搁回桌角。"],
 		["凪婆婆", "剩下的米糊干了。街南那口井，打半桶水就够。"],
 		["陆", "我去。手机快没电了，能留在炉边充会儿吗？"],
-		["纱夜", "我替你看着。早点回来。"],
+		["", "插头轻轻一响。小凳上的屏幕亮了，陆把充电线往里收了收。"],
+		["纱夜", "就搁这儿吧。我替你看着。"],
 		["陆", "好，DV 我带着。"],
-	], func(): hand_over("bucket_search", StoryRules.RIKU_AT_WORKSHOP, 0, "陆 · 制灯铺门边"))
+	], func():
+		game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, true)
+		hand_over("bucket_search", StoryRules.RIKU_AT_WORKSHOP, 0, "陆 · 制灯铺门边"), func(line: int):
+		if line == 5:
+			game.map.walk_actor("linear-riku", [StoryRules.RIKU_AT_WORKSHOP, Vector2i(4,7), beside], socket_facing, .48, game.instant_cinematics())
+		elif line == 6:
+			game.map.walk_actor("linear-riku", [beside], socket_facing, 0.0, true)
+			game.map.set_interaction_marks_visible(false)
+			game.map.set_cinematic_focus(true, Terraces.CHARGER_FOCUS, 2.35, game.instant_cinematics())
+			game.map.world.get_node("WorkshopCharger/Handset").show()
+			game.score.play_sfx("tick", -10.0)
+		elif line == 8:
+			game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics())
+			game.map.walk_actor("linear-riku", [beside, Vector2i(4,7), StoryRules.RIKU_AT_WORKSHOP], 0, .48, game.instant_cinematics()))
 
 func offer_return_to_well() -> void:
 	game.talk([["陆", "（得站回刚才那个位置。把石沿上的缺口也拍进去。）", [
@@ -1177,6 +1378,63 @@ func compare_well() -> void:
 		advance("river_water")
 		game.changed("获得木桶 · 去东河浅水处取水"))
 
+func slope_fog_object() -> Dictionary:
+	return Terraces.point("slope-fog","铁栏尽头的坡灯",Terraces.SLOPE_FOG.x,Terraces.SLOPE_FOG.y,"inspect",1)
+
+func inspect_slope_fog() -> void:
+	if step() != "aftermath" or rules.flag("linearSlopeSearched"):
+		game.note("灯光只照得见手边的铁栏。雾里依旧没有人答应。")
+		return
+	var lines := [
+		["葵","就是这盏灯。陆！我们在这儿！"],
+		["苍真","下来的时候，站台那边的栏杆还能一路望过去。你看，现在连下一级台阶都看不见。"],
+		["","四个人等了一会儿。耳边只有灯罩上的水，一滴一滴落在铁栏上。"],
+		["澪","陆要是回来，准能看见这盏灯。走吧，我们先回街上。"],
+	]
+	if rules.flag("linearShutterSearched"):
+		lines.append(["苍真","那我先回灯铺门口等。你们看见他了就喊我。"])
+	game.talk(lines, func():
+		rules.state.flags.linearSlopeSearched = true
+		game.changed(rules.objective()))
+
+func inspect_shrine_fog() -> void:
+	var paired := step() == "search_riku"
+	var key := "shrine-fog-" + ("saya" if paired else str(rules.controlled_actor()))
+	if key in rules.state.seen:
+		game.note("鸟居的横木还露在外面。下面的石阶一点也看不清。")
+		return
+	var lines := [["陆","上面有人吗？"],["","陆侧耳听了一会儿。鸟居底下白成一片，只有自己的声音传下来。"]]
+	if paired:
+		lines = [["纱夜","陆！你上去了吗？"],["","两个人停在最下面能看清的一级。上面没有脚步声。"],
+			["澪","……没听见。去照相馆那边吧，刚才那排屋檐能挡雨。"]]
+	elif rules.controlled_actor() != 5:
+		lines = [["纱夜","上面有人吗？"],["澪","连台阶都看不清。我们先沿街问问吧。"]]
+	game.talk(lines,func():
+		rules.add_unique(rules.state.seen,key)
+		if paired: rules.state.flags.linearShrineFogHeard = true
+		game.save())
+
+func inspect_bridge_fog(action: String) -> void:
+	var east := action == "go-archive"
+	var late := step() in ["ch3_search","ch3_complete"]
+	var solo := rules.controlled_actor() == 5
+	var key := action + ("-after-aoi" if late else ("-alone" if solo else "-together"))
+	if key in rules.state.seen:
+		game.note("还能听见桥下的水，桥那头始终看不清。" if east else "雾还贴着桥板，近岸的细沙也没动过。")
+		return
+	var lines: Array
+	if solo:
+		lines = [["陆","水声倒挺近……看不见桥板。沿这边的岸走吧。"]] if east else [["陆","过了那根柱子就看不见脚底了。葵？苍真？"]]
+	elif late:
+		lines = [["苍真","图上，旧校的书库在河对岸。"],["澪","我只能听见桥底下的水。等能看清桥板，我们一起过去。"]] if east else [["纱夜","刚才还看得见最前面两块桥板。我们站近一点，别走散了。"]]
+	elif east:
+		lines = [["纱夜","听，水就在下面。怎么连对面的栏杆都看不见？"],["澪","我脚边这块木板都是湿的。先沿岸走吧。"]]
+	else:
+		lines = [["澪","桥上有人吗？"],["","声音顺着木栏传出去，雾里没有人应。"],["纱夜","先回来吧。我在这儿都快看不见你的鞋了。"]]
+	game.talk(lines,func():
+		rules.add_unique(rules.state.seen,key)
+		game.save())
+
 func inspect_bridge() -> void:
 	if rules.flag("linearBridgeChecked"):
 		game.note("细沙上还留着陆的鞋印。东河的浅滩在街东头。")
@@ -1184,7 +1442,7 @@ func inspect_bridge() -> void:
 	game.talk([
 		["陆", "葵！苍真！"],
 		["", "桥头积了一层细沙。陆退后一步，地上只留了他自己的鞋印。"],
-		["陆", "……他俩没走到这儿？"],
+		["陆", "……是我刚踩的。再往前，连桥板都看不见了。"],
 	], func():
 		rules.state.flags.linearBridgeChecked = true
 		rules.add_unique(rules.state.seen, "linear-bridge")
@@ -1251,24 +1509,29 @@ func finish_fog() -> void:
 		["", "没人回答。苍真举起手，又数了一遍。"],
 		["纱夜", "他去井边补拍了。", "worried"],
 		["葵", "可他怎么还没回来？陆！你在哪儿？", "worried"],
-		["澪", "手机还在灯铺，他也可能回去拿。挨着我走，别再散了。", "worried"],
+		["澪", "陆说过把手机放在灯铺。他要是回去找呢？挨着我走。", "worried"],
+		["葵", "要是他那边也起雾了呢？他说过认得回车站的灯。咱们要不要回站台找找？"],
+		["苍真", "走西口那条折坡。要是路通，就一起上去。"],
 	])
+
+func searches_complete() -> bool:
+	return rules.flag("linearWellSearched") and rules.flag("linearShutterSearched") and rules.flag("linearSlopeSearched")
 
 func search_well() -> void:
 	if rules.flag("linearWellSearched"):
-		game.note("只有回声。灯铺那边也许还有人。")
+		game.note("井边还是没人答应。水碰着石头，响了一声。")
 		return
 	game.talk([
 		["澪","陆！我们在这儿！"],
 		["","水贴着石沿晃了晃。隔了一会儿，街那头传回澪自己的声音。"],
 		["纱夜","他说井都干了……" if rules.flag("linearPhotoTouched") else "他会不会没听见？"],
 	],func():
-		if rules.flag("linearShutterSearched"):
+		rules.state.flags.linearWellSearched = true
+		if searches_complete():
 			search_handover(true)
 		else:
-			rules.state.flags.linearWellSearched = true
 			game.changed()
-			game.talk([["葵","走，去灯铺。说不定跟他走岔了。"]]))
+			game.talk([["葵","那就去折坡看看。也许他正往站台走呢。" if rules.flag("linearShutterSearched") else "走，去灯铺。说不定跟他走岔了。"]]))
 
 func closed_workshop() -> void:
 	if step() == "discovery" or rules.flag("linearShutterSearched"):
@@ -1279,31 +1542,31 @@ func closed_workshop() -> void:
 		["", "门缝里结着一张蛛网。澪收回手，指节上蹭了道灰。"],
 		["葵", "是她叫陆去打水的吧？……怎么连她也不见了？", "worried"],
 		["纱夜", "……婆婆给我的布还暖着。"],
-		["苍真", "我留在门口。万一他回来拿手机呢。"],
+		["苍真", "我留在门口。万一他回来拿手机呢。" if rules.flag("linearSlopeSearched") else "先记着这扇门。等看过车站那条路，我回来守着。"],
 	],func():
-		if rules.flag("linearWellSearched"):
+		rules.state.flags.linearShutterSearched = true
+		if searches_complete():
 			search_handover(false)
 		else:
-			rules.state.flags.linearShutterSearched = true
 			game.changed()
-			game.talk([["澪","我们去井边。苍真，有动静就喊一声。"]]))
+			game.talk([["澪","我们去井边。苍真，有动静就喊一声。" if rules.flag("linearSlopeSearched") else "走吧，我们几个一块儿找。"]]))
 
-func search_handover(by_well: bool) -> void:
+func search_handover(by_well: bool, from_slope := false) -> void:
+	rules.state.flags.linearAoiByWell = by_well
+	game.save()
 	game.talk([
 		["葵","刚才光顾着喊他了。陆拍东西的时候，老爱把镜头盖随手搁在边上。"],
 		["葵","我沿着石栏细摸一遍。澪，灯借个光。" if by_well else "我再回井边细找一遍！他要是落了什么，肯定就在石栏附近。"],
 		["澪","我往下照，你小心。" if by_well else "别一个人跑远。你和纱夜先去井边，我带着灯跟上。"],
 	],func():
-		# Stage the companions and commit both searches, without changing the controlled actor.
+		# Keep Mio at the point of return and stage the companions beside the well and shop.
 		game.change_viewpoint(func():
-			rules.state.flags.linearWellSearched = true
-			rules.state.flags.linearShutterSearched = true
-			rules.state.flags.linearAoiByWell = by_well
 			advance("discovery")
-			place_player(StoryRules.MIO_AT_WELL if by_well else StoryRules.MIO_AT_SHUTTER,0)
+			var landing := Vector2i(3,14) if from_slope else (StoryRules.MIO_AT_WELL if by_well else StoryRules.MIO_AT_SHUTTER)
+			place_player(landing,2 if from_slope else 0)
 			game.changed()
 			game.map.update_view(Vector2(game.from),game.facing,-1.0,rules,0.0),
-			func(): game.hud.show_notice("澪 · 石井旁" if by_well else "澪 · 制灯铺外")))
+			func(): game.hud.show_notice("澪 · 下街西口" if from_slope else ("澪 · 石井旁" if by_well else "澪 · 制灯铺外"))))
 
 func fog_timeout() -> void:
 	rules.state.ending = "fog_consumed"
@@ -1368,4 +1631,7 @@ func start_chapter3() -> void:
 func resume_chapter3() -> void:
 	match step():
 		"ch3_route": Chapter3.intro(game)
+		"ch3_shop":
+			if rules.state.zone == "village-lane" and not rules.flag("linearCh3DescentTalked") and game.from.x == Chapter3.DESCENT_START.x and game.from.y in range(Chapter3.DESCENT_START.y, Chapter3.DESCENT_END.y + 1):
+				Chapter3.descent(game)
 		"ch3_search": Chapter3.aftermath(game)

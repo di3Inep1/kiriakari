@@ -1,8 +1,9 @@
 extends RefCounted
-## This childhood memory takes place at the eaves without changing the physical date.
+## The twins' childhood memories do not change the physical date.
 
 const FOLDING := preload("res://content/cg-crane-wish-start.png")
 const SHOWING_CRANE := preload("res://content/cg-crane-wish.png")
+const WINDOW := preload("res://content/cg-window-knocks.webp")
 
 static func start(game: Node) -> void:
 	var rules: StoryRules = game.rules
@@ -52,7 +53,6 @@ static func return_to_present(game: Node) -> void:
 		game.rules.state.flags.linearCraneMemory = true
 		game.linear_preview.advance("interlude_search", "present")
 		game.linear_preview.place_player(StoryRules.MIO_AT_EAVES, 3)
-		game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, true)
 		game.changed(),
 		func(): saya_calls(game))
 
@@ -65,6 +65,7 @@ static func saya_calls(game: Node) -> void:
 		["澪", "纱夜，跟紧我。我们去找她。", "worried"],
 	], func():
 		game.rules.state.flags.linearInterludeHeardSaya = true
+		game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics())
 		game.changed(game.rules.objective()))
 
 static func interact(game: Node, action: String) -> void:
@@ -81,3 +82,77 @@ static func interact(game: Node, action: String) -> void:
 			game.note("葵站在井沿旁，低着头。")
 		_:
 			game.hud.show_notice(game.rules.objective())
+
+static func start_window(game: Node) -> void:
+	if game.in_cutscene or game.linear_preview.step() != "ch3_complete" or game.rules.flag("linearCh3WindowMemory"):
+		return
+	game.hud.close()
+	game.change_viewpoint(func():
+		game.linear_preview.advance("ch3_interlude")
+		game.map.reset_cinematics()
+		game.score.set_duck(0.0)
+		game.changed(), func(): resume_window(game), 0.0, "间章　隔窗两声")
+
+static func resume_window(game: Node) -> void:
+	if game.rules.flag("linearCh3WindowMemory"):
+		back_in_lane(game)
+		return
+	game.score.set_scene(GameScore.Scene.CHAPTER_SILENCE)
+	var leave := func(): leave_window(game)
+	if game.rules.flag("linearCh3WindowAnswered"):
+		window_reply(game, leave)
+	else:
+		window_memory(game, leave)
+
+static func window_memory(game: Node, after: Callable, listened := false) -> void:
+	var lines := [
+		["", "清早，妹妹把书包搁在木廊上。隔着东屋的毛玻璃，姐姐还在低头系鞋带。"],
+		["妹妹", "姐姐，今天轮到我擦黑板。"],
+		["姐姐", "那你先去。……怎么系成死结了。"],
+		["", "窗框响了两声。一下重，一下轻。"],
+	]
+	if listened:
+		lines = [["", "鞋底在地上蹭了一下。窗里的人停了手。"],
+			["姐姐", "喂？你真走啦？"]]
+	var choices := [["回敲两下", func():
+		if game.linear_preview.step() == "ch3_interlude":
+			game.rules.state.flags.linearCh3WindowAnswered = true
+			game.save()
+		window_reply(game, after)]]
+	if not listened:
+		choices.append(["贴近窗听一听", func(): window_memory(game, after, true)])
+	lines.append(["", "妹妹把指节抵在磨亮的木框上。", choices])
+	game.talk(lines, Callable(), func(line: int):
+		game.hud.show_dialogue_still(WINDOW)
+		if not listened and line == 3:
+			game.score.play_sfx("window_knocks", -3.0), true)
+
+static func window_reply(game: Node, after: Callable) -> void:
+	game.talk([
+		["", "咚，咚。窗里的影子抬起头来。"],
+		["姐姐", "还在呀。我都听不见你了。"],
+		["妹妹", "我书包都没背，能跑去哪儿？"],
+		["姐姐", "你上回就光着脚跑下去了。"],
+		["妹妹", "上回是给你拿伞！快点。今天换我等你。"],
+		["", "窗闩响了一下。妹妹这才背起书包，往边上挪了半步。"],
+	], after, func(line: int):
+		game.hud.show_dialogue_still(WINDOW)
+		if line == 0:
+			game.score.play_sfx("window_knocks"), true)
+
+static func leave_window(game: Node) -> void:
+	game.change_viewpoint(func():
+		game.rules.state.flags.linearCh3WindowMemory = true
+		game.changed(), func(): back_in_lane(game))
+
+static func back_in_lane(game: Node) -> void:
+	game.linear_preview.Chapter3.frame_wall(game)
+	game.talk([
+		["", "南巷里，澪的指节还搭在灯柄上。纱夜伸手托了一下灯底。"],
+		["纱夜", "澪，我在。要我拿一会儿吗？"],
+		["澪", "我拿得动。你陪我走吧。"],
+		["", "苍真等两人走到身边，才把地图转过来，指给她们看通往旧校的那座小桥。"],
+	], func():
+		game.linear_preview.advance("ch3_complete")
+		game.changed()
+		game.linear_preview.end_chapter())

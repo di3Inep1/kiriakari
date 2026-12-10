@@ -14,12 +14,40 @@ const OPEN_TOOLBOX := "res://content/station-toolbox-open.png"
 const Nature := preload("res://scripts/village_nature.gd")
 const Terraces := preload("res://scripts/village_terraces.gd")
 const FITTINGS := "res://content/station-platform-fittings.png"
+const DEPARTURE_GROUND := "res://content/departure-platform-64.png"
+const DEPARTURE_SHELTER := "res://content/departure-shelter.png"
+const DEPARTURE_SKYLINE := "res://content/departure-skyline.png"
 const FIXTURES := {
 	"clock": Rect2i(0,0,38,140), "fg-timetable": Rect2i(480,160,78,74),
 	"sign": Rect2i(384,0,106,106), "bench": Rect2i(0,160,168,82),
 	"fg-west-lamp": Rect2i(192,160,36,144), "fg-east-lamp": Rect2i(192,160,36,144),
 	"buffer": Rect2i(384,160,52,116),
 }
+
+# A cinematic set at the origin. It has no playable zone or save coordinates.
+static func departure_platform() -> Dictionary:
+	var apron := []
+	var rails := []
+	# Tile rows from the far apron, over the track bed, to the passengers.
+	var courses := [1,2,3,4,5,1,6,-1,-1,0,1,2,3,4,5,1]
+	for y in courses.size():
+		var offset := 2 if y < 7 else 9 # Stagger the joints and drains on opposite platforms.
+		for x in 36:
+			if courses[y] == -1:
+				rails.append([x,y,0,x%8,y])
+			else:
+				apron.append([x,y,0,(x+offset)%18,courses[y]])
+	var shelter := {"id":"departure-shelter","art":DEPARTURE_SHELTER.get_file().get_basename(),"at":[333,66],"extent":[416,125],"depth":191}
+	var map := {"width":36,"height":16,"props":[],"buildings":[shelter],"scenery":[],
+		"lights":[{"x":13,"y":4,"radius":2.8,"power":.23},{"x":20,"y":4,"radius":2.8,"power":.23}],"water":[],
+		"tilemap":Terraces.detail([DEPARTURE_GROUND],[{"name":"DepartureApron","z":-7,"cells":apron},{"name":"DepartureRails","z":-6,"cells":rails}])}
+	map.scenery.append({"id":"distant-city","art":DEPARTURE_SKYLINE.get_file().get_basename(),
+		"at":[0,-32],"depth":-1})
+	for x in [236,844]:
+		map.scenery.append(Nature.sprite_data("platform-light-%d"%x,FITTINGS,FIXTURES["fg-east-lamp"],Vector2(x,190),21))
+	for x in [308,774]:
+		map.scenery.append(Nature.sprite_data("near-bench-%d"%x,FITTINGS,FIXTURES.bench,Vector2(x,422),84))
+	return map
 
 static func station_exterior(platform: Dictionary) -> void:
 	var soil := []

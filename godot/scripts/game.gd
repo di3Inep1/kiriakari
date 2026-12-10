@@ -124,6 +124,7 @@ func _ready() -> void:
 	story = content.story
 	preload("res://scripts/village_terraces.gd").install(content.maps, story.zones)
 	preload("res://scripts/classroom.gd").install(content.maps)
+	StoryRules.MioRoom.install(content.maps, story.zones)
 	preload("res://scripts/night_train.gd").install(content.maps)
 	preload("res://scripts/station_art.gd").install(content.maps)
 	rules = StoryRules.new(content.maps, story.zones)
@@ -146,9 +147,7 @@ func _ready() -> void:
 	var preferences: Variant = load_json(PREF_PATH)
 	if preferences is Dictionary:
 		score.apply_preferences(preferences)
-		reduced_motion = preferences.get("reduced_motion", false) == true
-	map.set_reduced_motion(reduced_motion)
-	hud.reduced_motion = reduced_motion
+	set_reduced_motion(preferences is Dictionary and preferences.get("reduced_motion", false) == true)
 	var collected: Variant = load_json(GALLERY_PATH)
 	if collected is Array:
 		for id: String in StoryRules.ENDINGS:
@@ -157,6 +156,11 @@ func _ready() -> void:
 	show_home()
 	if not reduced_motion:
 		hud.play_opening()
+
+func set_reduced_motion(value: bool) -> void:
+	reduced_motion = value
+	map.set_reduced_motion(value)
+	hud.reduced_motion = value
 
 func save_preferences() -> bool:
 	return write_json(PREF_PATH, {
@@ -314,8 +318,12 @@ func begin_play(prologue: bool) -> void:
 		linear_preview.show_complete()
 	elif rules.state.get("linear_step", "") in ["interlude", "interlude_search"]:
 		linear_preview.resume_interlude()
-	elif rules.state.get("linear_step", "") in ["ch3_route", "ch3_search"]:
+	elif rules.state.get("linear_step", "") == "ch3_interlude":
+		linear_preview.Interlude.resume_window(self)
+	elif rules.state.get("linear_step", "") in ["ch3_route", "ch3_shop", "ch3_search"]:
 		linear_preview.resume_chapter3()
+	elif rules.state.get("linear_step", "") == "aftermath" and rules.state.zone == "town" and linear_preview.searches_complete():
+		linear_preview.search_handover(rules.flag("linearAoiByWell"), from.x <= 4)
 	elif rules.state.get("linear_step", "") == "search_riku" and rules.flag("linearPhotoTouched"):
 		linear_preview.photo_aftermath()
 	elif rules.linear_active() and rules.state.zone == "prologue-school" and not rules.flag("proAgreed") and rules.classmates_to_talk_to().is_empty():
@@ -396,25 +404,46 @@ func flash_blackout(hold := 0.72, on_dark := Callable(), on_done := Callable()) 
 				if on_done.is_valid():
 					on_done.call())))
 
-func change_viewpoint(on_dark: Callable, on_done: Callable, lead := 0.0) -> void:
-	if instant_cinematics():
+func change_viewpoint(on_dark: Callable, on_done: Callable, lead := 0.0, caption := "") -> void:
+	var animate := not instant_cinematics()
+	if not animate and (caption.is_empty() or DisplayServer.get_name() == "headless" or not is_processing()):
 		on_dark.call()
 		on_done.call()
 		return
 	in_cutscene = true
 	clear_input()
 	viewpoint_cover = ColorRect.new()
-	viewpoint_cover.color = Color(0.0, 0.0, 0.0, 0.0)
+	viewpoint_cover.color = Color(0.0, 0.0, 0.0, 0.0 if animate else 1.0)
 	viewpoint_cover.z_index = 100
-	hud.scene_frame.add_child(viewpoint_cover)
+	var parent: Node = hud.scene_frame if caption.is_empty() else hud
+	parent.add_child(viewpoint_cover)
 	viewpoint_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	viewpoint_fade = create_tween()
 	if lead > 0.0:
 		viewpoint_fade.tween_interval(lead)
-	viewpoint_fade.tween_property(viewpoint_cover, "color:a", 1.0, 0.22)
+	if animate:
+		viewpoint_fade.tween_property(viewpoint_cover, "color:a", 1.0, 0.22)
 	viewpoint_fade.tween_callback(on_dark)
-	viewpoint_fade.tween_interval(0.14)
-	viewpoint_fade.tween_property(viewpoint_cover, "color:a", 0.0, 0.25)
+	if caption.is_empty():
+		viewpoint_fade.tween_interval(0.14)
+	else:
+		var title := Label.new()
+		title.name = "Intertitle"
+		title.text = caption
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		title.add_theme_font_override("font", GameHUD.FONT)
+		title.add_theme_font_size_override("font_size", 24)
+		title.add_theme_color_override("font_color", Color.WHITE)
+		title.add_theme_constant_override("line_spacing", 8)
+		title.hide()
+		viewpoint_cover.add_child(title)
+		title.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		viewpoint_fade.tween_callback(title.show)
+		viewpoint_fade.tween_interval(1.8)
+		viewpoint_fade.tween_callback(title.hide)
+	if animate:
+		viewpoint_fade.tween_property(viewpoint_cover, "color:a", 0.0, 0.25)
 	viewpoint_fade.tween_callback(func():
 		viewpoint_cover.queue_free()
 		viewpoint_cover = null
@@ -502,6 +531,7 @@ func refresh() -> void:
 	score.echo = cur_era != "present"
 	match rules.state.zone:
 		"prologue-school": score.set_scene(GameScore.Scene.CLASSROOM)
+		StoryRules.MioRoom.ID: score.set_scene(GameScore.Scene.CHAPTER_SILENCE)
 		"prologue-train":
 			score.set_scene(GameScore.Scene.TRAIN)
 			if rules.linear_active():
@@ -550,13 +580,16 @@ func update_focus() -> void:
 	if rules.linear_active() and focused.get("mark") == "exit":
 		if focused.get("action") == "go-station-from-train":
 			action_label = "下车"
+		elif focused.get("action") == "go-" + StoryRules.MioRoom.ID:
+			action_label = "回家"
 		elif focused.get("action") == "go-prologue-train":
 			action_label = "出发"
-		elif focused.get("action") in ["go-station", "go-town", "go-village-lane", "go-village-upper", "go-village-shrine"]:
+		elif focused.get("action") in ["go-station", "go-town", "go-village-station-slope", "go-village-lane", "go-village-upper", "go-village-shrine"]:
 			action_label = "前往"
 	hud.set_inspect_visual(not focused.is_empty(), "存档" if focused.get("mark") == "save" else action_label)
 	hud.set_lantern_resonance(not rules.linear_active() and not focused.is_empty() and actions.has_other_era_secret(focused))
-	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")))
+	var art_center := MapView.point(focused.focusAt) if focused.get("focusOnArt", false) else Vector2.INF
+	map.set_focus(focused.get("id", ""), front, focused.has("character"), str(focused.get("mark", "inspect")), art_center)
 
 func doorway_slide(axis: Vector2i) -> Vector2i:
 	if rules.linear_active() and rules.in_fog_hunt():
@@ -899,7 +932,7 @@ func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := fa
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition(under_cover)
 	hud.close()
-	if not under_cover:
+	if not under_cover and id != StoryRules.Terraces.SLOPE and previous_id != StoryRules.Terraces.SLOPE:
 		score.play_sfx("door")
 	changed("" if rules.linear_active() else arriving.sub)
 	if not under_cover:
@@ -1536,8 +1569,7 @@ func show_pause() -> void:
 		save_preferences()
 		show_pause())
 	hud.option("动画与光雾 · " + ("静稳" if reduced_motion else "正常"), func():
-		reduced_motion = not reduced_motion
-		map.set_reduced_motion(reduced_motion)
+		set_reduced_motion(not reduced_motion)
 		save_preferences()
 		show_pause())
 	hud.option("返回标题", show_home)
