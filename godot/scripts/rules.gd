@@ -157,6 +157,8 @@ func linear_staged_actors(zone: String) -> Dictionary:
 					companions["linear-miko"] = Vector2i(20,13)
 				return companions
 			"shrine-hall":
+				if stage == "ch3_share":
+					return {"linear-mio": Vector2i(6,6), "linear-saya": Vector2i(10,7)}
 				return {"linear-mio": Vector2i(6,6), "linear-saya": Vector2i(10,7), "linear-soma": Vector2i(3,7)}
 			"town-se-shop":
 				return {"linear-mio": Vector2i(3,7), "linear-saya": Vector2i(1,4), "linear-soma": Vector2i(7,5)}

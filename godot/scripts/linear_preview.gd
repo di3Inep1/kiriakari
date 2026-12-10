@@ -493,8 +493,17 @@ func interact(action: String) -> bool:
 		return false
 	if CLASSROOM.has(action):
 		var scene: Array = CLASSROOM[action]
-		if rules.flag("proAgreed") or rules.flag(scene[0]):
+		if rules.flag("proAgreed"):
 			game.hud.show_notice(rules.objective())
+			return true
+		if rules.flag(scene[0]):
+			var repeat_lines := {
+				"pro-saya": ["纱夜", "你去和陆他们也说一声吧，我把饭团纸先折起来。"],
+				"pro-riku": ["陆", "这带子挂这儿正合适。等会儿把照片也拍进 DV 里备个底。"],
+				"pro-aoi": ["葵", "等大家都聊完了，过来后墙这边，我给你们看那张最怪的图。"],
+				"pro-soma": ["苍真", "车次我抄在背面了，先把大家都叫过来确认一遍时间。"],
+			}
+			game.talk([repeat_lines[action]])
 			return true
 		var staging := Callable()
 		if action == "pro-riku":
@@ -583,10 +592,16 @@ func interact(action: String) -> bool:
 		"linear-mio":
 			if step() == "bucket_search" and rules.flag("linearFirstRecording"):
 				return_with_recording()
+			elif step() == "bucket_search":
+				game.talk([["澪", "你的手机还在炉边充着电呢。拍完了早点回来。"]])
+			elif step() == "film":
+				game.talk([["澪", "我们就在铺门口，绝不走开。一拍完那个缺口就立刻回来，听见喊声也别多留。"]])
 			else:
 				game.note("澪把引灯护在身前，正留意着街口的动静。")
 		"linear-riku":
-			if step() == "calendar":
+			if step() == "workshop" and rules.flag("linearWorkshopKnotReady"):
+				game.talk([["陆", "桌边竹篾弹得厉害，我先扶着这头。系好了咱们看看怎么帮婆婆搭把手。"]])
+			elif step() == "calendar":
 				if rules.active_era() == "0715":
 					calendar()
 				else:
@@ -595,10 +610,23 @@ func interact(action: String) -> bool:
 				game.note("陆把 DV 的带子绕到手腕上，朝铺门看了一眼。")
 		"linear-saya":
 			if step() == "workshop":
-				game.talk([["纱夜", "先跟人家打声招呼吧。咱们这么多人进来，别吓着她。"]])
+				if rules.flag("linearWorkshopKnotReady"):
+					game.talk([["纱夜", "桌角那盏灯的红绳松了。我先按着灯纸，澪，你替婆婆系紧吧。"]])
+				else:
+					game.talk([["纱夜", "先跟人家打声招呼吧。咱们这么多人进来，别吓着她。"]])
+			elif step() == "bucket_search":
+				game.talk([["纱夜", "外头雨还没小，拿好提梁，别滑倒了。"]])
+			elif step() == "film":
+				game.talk([["纱夜", "我把铺门开着一点。真的只拍这一段就好，不许再去别的地方找人。", "worried"]])
+			elif step() == "discovery":
+				game.talk([["纱夜", "井里的水又满上来了……澪，你拿稳灯，帮我看着点葵。", "worried"]])
 			else:
 				game.note("纱夜朝澪身边靠了靠。" if rules.state.zone == "town" else "纱夜晾好外套，回去替婆婆压着灯纸。")
-		"linear-soma": game.talk([["苍真","我守着门。他要是回来，我就喊你们。"]])
+		"linear-soma":
+			if step() == "discovery":
+				game.talk([["苍真", "铺里这儿黑得看不见底，门缝也都是灰。你们在井边看仔细，别靠近井沿。", "worried"]])
+			else:
+				game.talk([["苍真","我守着门。他要是回来，我就喊你们。"]])
 		"linear-aoi": game.talk([["葵", "澪，能把灯往井沿那边挪一点吗？陆说过要给我拍照的……他不会就这么走了。", "worried"]])
 		"linear-calendar": calendar()
 		"well": well()
@@ -609,7 +637,11 @@ func interact(action: String) -> bool:
 		"town-saya": game.talk([["纱夜", "澪，冷不冷？伞往你那边挪一点吧。"]])
 		"town-aoi": game.talk([["葵", "奇怪，门口还摆着鞋，里面却一点声音都没有。"]])
 		"town-riku": game.talk([["陆", "镜头上全是水珠。……这里怎么连电视声都听不见？"]])
-		"town-soma": game.talk([["苍真", "手机还是没信号。西边有扇窗亮着，要是有人，可以去问问路。"]])
+		"town-soma":
+			if step() == "workshop" and rules.flag("linearReturnBlocked"):
+				game.talk([["苍真", "连回站台的石阶都被雾吞住了。先到那间亮着灯的屋子问问吧。", "worried"]])
+			else:
+				game.talk([["苍真", "手机还是没信号。西边有扇窗亮着，要是有人，可以去问问路。"]])
 		"bench": game.note("木板是干的，上面落着一层灰。" if step() == "arrival" else "靠外的半张椅子已经被雨打湿了。")
 		"office-window": game.note("玻璃上积着灰，外头看不见人影。" if step() == "arrival" else "水淌过玻璃。站台那头好像有个人。")
 		"office-umbrellas": game.note("伞面上积了一层灰。" if step() == "arrival" else "伞尖还在往下滴水。")
@@ -636,11 +668,38 @@ func station_companion(action: String) -> void:
 		game.talk([["纱夜", "澪，你看闸口旁边。"] if action == "st-saya" else ["葵", "……他什么时候站在那儿的？"]])
 		return
 	var line: Array
-	match action:
-		"st-saya": line = ["纱夜", "那扇窗还亮着。你要是过去，记得喊我。" if first else "刚才还怕屋里没人，现在那个人一开口，我反倒更怕了。"]
-		"st-riku": line = ["陆", "什么都拍不到。我的相机快贴到站牌上了。" if first else "檐下在滴水，你听。我进站时相机外壳还是干的。"]
-		"st-aoi": line = ["葵", "我刚朝那边喊了一嗓子，站台那头压根没人搭理。" if first else "那人就不能多说两个字吗？弄得我都不敢问返程车了。"]
-		_: line = ["苍真", "先别下石阶。去有灯的那头看看。" if first else "你把票收好。等能看清路了，我们再下去。"]
+	if first:
+		match action:
+			"st-saya": line = ["纱夜", "那扇窗还亮着。你要是过去，记得喊我。"]
+			"st-riku": line = ["陆", "什么都拍不到。我的相机快贴到站牌上了。"]
+			"st-aoi": line = ["葵", "我刚朝那边喊了一嗓子，站台那头压根没人搭理。"]
+			_: line = ["苍真", "先别下石阶。去有灯的那头看看。"]
+	elif not rules.flag("renMet"):
+		match action:
+			"st-riku": line = ["陆", "檐下在滴水，你听。我进站时相机外壳还是干的。"]
+			_: line = ["苍真", "你把票收好。等能看清路了，我们再下去。"]
+	elif not rules.flag("lantern"):
+		match action:
+			"st-saya": line = ["纱夜", "刚才还怕屋里没人，现在那个人一开口，我反倒更怕了。"]
+			"st-aoi": line = ["葵", "那人就不能多说两个字吗？弄得我都不敢问返程车了。"]
+			"st-riku": line = ["陆", "他手里那把钳子反着光呢。还是先按他说的，把灯弄亮吧。"]
+			_: line = ["苍真", "他只认灯和票，别的什么都不肯回。先把站务室里的灯点着再说。"]
+	elif not rules.flag("ticketPunched"):
+		match action:
+			"st-saya": line = ["纱夜", "灯亮起来，周围反而显得更暗了……我跟在你后面，把票拿过去吧。"]
+			"st-aoi": line = ["葵", "这回有光了，他总不能再把我们拦在外头了吧？"]
+			"st-riku": line = ["陆", "这光刚好能照清人影。走，看看他剪完票放不放行。"]
+			_:
+				if rules.flag("linearTimetableRead"):
+					line = ["苍真", "刚看过时刻表，今晚只有下来这一班。先别在站台上淋雨了，下去再找人问路。", "worried"]
+				else:
+					line = ["苍真", "那张时刻表上的字好像变了，有空看一眼。先去把票给闸口那位吧。"]
+	else:
+		match action:
+			"st-saya": line = ["纱夜", "闸门开了。石阶湿得很，澪，你走慢一点。"]
+			"st-aoi": line = ["葵", "终于肯放人了！快下去看看下面还有没有亮灯的人家。"]
+			"st-riku": line = ["陆", "总算能离开站台了。下街那边看着比这儿背风。"]
+			_: line = ["苍真", "车站在山肩高处，下面就是下街。大家跟紧，别在石阶上走散。"]
 	game.talk([line])
 
 func use_item(id: String, action: String) -> void:
@@ -703,7 +762,16 @@ func board_train() -> void:
 
 func train_talk(action: String) -> void:
 	if rules.flag("linearTrainArrived"):
-		game.hud.show_notice(rules.objective())
+		var lines := {
+			"trn-saya": ["纱夜", "门好像松了……澪，书包背好再起身。", "worried"],
+			"trn-riku": ["陆", "真停稳了。先下站台看看站牌是不是写着雾灯站。"],
+			"trn-aoi": ["葵", "好雾啊……车门在中间，走吧！"],
+			"trn-soma": ["苍真", "车门开的时间不会太长，拿好东西一起下车。"],
+		}
+		if lines.has(action):
+			game.talk([lines[action]])
+		else:
+			game.hud.show_notice(rules.objective())
 		return
 	# All entry points converge on the same group discussion.
 	var lines: Array = NightTrain.discussion(action)
@@ -884,11 +952,14 @@ func workshop() -> void:
 			if rules.flag("linearFirstRecording"):
 				return_with_recording()
 			else:
-				game.note("井在街南，沿着下街往下走就能看见。")
+				game.talk([["凪婆婆", "街南那口井就在路口边上，雨大，打半桶就快回来。"]])
 		"calendar":
 			game.note("凪婆婆正把一根根竹篾扎成灯架。" if rules.active_era() == "0716" else "凪婆婆低着头，在挑一根合用的竹篾。")
 		"search_riku":
-			game.talk([["凪婆婆","还没回来呢。你们也要出去？门给你们留着。"]])
+			if rules.flag("linearSearchedUpper"):
+				game.talk([["凪婆婆", "北坡这几家晚上都早早落了闩。别淋着风太久，找不着就回来暖暖手。"]])
+			else:
+				game.talk([["凪婆婆","还没回来呢。你们也要出去？门给你们留着。"]])
 		"dry_well":
 			game.talk([
 				["", "婆婆背对着门，正低头扎着灯骨。"],
@@ -910,9 +981,12 @@ func workshop() -> void:
 				game.changed()
 				offer_return_to_well())
 		"film":
-			offer_return_to_well()
+			game.talk([["凪婆婆", "明晚才用得着那水呢。外头眼下没下雨，风可凉，早点回来喝口热的。"]])
 		"river_water":
-			game.note("井里没水的话，就沿着街往东。浅水处能下手打水。")
+			if rules.flag("linearBridgeChecked"):
+				game.talk([["凪婆婆", "桥头那边没人吧？今夜不放灯。水在街东头那片浅滩，就在小桥南面，别走错了。"]])
+			else:
+				game.note("井里没水的话，就沿着街往东。浅水处能下手打水。")
 		_:
 			game.note("凪婆婆把修到一半的灯放在桌上，让出了一块放水的位置。")
 

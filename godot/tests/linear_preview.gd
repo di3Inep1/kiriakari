@@ -32,9 +32,11 @@ func run() -> void:
 		and is_instance_valid(game.hud.closeup_picture) and game.hud.closeup_picture.texture.resource_path == "res://content/cg-prologue-saya.png"
 		and not rules.flag("proAgreed"), "Saya's first personal dialogue immediately opens her own CG")
 	drain()
-	inspect("pro-saya")
-	require(not game.hud.panel_open and rules.state.seen.count("cg-prologueSaya") == 1,
-		"Repeating Saya's interaction does not reopen her CG")
+	inspect("pro-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "陆" in game.active_dialogue[0][1]
+		and rules.state.seen.count("cg-prologueSaya") == 1,
+		"Repeating Saya's interaction returns her repeat line without reopening her CG")
+	drain()
 	for action: String in ["pro-riku", "pro-soma", "pro-aoi"]:
 		inspect(action)
 	require(rules.flag("proAgreed") and game.map.actors.is_empty()
@@ -121,6 +123,10 @@ func run() -> void:
 	require(not object("ren").is_empty(), "Ren appears after the resonance")
 	require(not rules.is_open("station", Vector2i(20, 10)), "Ren blocks his tile while he is on the platform")
 	inspect("ren")
+	inspect("st-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "点着" in game.active_dialogue[0][1],
+		"Soma updates his station dialogue after meeting Ren before lighting the lantern")
+	drain()
 	inspect("go-station-shed")
 	inspect("toolbox")
 	game.actions.use_item("dryMatches")
@@ -128,6 +134,10 @@ func run() -> void:
 	inspect("go-station")
 	inspect("ren")
 	require(rules.flag("ticketPunched"), "Ren punches the ticket after Mio lights the lamp")
+	inspect("st-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "闸门开了" in game.active_dialogue[0][1],
+		"Saya acknowledges the opened station gate")
+	drain()
 	var gate_open := prop_sprite("ticket-gate", true)
 	require(gate_open != null and gate_open.position == gate_origin and rules.is_open("station",Vector2i(23,13))
 		and not rules.is_open("station",Vector2i(22,13)) and not rules.is_open("station",Vector2i(24,13)),
@@ -217,6 +227,11 @@ func run() -> void:
 		and "cg-linearWorkshop" not in rules.state.seen, "The first meeting starts with Mio greeting a stranger")
 	drain()
 	require(rules.flag("linearWorkshopKnotReady") and rules.controlled_actor() == 0, "Mio can move and tie the offered guide lantern herself")
+	inspect("linear-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "红绳" in game.active_dialogue[0][1]
+		and "打声招呼" not in game.active_dialogue[0][1],
+		"Saya prompts tying the lantern knot instead of greeting Nagi again")
+	drain()
 	inspect("workbench")
 	var workshop_floor: TileMapLayer = game.map.world.get_node("TileLayer_LanternWorkshop")
 	require(workshop_floor.get_used_cells().size() == 12*11
@@ -333,6 +348,32 @@ func run() -> void:
 	press("直接赶回井边")
 	require(rules.state.zone == "town" and game.from == LinearPreview.FILM_APPROACH and rules.controlled_actor() == 5,
 		"Riku chooses the short path to the same well approach")
+	if rules.flag("linearPhotoTouched"):
+		inspect("linear-mio", false)
+		require(game.active_dialogue[0][0] == "澪" and "绝不走开" in game.active_dialogue[0][1],
+			"Mio speaks her reunion promise outside the workshop during film stage")
+		drain()
+		inspect("linear-saya", false)
+		require(game.active_dialogue[0][0] == "纱夜" and "不许再去别的地方" in game.active_dialogue[0][1],
+			"Saya cautions Riku outside the workshop during film stage")
+		drain()
+		inspect("go-town-workshop")
+	else:
+		inspect("go-town-workshop")
+		inspect("linear-mio", false)
+		require(game.active_dialogue[0][0] == "澪" and "绝不走开" in game.active_dialogue[0][1],
+			"Mio speaks her reunion promise in legacy film stage")
+		drain()
+		inspect("linear-saya", false)
+		require(game.active_dialogue[0][0] == "纱夜" and "不许再去别的地方" in game.active_dialogue[0][1],
+			"Saya cautions Riku in legacy film stage")
+		drain()
+	inspect("linear-nagi", false)
+	require(game.active_dialogue[0][0] == "凪婆婆" and "明晚才用得着那水呢" in game.active_dialogue[0][1]
+		and not game.dialogue_has_choices(game.active_dialogue[0]),
+		"Talking to Nagi during film stage stays in character without reopening the shortcut menu")
+	drain()
+	inspect("go-town")
 	inspect("well", false)
 	require(not rules.in_fog_hunt(), "Lining up the second recording leaves Riku in control")
 	press("录制")
@@ -440,17 +481,46 @@ func run() -> void:
 		"Finding Aoi in person opens her Chapter 3 CG")
 	drain()
 	require(game.linear_preview.step() == "ch3_route" and rules.controlled_actor() == 8 and rules.flag("linearCh3Intro"), "Aoi takes control for the alley investigation")
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "小巷" in game.active_dialogue[0][1],
+		"Soma introduces the western alley during ch3_route")
+	drain()
 	inspect("ch3-south-west")
 	require(game.linear_preview.step() == "ch3_ascent" and rules.flag("linearCh3BlockedSeen"), "Present-day blocked lane recorded")
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "青苔" in game.active_dialogue[0][1],
+		"Soma comments on the mossy stones in lower town before climbing")
+	drain()
 	inspect("go-village-lane")
 	check_ch3_actors()
+	inspect("linear-mio", false)
+	require(game.active_dialogue[0][0] == "澪" and "风铃" in game.active_dialogue[0][1],
+		"Mio notes the still wind chime on the ascent through village-lane")
+	drain()
 	inspect("go-village-upper")
 	check_ch3_actors()
+	inspect("linear-mio", false)
+	var recalls_photo: bool = "雨声就断了" in game.active_dialogue[0][1]
+	require(game.active_dialogue[0][0] == "澪" and recalls_photo == rules.flag("linearPhotoTouched"),
+		"Mio only recalls the photograph and stopped rain on the route that saw them")
+	drain()
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "参道" in game.active_dialogue[0][1],
+		"Soma points out the shrine approach on village-upper")
+	drain()
 	inspect("go-village-shrine")
 	require(rules.state.zone == "village-shrine" and rules.active_era() == "present", "The party climbs all three northern maps")
 	check_ch3_actors()
+	inspect("linear-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "殿门" in game.active_dialogue[0][1],
+		"Saya notices the closed hall at the shrine on ascent")
+	drain()
 	inspect("ch3-ema")
 	require(game.linear_preview.step() == "ch3_confirm" and rules.active_era() == "0715" and not rules.flag("linearCh3DateConfirmed") and object("linear-miko").is_empty(), "Date stays unconfirmed until inspecting the tablet")
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and game.active_dialogue[0].size() > 2 and game.active_dialogue[0][2] == "startled" and "变暖" in game.active_dialogue[0][1],
+		"Soma reacts startled to the sudden warm wind during ch3_confirm")
+	drain()
 	inspect("ch3-ema")
 	require(game.linear_preview.step() == "ch3_court" and rules.flag("linearCh3DateConfirmed"), "Dating the tablet unlocks the courtyard inquiry")
 	var old_ch3 := "--legacy" in OS.get_cmdline_user_args()
@@ -469,7 +539,15 @@ func run() -> void:
 	inspect("village-hall")
 	require(object("go-shrine-hall").is_empty() and object("linear-miko").is_empty(), "The hall and encounter wait for the courtyard clues")
 	inspect("ch3-hokora")
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "先月后山" in game.active_dialogue[0][1],
+		"Soma updates courtyard guidance after checking the hokora")
+	drain()
 	inspect("village-basin")
+	inspect("linear-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "谁也别留在外头" in game.active_dialogue[0][1],
+		"Saya urges everyone to enter together once both courtyard clues match")
+	drain()
 	inspect("village-hall")
 	inspect("go-shrine-hall")
 	require(rules.state.zone == "shrine-hall" and game.linear_preview.step() == "ch3_hall"
@@ -488,14 +566,22 @@ func run() -> void:
 	await screenshot("linear-13-shrine-hall")
 	check_ch3_actors()
 	inspect("sh-altar")
-	inspect("sh-scrolls")
+	var sash_first := "--skip-notice" in OS.get_cmdline_user_args()
+	inspect("sh-miko-stand" if sash_first else "sh-scrolls")
 	game.show_home()
 	press("线性章节试玩")
 	press("继续试玩")
-	require(rules.state.zone == "shrine-hall" and rules.flag("linearCh3Scroll") and not rules.flag("linearCh3Sash"), "The hall visit and partial evidence persist")
+	require(rules.state.zone == "shrine-hall" and rules.flag("linearCh3Scroll") == (not sash_first)
+		and rules.flag("linearCh3Sash") == sash_first, "Either first hall clue survives reloading")
 	inspect("go-village-shrine")
 	inspect("go-shrine-hall")
-	inspect("sh-miko-stand")
+	inspect("linear-soma", false)
+	var missing_clue: String = "古卷" if sash_first else "小签"
+	var found_clue: String = "小签" if sash_first else "古卷"
+	require(game.active_dialogue[0][0] == "苍真" and missing_clue in game.active_dialogue[0][1]
+		and found_clue not in game.active_dialogue[0][1], "Soma points only to the unread hall clue")
+	drain()
+	inspect("sh-scrolls" if sash_first else "sh-miko-stand")
 	inspect("sh-altar", false)
 	var sigils := {"月": "moon", "山": "mountain", "川": "river", "舟": "boat"}
 	for key: Button in game.hud.body.find_children("*", "Button", true, false):
@@ -536,10 +622,24 @@ func run() -> void:
 		press("录制")
 		drain()
 		require(game.linear_preview.step() == "ch3_share" and rules.flag("linearCh3WarningRecorded") and not rules.flag("linearCh3WarningShared"), "Local warning recorded before sharing")
+		inspect("go-shrine-hall")
+		require(rules.state.zone == "shrine-hall" and object("linear-soma").is_empty()
+			and not rules.is_open("shrine-hall", Vector2i(6,6)) and rules.is_open("shrine-hall", Vector2i(3,7)),
+			"On returning to the hall, Mio is there and Soma leaves no invisible obstacle")
+		inspect("linear-mio", false)
+		require(game.active_dialogue[0][0] == "澪" and "殿外" in game.active_dialogue[0][1]
+			and not rules.flag("linearCh3WarningShared"), "Mio directs Aoi back to the courtyard before the warning is shared")
+		drain()
+		inspect("go-village-shrine")
+		require(not object("linear-soma").is_empty(), "Soma is available in the courtyard to watch the recording")
 		inspect("linear-soma")
 	require(game.linear_preview.step() == "ch3_shop" and rules.flag("linearCh3WarningShared"), "All companions hear the warning before descending")
 	inspect("go-village-upper")
 	inspect("go-village-lane")
+	inspect("linear-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and "东南小铺" in game.active_dialogue[0][1],
+		"Saya expresses unease about the south shop while descending village-lane")
+	drain()
 	inspect("go-town")
 	require(rules.state.zone == "town" and rules.active_era() == "0715" and rules.controlled_actor() == 8, "The party returns by the same route")
 	check_ch3_actors()
@@ -547,10 +647,26 @@ func run() -> void:
 	require(game.linear_preview.step() == "ch3_shop" and not rules.flag("linearCh3AoiMissing"), "Visiting the alley early cannot trigger the incident")
 	inspect("go-town-se-shop")
 	check_ch3_actors()
-	inspect("asumi")
+	inspect("linear-soma", false)
+	var shop_hint: String = game.active_dialogue[0][1]
+	require("柜台" in shop_hint and "半月" not in shop_hint and "针孔" not in shop_hint,
+		"Soma directs Aoi to the counter before the physical clues are found")
+	drain()
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "找你要的那张吧" in game.active_dialogue[0][1],
+		"Asumi greets the group before the shop clues are inspected")
+	drain()
 	inspect("shopMemo")
 	inspect("se-window-dishes")
+	inspect("linear-mio", false)
+	require(game.active_dialogue[0][0] == "澪" and "纸架" in game.active_dialogue[0][1],
+		"Mio points toward the paper rack after inspecting the window pinholes")
+	drain()
 	inspect("se-lantern-rack")
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "柜台" in game.active_dialogue[0][1],
+		"Asumi updates her line once both paper mark and pinholes are inspected")
+	drain()
 	inspect("go-town")
 	inspect("go-town-se-shop")
 	inspect("shopMemo", false)
@@ -562,6 +678,14 @@ func run() -> void:
 	press("半月纹 · 双孔")
 	drain()
 	require(rules.flag("linearCh3DeliveryMatched") and not rules.flag("linearCh3AoiMissing"), "Matching the receipt points to the street-side corner")
+	inspect("linear-mio", false)
+	require(game.active_dialogue[0][0] == "澪" and "单子已经对出来了" in game.active_dialogue[0][1],
+		"Mio stops hinting at dishes once the delivery slip is matched")
+	drain()
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "石墙外" in game.active_dialogue[0][1],
+		"Asumi acknowledges the matched delivery slip")
+	drain()
 	inspect("go-town")
 	check_south_corner()
 	inspect("ch3-south-west")
@@ -570,6 +694,15 @@ func run() -> void:
 	press("确认同一处墙角")
 	drain()
 	require(game.linear_preview.step() == "ch3_search" and rules.active_era() == "present" and rules.controlled_actor() == 0 and rules.flag("linearCh3AoiMissing") and rules.flag("linearCh3Aftermath"), "Aoi disappears and Mio resumes control without a second fog hunt")
+	inspect("linear-soma", false)
+	require(game.active_dialogue[0][0] == "苍真" and "别硬抬石块" in game.active_dialogue[0][1]
+		and "急着下结论" not in game.active_dialogue[0][1],
+		"Soma reacts to Aoi's disappearance instead of repeating his static ch3_route line")
+	drain()
+	inspect("linear-saya", false)
+	require(game.active_dialogue[0][0] == "纱夜" and game.active_dialogue[0].size() > 2 and game.active_dialogue[0][2] == "startled",
+		"Saya reacts startled right after Aoi disappears at the rockslide")
+	drain()
 	check_south_corner()
 	inspect("ch3-south-west")
 	require(game.linear_preview.step() == "ch3_complete" and rules.flag("linearCh3EvidenceFound") and not rules.flag("aoiMissing") and not rules.flag("aoiFound"), "Chapter 3 ends without classic story flags")

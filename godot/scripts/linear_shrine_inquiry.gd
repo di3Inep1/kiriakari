@@ -42,6 +42,10 @@ static func interact(game: Node, action: String) -> bool:
 		"sh-altar":
 			if rules.flag("linearCh3RiteSolved"):
 				game.note("四枚灯印已经就位。带着东南小铺店印的存根收在葵手里。")
+			elif rules.flag("linearCh3Scroll") and not rules.flag("linearCh3Sash"):
+				game.note("还差一条。右边的巫女服衣带上别着一张小签。")
+			elif rules.flag("linearCh3Sash") and not rules.flag("linearCh3Scroll"):
+				game.note("还差一条。左边桌上的古卷画着几座灯台。")
 			elif not rules.flag("linearCh3Scroll") or not rules.flag("linearCh3Sash"):
 				game.note("木托上有四道浅槽。左手的古卷画着灯座，右边衣架的衣带上别了一张小签。")
 			else:
@@ -49,11 +53,21 @@ static func interact(game: Node, action: String) -> bool:
 		"shopMemo":
 			if rules.flag("linearCh3DeliveryMatched"):
 				game.note("两联的水印和针孔都合上了。去处一栏写的是「南巷西口，石墙外收灯」。")
+			elif rules.flag("linearCh3PaperMark") and not rules.flag("linearCh3Pinholes"):
+				game.note("三张单子里有不止一张印着半月。窗边的蓝边碟下还压着东西。")
+			elif rules.flag("linearCh3Pinholes") and not rules.flag("linearCh3PaperMark"):
+				game.note("光对上孔眼还分不出来。纸架上也有这批灯纸，拿起来透光看看。")
 			elif not rules.flag("linearCh3PaperMark") or not rules.flag("linearCh3Pinholes"):
-				game.note("三张交接联的日期完全一样。纸架上有同批的灯纸，窗边还压着穿联用的针。")
+				game.note("三张交接联的日期完全一样。葵看了看纸架，又望向窗边那只蓝边碟。")
 			else:
 				slips(game)
-		"asumi": game.talk([["阿澄", "前一天备灯，第二天才放。收灯的单子放在柜台，找你要的那张吧。可别把那一摞的先后理乱了。"]])
+		"asumi":
+			if rules.flag("linearCh3DeliveryMatched"):
+				game.talk([["阿澄", "写着石墙外？那就在街面上。你把两联收好，别再散了。"]])
+			elif rules.flag("linearCh3PaperMark") and rules.flag("linearCh3Pinholes"):
+				game.talk([["阿澄", "那就拿到灯下对一对。柜台这头空着，够你把纸摊开。"]])
+			else:
+				game.talk([["阿澄", "前一天备灯，第二天才放。收灯的单子放在柜台，找你要的那张吧。可别把那一摞的先后理乱了。"]])
 		"se-stools": game.note("凳上留着一小片弯曲的竹篾。有人在这儿等过刚糊好的灯。")
 		_: return false
 	return true

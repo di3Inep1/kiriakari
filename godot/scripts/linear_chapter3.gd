@@ -188,26 +188,227 @@ static func interact(game: Node, action: String) -> bool:
 				warning(game)
 		"linear-soma":
 			if stage == "ch3_share":
-				share(game)
+				if rules.state.zone == "village-shrine":
+					share(game)
 			else:
-				game.talk([["苍真", "先记住我们看到的东西。别急着下结论。"]])
+				game.talk([companion_line(rules, "linear-soma")])
 		"linear-mio":
-			if rules.state.zone == "town-se-shop":
-				game.talk([["澪", "窗边有只蓝边碟。风从缝里进来，可它底下的纸一点都没动。"]])
-			else:
-				game.talk([["澪", "灯在这里。我们一起走。"]])
+			game.talk([companion_line(rules, "linear-mio")])
 		"linear-saya":
-			game.talk([["纱夜", "葵，慢一点。我们就在你身后。" if rules.controlled_actor() == 8 else "澪……她刚才还在这里。"]])
+			game.talk([companion_line(rules, "linear-saya")])
 		"village-hall": game.note("拜殿的门合着。没有人应声。")
 		"village-basin": game.note("石槽里是干杉叶。" if rules.active_era() == "present" else "竹勺整齐搭在盛水的石槽边。")
-		"village-photo": game.note("玻璃里的旧照片还在。现在不是找那间红屋顶的时候。")
-		"village-tree", "village-lookout", "village-view": game.note("从高处望去，街巷被层层屋顶和岩台挡住。")
-		"village-eaves", "village-rail": game.note("杉林很静。偶尔有风从檐下穿过。")
-		"well": game.note("这就是找到陆的挂饰的井。")
+		"village-photo":
+			if rules.active_era() == "present":
+				game.note("玻璃上的水气早干了，只留着几圈擦痕。" if rules.flag("linearPhotoTouched")
+					else "橱窗玻璃蒙着灰，隔着窗只看清几张照片的白边。")
+			else:
+				game.note("橱窗里摆着几张旧街景。玻璃映着街灯，照相馆里一片黑。")
+		"village-tree":
+			if rules.active_era() == "present":
+				game.note("树影盖住半条石阶，枝叶间没有风。")
+			else:
+				game.note("暖风从枝叶间穿过。下面几条屋顶在夜色里露出一角。")
+		"village-lookout", "village-view":
+			if rules.active_era() == "present":
+				game.note("从高处望去，下街屋顶和南巷一侧全压在暗影里。")
+			else:
+				game.note("远处的灯铺还亮着一点昏黄的光，再往南便是黑沉沉的河岸。")
+		"village-eaves":
+			if rules.active_era() == "present":
+				game.note("风铃的纸尾缠在檐钩上，一动也不动。")
+			else:
+				game.note("暖风擦过屋檐，风铃的玻璃轻响了一声，听起来比刚才近得多。")
+		"village-rail":
+			if rules.active_era() == "present":
+				game.note("岩缝里的水干得发白，只剩石阶边一圈旧水渍。")
+			else:
+				game.note("岩面在十五号的夜风里还是干的，和十六号雨夜完全不同。")
+		"well":
+			if stage in ["ch3_search", "ch3_complete"]:
+				game.note("井水又满到了缺口边缘。灯光一晃，水里映出井沿的断面。")
+			elif rules.active_era() == "0715":
+				game.note("井沿缺了一小块，绳子和桶还搭在旁边，底下没有水声。")
+			else:
+				game.note("这就是找到陆的挂饰的井。")
 		"notice": game.note("祭典告示已经褪色。" if rules.active_era() == "present" else "告示的木框已经备好，纸还没贴上。")
 		"save-lantern": game.save(); game.hud.show_notice("已存档。")
 		_: game.hud.show_notice(rules.objective())
 	return true
+
+static func companion_line(rules: StoryRules, actor: String) -> Array:
+	var stage: String = rules.state.linear_step
+	var zone: String = rules.state.zone
+	match stage:
+		"ch3_route":
+			match actor:
+				"linear-soma": return ["苍真", "石井旁边这条向西的小巷，我地图上标过。先去巷口看看通不通，别往石堆里钻。"]
+				"linear-mio": return ["澪", "灯一直在亮着。你走前面看路，我们就在你后头几步。"]
+				_: return ["纱夜", "口袋里的挂饰收好了吗？慢一点走，石板靠南这边有点暗。", "worried"]
+		"ch3_ascent":
+			match zone:
+				"town":
+					match actor:
+						"linear-soma": return ["苍真", "西侧落石长满青苔，不是今晚刚塌的。别硬搬，先沿北坡上神社找记录。"]
+						"linear-mio": return ["澪", "北坡的台阶在街北边，从制灯铺东侧那边上去就是。"]
+						_: return ["纱夜", "我真不想把那张堵死的照片留在这儿……走吧，早点上山看看有没有人。", "worried"]
+				"village-lane":
+					match actor:
+						"linear-soma": return ["苍真", "上次我们只到桥头，北坡这段我也是头一回走。两边门户都锁死了，继续往东转上石阶。"]
+						"linear-mio":
+							return ["澪", "风铃一点都不动……上回这一路还听得见雨声。" if rules.flag("linearPhotoTouched")
+								else "风铃一点都不动。葵，你听，连屋檐下都没有滴水声。"]
+						_: return ["纱夜", "靠岩台这边留心脚下。这会儿没下雨，石阶边还是有些潮。"]
+				"village-upper":
+					match actor:
+						"linear-soma": return ["苍真", "到这层高处了，还是看不见河面。前面偏西那段台阶，在地图上就是通往神社的参道。"]
+						"linear-mio":
+							return ["澪", "就是这扇窗。上回我刚看清照片，雨声就断了。" if rules.flag("linearPhotoTouched")
+								else "右边像是间照相馆。窗里有照片，门还是关着的。"]
+						_: return ["纱夜", "路过这扇窗我心里还是毛毛的。神社会不会也像刚才的铺子一样空着？"]
+				_:
+					match actor:
+						"linear-soma": return ["苍真", "神社里没点灯，也没有守夜的人。左侧绘马架下似乎还压着木札，过去看看。"]
+						"linear-mio": return ["澪", "鸟居后面静得过分……先去左边看那些牌子，小心别踩到石槽边的落叶。"]
+						_: return ["纱夜", "殿门也是合着的。葵，你拍照片的时候别离我太远。", "worried"]
+		"ch3_confirm":
+			match actor:
+				"linear-soma": return ["苍真", "风突然变暖了……刚才那一下绝不是错觉。葵，再去照近点看那块木札。", "startled"]
+				"linear-mio": return ["澪", "引灯刚才自己颤了一下……你再看看札上的字是不是真变清楚了。", "worried"]
+				_: return ["纱夜", "地上的落叶刚才还是干的！这到底是怎么把我们换过来的……", "startled"]
+		"ch3_court":
+			var basin := rules.flag("linearCh3Basin")
+			var hokora := rules.flag("linearCh3Hokora")
+			if basin and hokora:
+				match actor:
+					"linear-soma": return ["苍真", "两枚印子对上了。拜殿门边的木闩应当能提起来了，走吧。"]
+					"linear-mio": return ["澪", "两条提示凑在一起就能开门了。去拜殿门前试试看。"]
+					_: return ["纱夜", "木牌能叠上了……我们一起进拜殿看看吧，谁也别留在外头。"]
+			elif basin:
+				match actor:
+					"linear-soma": return ["苍真", "先顺着水面顺序记下「月在川前」。另一半顺序应该留在林边小祠那头，去看看纱夜那边。"]
+					"linear-mio": return ["澪", "水槽边只刻了半段顺序。另一枚印子还在东边林下的小祠那里。"]
+					_: return ["纱夜", "小祠这边木牌背面写着字呢，葵，你快过来对一下。"]
+			elif hokora:
+				match actor:
+					"linear-soma": return ["苍真", "知道了「先月后山」。剩下那条线索多半就在西侧手水舍的石刻上，过去认认。"]
+					"linear-mio": return ["澪", "西边这个石槽灌满水了，水底好像刻着印记。过来我照给你看。"]
+					_: return ["纱夜", "我已经把小祠木牌背面的话记下了。再去看看澪那边的石槽吧。"]
+			else:
+				match actor:
+					"linear-soma": return ["苍真", "日期明确写着七月十五，也就是祭典前一晚。两枚印子大概对应手水舍和林边那座小祠。"]
+					"linear-mio": return ["澪", "水纹那个刻痕，应该就在手水舍石槽那儿。我去石槽边帮你照着。"]
+					_: return ["纱夜", "林边那座小祠……怎么背阴处也有字？我过去帮你看一眼背面。"]
+		"ch3_hall":
+			if zone != "shrine-hall":
+				match actor:
+					"linear-soma": return ["苍真", "拜殿门已经滑开了，祭典的纸面记录多半收在里面。进去吧。"]
+					"linear-mio": return ["澪", "里头摆着四枚灯印，还有两盏供灯。进去看看。"]
+					_: return ["纱夜", "外头太黑了，还是快进拜殿吧。"]
+			var has_scroll := rules.flag("linearCh3Scroll")
+			var has_sash := rules.flag("linearCh3Sash")
+			if has_scroll and has_sash:
+				match actor:
+					"linear-soma": return ["苍真", "四条都记下了。葵，你到神镜前排排看。"]
+					"linear-mio": return ["澪", "你去排，我帮你照着那四个槽。"]
+					_: return ["纱夜", "木印还在手边。别急，一个一个来。"]
+			match actor:
+				"linear-soma":
+					return ["苍真", "再看看右边衣带上的小签。" if has_scroll else "左边桌上摊着一卷古卷，先看看画的是什么。"]
+				"linear-mio":
+					if has_scroll:
+						return ["澪", "右边太暗了。我帮你照着，你看看衣带上的小签。"]
+					if has_sash:
+						return ["澪", "把灯往左边挪一点，桌上那卷古卷就能看清了。"]
+					return ["澪", "神镜前有四道浅槽，旁边没有写顺序。"]
+				_:
+					return ["纱夜", "右边那套巫女服的衣带上，好像别着一张小签。" if not has_sash else "左边桌上那卷古卷，也翻开看看吧。"]
+		"ch3_warning":
+			if zone == "shrine-hall":
+				match actor:
+					"linear-soma": return ["苍真", "等等……刚才殿外东侧是不是有人走过去？手里有存根，出去问清楚。"]
+					"linear-mio": return ["澪", "听见木阶那边响了一声……是守神社的人回来了吗？"]
+					_: return ["纱夜", "谁在外面？……葵，你手里拿好存根，出去的时候慢点。", "worried"]
+			else:
+				match actor:
+					"linear-soma": return ["苍真", "是……刚才那身红白衣服？先别靠太近，问清楚她知不知道陆的下落。", "worried"]
+					"linear-mio": return ["澪", "站在林子边缘那个人……你先过去喊她一声，我们就在这儿盯着。"]
+					_: return ["纱夜", "红白的衣服……怎么会有巫女站在树影底下？葵，小心点！", "startled"]
+		"ch3_share":
+			if zone == "shrine-hall":
+				match actor:
+					"linear-mio": return ["澪", "苍真还在殿外。我们出去，先给他看你拍到的。"]
+					_: return ["纱夜", "葵，慢点。我们一起出去找苍真。"]
+			else:
+				match actor:
+					"linear-mio": return ["澪", "刚才听见你喊了一声。手机里录到了什么？先给苍真看。", "worried"]
+					_: return ["纱夜", "葵，你的手在抖……来，站到我们这边。", "worried"]
+		"ch3_shop":
+			match zone:
+				"shrine-hall", "village-shrine":
+					match actor:
+						"linear-soma": return ["苍真", "林子里也没留下脚印。别停留了，拿着东南小铺的存根马上下山。", "worried"]
+						"linear-mio": return ["澪", "存根千万收好。下去以后直接进东南小铺，不要在街上乱走。"]
+						_: return ["纱夜", "我老记着录像最后那句「别分开」……我们挨紧一点下台阶。", "worried"]
+				"village-upper":
+					match actor:
+						"linear-soma": return ["苍真", "到这儿风还是暖的，日期应该还停在十五号。快走，天不早了。", "worried"]
+						"linear-mio": return ["澪", "那间照相馆里面黑着，没人。刚才在神社录到的声音，怎么越想越像有人在急着提醒我们……"]
+						_: return ["纱夜", "录像里她脸糊成一团那一下，我现在想起来手心还是凉的。前面再下一段坡就是了。", "worried"]
+				"village-lane":
+					match actor:
+						"linear-soma": return ["苍真", "石阶比刚才干些，但踩下去还是得看稳。下到主街以后往东南边走。"]
+						"linear-mio": return ["澪", "风铃在风里响了一声……至少这里不像刚才那样死沉沉的了。"]
+						_: return ["纱夜", "到下面以后真要去东南小铺？那家店在街南排东边，离南巷可不远……", "worried"]
+				"town":
+					match actor:
+						"linear-soma": return ["苍真", "前面南排东边那间就是东南小铺，里头亮着灯，去问问收灯的去向。"]
+						"linear-mio": return ["澪", "先别去南巷那边。她说「不要再往里走」，我们先把铺里的存根对清楚。"]
+						_: return ["纱夜", "店里头终于又看到亮灯的人家了……可是怎么一到街南我心就发紧。", "worried"]
+				_:
+					var has_mark := rules.flag("linearCh3PaperMark")
+					var has_pins := rules.flag("linearCh3Pinholes")
+					if has_mark and has_pins:
+						match actor:
+							"linear-soma": return ["苍真", "两处都看过了。葵，你拿着存根去柜台对一对。"]
+							"linear-mio": return ["澪", "水印和孔眼都摸清楚了。去柜台试试能不能拼上那张撕走的另一联。"]
+							_: return ["纱夜", "半月的水印……我也记住了。把存根拿去柜台对吧。"]
+					else:
+						match actor:
+							"linear-soma": return ["苍真", "先把存根拿给柜台那位看看。这里的单子，她比我们熟。"]
+							"linear-mio":
+								if has_pins:
+									return ["澪", "碟下的双针和存根的孔距一样。去看看纱夜旁边的纸架吧。"]
+								return ["澪", "窗边有只蓝边碟。风从缝里进来，可它底下的纸一点都没动。"]
+							_:
+								if has_mark:
+									return ["纱夜", "架上的纸都有半月水印。再去看看窗边碟子下面压着什么。"]
+								return ["纱夜", "左边架子上叠着好多糊灯的纸，透着光好像有暗纹。"]
+		"ch3_south":
+			match zone:
+				"town-se-shop":
+					match actor:
+						"linear-soma": return ["苍真", "收灯地点正好写着「南巷西口，石墙外」。跟红白身影警告的正是同一处——出去后只站在街上看，绝对别进巷。", "worried"]
+						"linear-mio": return ["澪", "单子已经对出来了。我们快回南巷口看一眼，记住，不能跨进墙角里边。"]
+						_: return ["纱夜", "怎么偏偏又是南巷……我们三个站在街面上陪着你，看一眼就走。", "worried"]
+				"town":
+					match actor:
+						"linear-soma": return ["苍真", "刚才拍的现世照片还在吧？站到石井南边那处街面上，看看十五号的巷口到底什么样。", "worried"]
+						"linear-mio": return ["澪", "巷口那块大石头好像不见了……别往前凑，就站在街上用手机对比。", "worried"]
+						_: return ["纱夜", "风突然凉了下来。葵，你答应过不进去的，就在这儿看看好不好？", "worried"]
+				_:
+					match actor:
+						"linear-soma": return ["苍真", "存根已经查清在街南西巷了，先回下街再说，别再往山上绕。"]
+						"linear-mio": return ["澪", "交接联的去处就在街南，大家赶紧下山，就在南巷外头看一眼。"]
+						_: return ["纱夜", "别再往上跑啦，我们得快点回街上看清南巷那头怎么回事。", "worried"]
+		"ch3_search":
+			if actor == "linear-soma":
+				return ["苍真", "别硬抬石块，上面还有松动的碎石。……她一直站在我们前面，先照照石缝底端有没有留下的东西。", "worried"]
+			return ["纱夜", "澪……她刚才还在这里，手机还举在手里……怎么一眨眼又是这些长苔的石头。", "startled"]
+		_:
+			if actor == "linear-soma":
+				return ["苍真", "陆和葵都不在原本该在的位置……东口小桥连着旧校书库，必须找到这条巷子的灾害记录。", "worried"]
+			return ["纱夜", "挂饰还在她口袋里……这次无论去哪儿，我们三个都不要再离手了。", "worried"]
 
 static func route_check(game: Node) -> void:
 	game.talk([
