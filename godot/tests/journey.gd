@@ -249,13 +249,26 @@ func run() -> void:
 	game.kbd_axis = Vector2i.ZERO
 	require(StoryRules.cell(rules.state.player) == Vector2i(7, 8) and rules.state.zone == "station",
 		"Keyboard UP beside a doorway stays cleanly on-grid without sideways drift")
-	# Touch joystick retains doorway corner-slide assist for mobile play.
+	# Each tap is shorter than the doorway's 80 ms hold.
+	const FRAME_TIME := 1.0 / 60.0
+	for tap in 2:
+		game.hud.stick.direction = Vector2i.UP
+		for frame in 4:
+			game._process(FRAME_TIME)
+		game.hud.stick.clear()
+		game._process(game.MOVE_TIME)
+	require(rules.state.zone == "station" and StoryRules.cell(rules.state.player) == Vector2i(7, 8),
+		"Separate short joystick pushes leave the player beside the doorway")
 	game.hud.stick.direction = Vector2i.UP
-	game._process(.01)
-	game._process(.18)
-	require(StoryRules.cell(rules.state.player) == Vector2i(6, 8), "Touch stick UP beside the doorway glides 1 tile to align")
-	game._process(.18)
+	var aligned := false
+	for frame in 36:
+		game._process(FRAME_TIME)
+		if rules.state.zone == "station-office":
+			break
+		if StoryRules.cell(rules.state.player) == Vector2i(6, 8):
+			aligned = true
 	game.hud.stick.clear()
+	require(aligned, "A steady joystick hold aligns the player with the doorway")
 	require(rules.state.zone == "station-office", "Touch stick UP glides smoothly into the station office")
 	require(game.map.markers.has("old-lantern"), "The uncollected lamp has a world marker")
 	require(game.map.star_frames.size() == 2 and game.map.exit_frames.size() == 2
