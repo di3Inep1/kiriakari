@@ -459,15 +459,67 @@ func slope_and_shrine() -> void:
 	for stage in ["station","aftermath","search_riku","ch3_ascent"]:
 		var shrine: bool = stage in ["search_riku","ch3_ascent"]
 		var zone: String = "village-upper" if shrine else StoryRules.Terraces.SLOPE
-		fixture(stage,zone,"present" if stage in ["aftermath","ch3_ascent"] else "0716",{"lantern":true,"ticketPunched":true})
+		fixture(stage,zone,"present" if stage in ["aftermath","ch3_ascent"] else "0716",
+			{"lantern":true,"lampFound":true,"ticketPunched":true,"linearTimetableRead":true})
 		var tile := Vector2i(8,4) if shrine else Vector2i(6,6)
 		game.linear_preview.place_player(tile,3)
 		game.changed()
 		game.map.update_view(Vector2(tile),3,-1.0,rules,1.0)
 		var sealed: bool = stage in ["search_riku","aftermath"]
 		require(game.map.bridge_mist.size() == int(sealed), "Fog state matches the walkable route in " + stage)
+		require(game.map.woodland_mist.size() == (0 if shrine else 3), "Thin woodland fog stays separate from the impassable bank")
+		if not shrine:
+			var trees: Array = rules.maps[zone].scenery.filter(func(item): return item.art == "station-slope-cedars")
+			require(trees.any(func(tree): return tree.at[1] < 320 and tree.depth > 320),
+				"Whole crowns reach over the shoulder with their roots in the forest")
+			game.map.set_reduced_motion(true)
+			for layer: ShaderMaterial in game.map.woodland_mist:
+				require(layer.get_shader_parameter("calm") == 1.0, "Reduced motion holds this layer of mist still")
+			game.map.set_reduced_motion(false)
 		require(rules.is_open(zone,tile + Vector2i.UP) != sealed, "The first stair above the landing follows the visible fog")
 		await capture_investigation(("shrine-" if shrine else "slope-") + ("mist" if sealed else "open"))
+		if not shrine and not sealed:
+			game.linear_preview.place_player(Vector2i(24,8),2)
+			game.map.update_view(Vector2(game.from),2,-1.0,rules,1.0)
+			await capture_investigation("slope-village-sign")
+
+func seat_back_covers(back: Polygon2D, rider: Sprite2D, point_in_pose: Vector2) -> bool:
+	var point := rider.to_global(rider.get_rect().position + point_in_pose)
+	return back.z_index > rider.z_index and Geometry2D.is_point_in_polygon(back.to_local(point), back.polygon)
+
+func well_handoff() -> void:
+	var flags := {"linearPhotoTouched":true, "lampFound":true, "lantern":true}
+	fixture("film","town","0715",flags)
+	game.linear_preview.place_player(LinearPreview.FILM_APPROACH,0)
+	game.changed()
+	game.linear_preview.interact("well")
+	if not press("录制") or not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "Recording leaves the DV view"):
+		return
+	if not await continue_to_line("白雾从井沿"):
+		return
+	await create_timer(.65).timeout
+	require(game.map.lamp.modulate.a < .01 and game.map.world.has_node("WellStreetMist"),
+		"The new fog crosses the two sightlines before Mio takes over")
+	if not await drain_dialogue() or not await wait_for(func(): return rules.in_fog_hunt(), "The fog search starts"):
+		return
+	if not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "Mio calls from the same corner"):
+		return
+	require(game.from == StoryRules.MIO_AT_FILM_CORNER and game.map.lamp.modulate.a == 1.0, "The lantern is visible again in Mio's hand")
+	fixture("ch3_well","town","0716",flags)
+	if not await continue_to_line("她跪下来"):
+		return
+	await create_timer(.42).timeout
+	var nagi: Dictionary = game.map.actors["linear-nagi"]
+	require(is_instance_valid(nagi.sprite.texture) and nagi.anchor != MapView.feet(Vector2(11,16))
+		and nagi.anchor != MapView.feet(Vector2(14,18)), "Nagi walks into the shot before she takes her place at the well")
+	if not await continue_to_line("街口有人应了一声"):
+		return
+	if not await wait_for(func(): return game.from.x == 5, "Aoi leaves the rescue under her own power"):
+		return
+	require(game.map.world.get_node("RescueRope").visible and game.map.cam_override_active, "The shot stays with the rope at the well")
+	await capture_investigation("well-rescue")
+	await drain_dialogue()
+	require(rules.state.linear_step == "ch3_find_aoi" and game.from == StoryRules.MIO_AT_WELL, "Control returns to Mio at the well")
 
 func train_arrival() -> void:
 	fixture("arrival", "prologue-train", "present", {"proAgreed": true})
@@ -484,6 +536,12 @@ func train_arrival() -> void:
 		"The aisle prompt frames the computer on the seat")
 	require(game.map.carriage_air.material.get_shader_parameter("city_segment"), "City apartments pass behind the carriage windows")
 	var riders: Node2D = game.map.city_riders
+	var strap_rider: Sprite2D = riders.riders[NightTrain.Pose.EAR_STRAP]
+	var bench_back: Polygon2D = game.map.world.get_node_or_null("RightSeatBack")
+	if not require(bench_back != null, "The near bench has a foreground backrest"):
+		return
+	var soles := strap_rider.to_global(Vector2(0, strap_rider.get_rect().end.y))
+	require(bench_back.to_local(soles).y < 0, "The standing rider's shoes land on the aisle clear of the brass armrest")
 	if not await wait_for(func(): return riders.riders[NightTrain.Pose.PAPER_READ].texture == riders.gestures[NightTrain.Pose.PAPER_READ][1],
 		"The newspaper reader turns a page while the other riders keep their own time"):
 		return
@@ -498,16 +556,29 @@ func train_arrival() -> void:
 	game.hud.finish_typing()
 	await capture_investigation("carriage-developer")
 	await drain_dialogue()
+	game.score.set_sfx_enabled(true)
 	game.linear_preview.interact("trn-window")
 	await drain_dialogue()
-	if not await wait_for(func(): return (is_instance_valid(riders) and riders.leaving
-		and game.map.world.get_node("NearDoorLeft").position.x < 220.0
-		and riders.riders[NightTrain.Pose.EAR_STRAP].position.y > 202.0),
-		"The strap rider walks out through the open near-side doors before the coder"):
+	var cover: ColorRect = game.viewpoint_cover
+	if not require(game.in_cutscene and is_instance_valid(cover) and not rules.flag("linearTrainFogLine")
+		and game.map.city_riders == riders, "All city riders are still aboard when the screen begins to darken"):
 		return
 	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
-	require(not saved_state().flags.get("linearTrainFogLine",false), "An interrupted unloading saves the occupied carriage")
+	require(not saved_state().flags.get("linearTrainFogLine",false), "A save before blackout keeps the occupied carriage")
+	var title: Label = cover.get_node("Intertitle")
+	if not await wait_for(func(): return title.is_visible_in_tree() and is_equal_approx(cover.color.a, 1.0),
+		"The last stop is covered by a fully black intertitle"):
+		return
+	require(title.text == "驶入雾灯线" and rules.flag("linearTrainFogLine") and not game.map.world.has_node("CityPassengers")
+		and game.score.sfx_pool.any(func(voice): return voice.playing and voice.stream == GameScore.DOOR),
+		"The door sounds and the carriage empties behind the line title")
+	game.on_action("bag")
+	game.on_action("inspect")
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	require(not game.hud.panel_open and saved_state().flags.get("linearTrainFogLine",false),
+		"The intertitle blocks input and its save resumes on the fog line")
 	await capture_investigation("carriage-last-stop")
+	game.score.set_sfx_enabled(false)
 	if not await wait_for(func(): return rules.flag("linearTrainFogLine") and game.hud.dialog and not game.in_cutscene,
 		"The last city stop leads into the empty fog-line carriage"):
 		return
@@ -519,9 +590,19 @@ func train_arrival() -> void:
 	if not await wait_for(func(): return game.hud.dialog and game.active_dialogue[0][0] == "澪",
 		"Approaching Aoi starts the group conversation"):
 		return
-	require(is_instance_valid(game.map.train_party) and game.map.train_party.get_child_count() == 5
+	if not require(is_instance_valid(game.map.train_party) and game.map.train_party.get_child_count() == 5
 		and not game.map.hero.visible and not game.map.actors["trn-aoi"].sprite.visible,
-		"Three friends sit under the windows and two face them across the aisle before the CG")
+		"Three friends sit under the windows and two face them across the aisle before the CG"):
+		return
+	# Sample points in the seated pose frames: hands and props sit above the thighs and shoes.
+	bench_back = game.map.world.get_node("RightSeatBack")
+	for index in [3, 4]:
+		var rider: Sprite2D = game.map.train_party.get_child(index)
+		var prop := Vector2(23,65) if index == 3 else Vector2(58,69)
+		require(not seat_back_covers(bench_back, rider, prop)
+			and seat_back_covers(bench_back, rider, Vector2(35,94))
+			and seat_back_covers(bench_back, rider, Vector2(35,105)),
+			"The near backrest hides each seated rider's legs and leaves the DV and book visible")
 	game.hud.finish_typing()
 	await capture_investigation("carriage-seated")
 	var dialogue_deadline := Time.get_ticks_msec() + TIMEOUT_MS
@@ -627,6 +708,16 @@ func reduced_railway() -> void:
 	game.on_action("inspect")
 	require(game.from == NightTrain.BOARDING_TILE and rules.state.zone == "prologue-train" and game.hud.dialog
 		and not game.in_cutscene and not is_instance_valid(game.map.railway), "Continuing the still boards at the same carriage doorway")
+	await drain_dialogue()
+	game.linear_preview.interact("trn-window")
+	await drain_dialogue()
+	if not await wait_for(func(): return (rules.flag("linearTrainFogLine") and is_instance_valid(game.viewpoint_cover)
+		and game.viewpoint_cover.color.a == 1.0 and game.viewpoint_cover.get_node("Intertitle").is_visible_in_tree()),
+		"Reduced motion holds the same static fog-line title"):
+		return
+	if not await wait_for(func(): return game.hud.dialog and not game.in_cutscene and not game.map.world.has_node("CityPassengers"),
+		"Reduced motion returns to the empty carriage after the title"):
+		return
 	fixture("arrival","prologue-train","present",{"proAgreed":true,"linearTrainArrived":true})
 	game.linear_preview.interact("go-station-from-train")
 	require(rules.state.zone == "station" and game.from == Vector2i(17,10) and game.map.hero.visible
@@ -791,7 +882,7 @@ func crane_interlude() -> void:
 		"Saya calls Mio back to the present at the same eave"):
 		return
 	if not require(game.from == StoryRules.MIO_AT_EAVES, "Mio wakes at the same eave") \
-		or not require(game.map.crane_twins.is_empty() and game.map.hero.visible and is_instance_valid(game.map.saya),
+		or not require(game.map.crane_twins.is_empty() and game.map.hero.visible and game.map.actors.has("linear-saya"),
 			"Mio and Saya replace the childhood cast") \
 		or not require(rules.active_era() == "present" and "葵一个人跑了" in game.active_dialogue[0][1],
 			"Saya tells Mio that Aoi ran off"):
@@ -819,10 +910,12 @@ func crane_interlude() -> void:
 		return
 	await capture_investigation("found-aoi")
 	game.on_action("inspect")
+	if not await drain_dialogue() or not await wait_for(func(): return rules.state.linear_step == "ch3_route" and game.hud.dialog, "Aoi recalls looking for Riku"):
+		return
 	if not await drain_dialogue() or not await wait_for(func(): return closeup_visible() and is_instance_valid(button("继续")) and not game.in_cutscene,
 		"Finding Aoi fades into the Chapter 3 opening"):
 		return
-	require(game.hud.closeup_picture.texture.resource_path == "res://content/cg-linear-aoi-promise.png" and rules.controlled_actor() == 8,
+	require(game.hud.closeup_picture.texture.resource_path == "res://content/cg-linear-aoi-last-promise.png" and rules.controlled_actor() == 8,
 		"The opening CG and the viewpoint switch follow the reunion")
 	if not press("继续") or not await wait_for(func(): return game.hud.dialog, "The opening CG returns to the four companions") or not await drain_dialogue():
 		return
@@ -844,7 +937,7 @@ func open_warning_entry() -> bool:
 	return require(false, "The recording can be opened from its journal entry")
 
 func sharing_aoi_recording() -> void:
-	fixture("ch3_warning", "village-shrine", "0715", {
+	fixture("ch3_warning", "village-shrine", "0716", {
 		"linearCh3DateConfirmed": true, "linearCh3HallOpen": true, "linearCh3RiteSolved": true})
 	game.linear_preview.interact("linear-miko")
 	if not await drain_dialogue():
@@ -961,7 +1054,7 @@ func chapter_blocking() -> void:
 	await capture_investigation("workshop-phone-july15")
 
 	var flags := {"linearCh3RiteSolved":true, "linearCh3WarningShared":true, "lampFound":true, "lantern":true}
-	fixture("ch3_shop", "village-upper", "0715", flags)
+	fixture("ch3_shop", "village-upper", "0716", flags)
 	game.linear_preview.interact("go-village-lane")
 	if not await wait_for(func(): return game.hud.dialog and not game.in_cutscene, "The downhill exchange opens on the stairs"):
 		return
@@ -980,21 +1073,31 @@ func chapter_blocking() -> void:
 		return
 	require(game.from == Vector2i(20,7) and mio.anchor.is_equal_approx(MapView.feet(Vector2(19,7))), "Both walkers stop side by side")
 
-	flags.linearCh3DeliveryMatched = true
-	fixture("ch3_south", "town", "0715", flags)
-	game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 1)
+func south_lane_blocking() -> void:
+	fixture("ch3_reunited", "town", "0716", {"lampFound":true, "lantern":true, "linearCh3RiteSolved":true,
+		"linearCh3WarningShared":true, "linearCh3DeliveryMatched":true, "linearCh3Festival":true,
+		"linearCh3WellWitness":true, "linearCh3FoundAoi":true})
+	game.linear_preview.place_player(Vector2i(14,23), 1)
 	game.linear_preview.interact("ch3-south-west")
-	if not await drain_dialogue() or not press("切换日期") or not press("确认同一处墙角"):
+	if not require(game.from == StoryRules.AOI_AT_WALL and game.facing == 3 and game.map.actor_facings["linear-mio"] == 3,
+		"The photograph is taken facing up the alley even after a side approach"):
 		return
-	if not await wait_for(func(): return closeup_visible() and game.hud.overlay.modulate.a >= .999, "Aoi looks down the lane from the street") or not press("继续"):
+	# The fixture opens a new gameplay viewport. Let it present the street before capturing.
+	await create_timer(.25).timeout
+	require(game.map.camera.get_screen_center_position().distance_to(game.map.cam_override) < 32,
+		"The open-lane establishing shot has settled on the photographed corner")
+	await capture_investigation("south-open-corner")
+	if not await drain_dialogue() or not press("对照旧照与眼前的石墙") or not press("确认同一处墙角"):
 		return
 	if not await wait_for(func(): return game.hud.dialog, "The camera returns to the group") or not await continue_to_line("两个人的鞋尖"):
 		return
 	game.hud.finish_typing()
 	await create_timer(.5).timeout
+	require(game.map.world.has_node("sw-rockslide-top"), "The western wall visibly falls before the date changes")
 	var camera_mark: Vector2 = game.map.camera.position
 	var hand_light: Vector2 = game.map.light.position
-	require(game.from == StoryRules.AOI_AT_WALL and game.map.actors["linear-mio"].anchor == MapView.feet(Vector2(StoryRules.MIO_AT_WALL)),
+	require(game.from == StoryRules.AOI_AT_WALL and game.facing == 0 and game.map.actor_facings["linear-mio"] == 0
+		and game.map.actors["linear-mio"].anchor == MapView.feet(Vector2(StoryRules.MIO_AT_WALL)),
 		"Aoi and Mio occupy adjacent places on the street side")
 	await capture_investigation("south-before")
 	await drain_dialogue()
@@ -1011,6 +1114,22 @@ func chapter_blocking() -> void:
 	require(game.from == StoryRules.MIO_AT_WALL and game.map.camera.position.distance_to(camera_mark) < 2.0
 		and game.map.light.position.distance_to(hand_light) < 2.0, "The shot and Mio's lantern hold across the disappearance")
 	await capture_investigation("south-after")
+	if not await drain_dialogue():
+		return
+	game.linear_preview.place_player(Vector2i(14,23), 1)
+	game.linear_preview.interact("ch3-south-west")
+	var saya_foot: Vector2 = game.map.actors["linear-saya"].anchor
+	var soma_foot: Vector2 = game.map.actors["linear-soma"].anchor
+	var mio_foot := MapView.feet(Vector2(game.from))
+	var seam := Vector2(436,727)
+	require(game.from == StoryRules.MIO_AT_WALL and game.facing == 2 and game.map.actor_facings["linear-saya"] == 2
+		and game.map.actor_facings["linear-soma"] == 2 and saya_foot.x < soma_foot.x and saya_foot.y > soma_foot.y
+		and soma_foot.x < mio_foot.x and mio_foot.x < seam.x and mio_foot.y > seam.y,
+		"The three witnesses face the right-hand seam from the same sides as the CG")
+	game.hud.finish_typing()
+	require(game.map.hero.texture == MapView.MIO_KNEEL and game.map.lamp.visible
+		and game.map.lamp.position.distance_to(seam) < 24, "Mio kneels and her lit lantern reaches the base of the slab")
+	await capture_investigation("south-three-at-rubble")
 
 func window_interlude() -> void:
 	fixture("station", "station", "0716", {"ticketFound":true, "lampFound":true, "lantern":true})
@@ -1059,6 +1178,14 @@ func run() -> void:
 		return
 	if is_instance_valid(game.hud.opening):
 		await game.hud.opening.tree_exited
+	var scenarios := {"--south-lane": south_lane_blocking, "--train-seats": train_arrival,
+		"--forest": slope_and_shrine, "--well": well_handoff}
+	for argument in OS.get_cmdline_user_args():
+		if scenarios.has(argument):
+			await scenarios[argument].call()
+			game.free()
+			quit(1 if failed else 0)
+			return
 	await capture_investigation("ui-title")
 	await saya_intro()
 	if not failed:
@@ -1073,6 +1200,8 @@ func run() -> void:
 		await slope_and_shrine()
 	if not failed:
 		await chapter_blocking()
+	if not failed:
+		await south_lane_blocking()
 	if not failed:
 		await window_interlude()
 	if not failed:

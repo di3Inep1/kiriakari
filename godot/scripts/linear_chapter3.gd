@@ -8,7 +8,6 @@ const Investigation := preload("res://scripts/investigation_viewer.gd")
 const Inquiry := preload("res://scripts/linear_shrine_inquiry.gd")
 const ART := "res://content/investigation/"
 const ROUTE := ["town", "village-lane", "village-upper", "village-shrine"]
-const SOUTH := Vector2i(15,23)
 const DESCENT_START := Vector2i(20,5)
 const DESCENT_END := Vector2i(20,7)
 const SLEEVE_REACH := Vector2(19.25,5)
@@ -25,7 +24,7 @@ static func start(game: Node) -> void:
 	game.change_viewpoint(func():
 		game.linear_preview.advance("ch3_route", "present")
 		rules.state.zone = "town"
-		game.linear_preview.place_player(SOUTH, 1)
+		game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 3)
 		game.map.reset_cinematics()
 		game.score.set_duck(0.0)
 		game.changed()
@@ -36,15 +35,19 @@ static func intro(game: Node) -> void:
 	var rules: StoryRules = game.rules
 	if rules.flag("linearCh3Intro"):
 		return
-	game.show_cg("linearAoiPromise", func(): intro_after_cg(game), true)
+	game.talk([["葵","我和苍真从桥头回来的时候，巷口的灯还亮着。我一路喊他，总觉得再拐一个弯就能看见他。"]],
+		func(): game.show_cg("linearAoiLastPromise", func(): intro_after_cg(game), true))
 
 static func intro_after_cg(game: Node) -> void:
 	var rules: StoryRules = game.rules
 	game.talk([
 		["", "第三章 · 月见神社与葵"],
-		["葵", "……明明说好要给我拍照的。", "worried"],
+		["葵", "陆！听得见吗？……我们再往南边喊一声吧。", "worried"],
 		["葵", "要是能出去，我们就去找人帮忙。陆肯定还在什么地方等着。", "worried"],
-		["苍真", "我也来了。北坡的神社也许有祭典的记录。上去以前，先看看井边这条旧巷通不通。"],
+		["苍真", "葵，给我再看看那枚挂饰。锈成这样，会不会是别人掉的？"],
+		["葵", "你摸摸布带下面。我剪歪了一角，陆说正好省得认错。"],
+		["", "苍真的指腹在缺角上停了一下。他把挂饰放回葵摊开的手心。"],
+		["苍真", "……是他的。那条巷子以前能出村。我们先去看一眼。"],
 		["纱夜", "这次一起走。你别离我们太远。", "worried"],
 		["澪", "我带着灯。你走前面，慢一点。"],
 		["", "葵把那枚挂饰收进外套口袋，摸出自己的手机。屏幕上仍然没有信号。"],
@@ -61,18 +64,20 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 	var objects: Array = []
 	if id == "town":
 		result.name = "下街"
-		objects.append(Terraces.point("ch3-south-west", "南巷口的落石" if rules.active_era() == "present" else "南巷 · 通畅的石路", 13,23,"inspect"))
+		objects.append(Terraces.south_wall("ch3-south-west", "南巷口的落石" if rules.active_era() == "present" else "南巷 · 通畅的石路"))
 		if stage in ["ch3_ascent", "ch3_shop", "ch3_south"]:
 			objects.append(Terraces.point("go-village-lane", "上坡 · 坡中巷",18,2,"exit",1))
 		for entry: Dictionary in zone.objects:
 			if entry.action in ["go-river","go-archive"]:
 				objects.append(Terraces.fog_crossing(entry.action))
-			elif entry.action == "go-town-se-shop" and stage in ["ch3_shop","ch3_south"]:
+			elif entry.action in ["go-town-se-shop", "go-town-workshop"] and stage in ["ch3_shop","ch3_south"]:
 				objects.append(entry)
 			elif entry.action == "go-station":
 				var slope := entry.duplicate()
 				slope.merge({"action":"go-"+Terraces.SLOPE,"name":"上坡 · 车站方向"},true)
 				objects.append(slope)
+			elif entry.action == "well" and stage in ["ch3_shop","ch3_south"]:
+				objects.append(entry.merged({"name":"石井 · 水面下的暗处", "mark":"inspect"}, true))
 			elif entry.action in ["well", "notice", "save-lantern"]:
 				objects.append(entry)
 	elif id == Terraces.SLOPE:
@@ -104,9 +109,17 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 				if HALL_FOCUS.has(fixture.action):
 					fixture.focusAt = HALL_FOCUS[fixture.action]
 			objects.append(fixture)
+	elif id == "town-workshop":
+		var socket := Terraces.point("workshop-socket", "炉边充电的手机", 3,6)
+		socket.focusAt = [112,198]
+		objects.append(socket)
+		for entry: Dictionary in zone.objects:
+			if entry.action == "go-town":
+				objects.append(entry)
 	elif id == "town-se-shop":
 		for entry: Dictionary in zone.objects:
 			var fixture := entry.duplicate()
+			if fixture.action == "asumi": fixture.eras = ["0716"]
 			if fixture.action in ["shopMemo","se-lantern-rack","se-window-dishes"]:
 				fixture.mark = "inspect"
 			objects.append(fixture)
@@ -123,9 +136,15 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 			actor.facing = 2 if action == "linear-mio" else (1 if action == "linear-soma" else 3)
 		elif id == "village-lane" and stage == "ch3_shop":
 			actor.facing = 2 if action == "linear-saya" else 3
-		elif id == "town" and stage in ["ch3_south","ch3_search","ch3_complete","ch3_interlude"]:
-			actor.facing = 3 if action == "linear-soma" else 1
-		elif action == "linear-miko" or id == "town" and stage in ["ch3_route","ch3_ascent"]:
+		elif stage == "ch3_well":
+			actor.facing = 0 if action == "linear-mio" else (2 if action == "linear-saya" else 1)
+		elif action == "linear-aoi" and stage == "ch3_find_aoi":
+			actor.facing = 3
+			actor.seated = true
+			actor.mark = "talk"
+		elif id == "town" and stage in ["ch3_route","ch3_reunited","ch3_search","ch3_complete","ch3_interlude"] and action != "linear-nagi":
+			actor.facing = 3 if action == "linear-mio" else 2
+		elif action == "linear-miko" or id == "town" and stage == "ch3_ascent":
 			actor.facing = 1
 		objects.append(actor)
 	result.objects = objects
@@ -138,7 +157,7 @@ static func can_travel(rules: StoryRules, target: String) -> bool:
 		return (target == "town" or origin == "town") and target != origin
 	if target == "shrine-hall" or origin == "shrine-hall":
 		return (target == "village-shrine" or origin == "village-shrine") and rules.flag("linearCh3HallOpen")
-	if target == "town-se-shop" or origin == "town-se-shop":
+	if target in ["town-se-shop","town-workshop"] or origin in ["town-se-shop","town-workshop"]:
 		return (target == "town" or origin == "town") and stage in ["ch3_shop", "ch3_south"]
 	var from_index := ROUTE.find(origin)
 	var to_index := ROUTE.find(target)
@@ -188,8 +207,7 @@ static func walk_down_together(game: Node) -> void:
 	game.rules.state.flags.linearCh3DescentTalked = true
 	game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, instant)
 	game.map.set_interaction_marks_visible(true)
-	game.update_focus()
-	game.save()
+	game.changed()
 
 static func travel(game: Node, target: String) -> bool:
 	var rules: StoryRules = game.rules
@@ -228,9 +246,10 @@ static func interact(game: Node, action: String) -> bool:
 		"ch3-south-west":
 			match stage:
 				"ch3_route": route_check(game)
-				"ch3_south":
-					if rules.flag("linearCh3RiteSolved") and rules.flag("linearCh3DeliveryMatched") and rules.flag("linearCh3WarningShared"):
-						south_lane(game)
+				"ch3_south": game.note("墙缝里渗出的水带着黄泥。纱夜朝井那边偏了偏头。散场后，整条街就那边还有水响。")
+				"ch3_find_aoi": game.note("暗檐下有一角黄色的发带。澪放低灯，看见墙边蜷着一个人。")
+				"ch3_reunited": south_lane(game)
+				"ch3_ascent": game.talk([companion_line(rules, "linear-soma")])
 				"ch3_shop": game.note("葵停在石墙外。先去东南小铺看看存根的另一半。")
 				"ch3_search": search_rubble(game)
 				_: game.note("这里是街南西侧的旧巷口。")
@@ -238,7 +257,17 @@ static func interact(game: Node, action: String) -> bool:
 			match stage:
 				"ch3_ascent": touch_ema(game)
 				"ch3_confirm": confirm_date(game)
-				_: inspect_art(game, "调查 · 祭灯木札", "ch3-ema-fresh.png", "七月十五日 · 今日备灯，明晚放灯。", game.hud.close)
+				_: inspect_art(game, "调查 · 祭灯木札", "ch3-ema-fresh.png", "正面是十五日备灯札。背后新夹着一张「七月十六日 · 收灯回签」。", game.hud.close)
+		"linear-nagi":
+			if stage == "ch3_find_aoi":
+				game.talk([["凪婆婆","这里有人守。你们快去，我看见扎黄发带的姑娘攥着张纸，往南巷去了。"]])
+			elif stage == "ch3_reunited":
+				game.talk([["凪婆婆","长绳带来了。你们几个都站到街面上去，墙根一直在淌泥水。"]])
+			else:
+				festival_nagi(game)
+		"workshop-socket": game.note("还是炉边那张矮凳。纱夜看见那条打过一个结的充电线，手机仍插在上面。")
+		"linear-aoi":
+			if stage == "ch3_find_aoi": find_aoi(game)
 		"linear-miko":
 			if stage == "ch3_warning":
 				warning(game)
@@ -255,7 +284,9 @@ static func interact(game: Node, action: String) -> bool:
 		"village-hall": game.note("拜殿的门合着。没有人应声。")
 		"village-basin": game.note("石槽里是干杉叶。" if rules.active_era() == "present" else "竹勺整齐搭在盛水的石槽边。")
 		"village-photo":
-			if rules.active_era() == "present":
+			if stage == "ch3_ascent":
+				game.talk([companion_line(rules, "linear-mio")])
+			elif rules.active_era() == "present":
 				game.note("玻璃上的水气早干了，只留着几圈擦痕。" if rules.flag("linearPhotoTouched")
 					else "橱窗玻璃蒙着灰，隔着窗只看清几张照片的白边。")
 			else:
@@ -264,33 +295,170 @@ static func interact(game: Node, action: String) -> bool:
 			if rules.active_era() == "present":
 				game.note("树影盖住半条石阶，枝叶间没有风。")
 			else:
-				game.note("暖风从枝叶间穿过。下面几条屋顶在夜色里露出一角。")
+				game.note("树上还在往下滴水。远处有人一盏一盏收起河边的灯。")
 		"village-lookout", "village-view":
-			if rules.active_era() == "present":
+			if stage == "ch3_ascent":
+				game.talk([companion_line(rules, "linear-soma")])
+			elif rules.active_era() == "present":
 				game.note("从高处望去，下街屋顶和南巷一侧全压在暗影里。")
 			else:
 				game.note("远处的灯铺还亮着一点昏黄的光，再往南便是黑沉沉的河岸。")
 		"village-eaves":
-			if rules.active_era() == "present":
+			if stage == "ch3_ascent":
+				game.talk([companion_line(rules, "linear-mio")])
+			elif stage == "ch3_shop":
+				game.talk([companion_line(rules, "linear-saya")])
+			elif rules.active_era() == "present":
 				game.note("风铃的纸尾缠在檐钩上，一动也不动。")
 			else:
-				game.note("暖风擦过屋檐，风铃的玻璃轻响了一声，听起来比刚才近得多。")
+				game.note("檐水滴在石阶上。收灯绳从檐钩上擦过，风铃轻响了一声。")
 		"village-rail":
 			if rules.active_era() == "present":
 				game.note("岩缝里的水干得发白，只剩石阶边一圈旧水渍。")
 			else:
-				game.note("岩面在十五号的夜风里还是干的，和十六号雨夜完全不同。")
+				game.note("雨水贴着岩面渗下来，石阶低处积了一小洼浑水。")
 		"well":
 			if stage in ["ch3_search", "ch3_complete"]:
 				game.note("井水又满到了缺口边缘。灯光一晃，水里映出井沿的断面。")
-			elif rules.active_era() == "0715":
-				game.note("井沿缺了一小块，绳子和桶还搭在旁边，底下没有水声。")
+			elif stage in ["ch3_shop","ch3_south"] and rules.active_era() == "0716":
+				festival_well(game)
+			elif rules.active_era() == "0716":
+				game.note("凪婆婆守在井边，正在向赶来的收灯人招手。")
 			else:
 				game.note("这就是找到陆的挂饰的井。")
-		"notice": game.note("祭典告示已经褪色。" if rules.active_era() == "present" else "告示的木框已经备好，纸还没贴上。")
-		"save-lantern": game.save(); game.hud.show_notice("已存档。")
+		"notice": game.note("祭典告示已经褪色。" if rules.active_era() == "present" else "收灯人的泥手印蹭在告示下缘。「七月十六日　灯见祭」的红纸被雨打皱了。")
+		"save-lantern": game.show_save_menu()
 		_: game.hud.show_notice(rules.objective())
 	return true
+
+static func festival_nagi(game: Node) -> void:
+	if game.rules.flag("linearCh3WorkshopVisited"):
+		game.talk([["凪婆婆","他那部小手机还在炉边。收灯的人正往回走，去井边问问。"]])
+		return
+	game.talk([
+		["葵","婆婆，先前来给您打水的男生，后来回来过吗？"],
+		["凪婆婆","那孩子？炉边的小手机还在呢。我点灯送船去了，一回来就只见这东西。"],
+		["", "凪收进最后一盏湿灯。竹柄上的回签写着「七月十六日　收讫」。"],
+		["纱夜","我们上回来，您这盏灯的红绳都还没系紧。"],
+		["凪婆婆","是你们几个啊。河面刚撤了灯，我才收的铺子。街南井边还有个人守灯，去问他吧。"],
+	], func():
+		game.rules.state.flags.linearCh3WorkshopVisited = true
+		game.rules.state.flags.linearCh3Festival = true
+		game.changed(game.rules.objective()))
+
+static func festival_well(game: Node) -> void:
+	if game.linear_preview.step() != "ch3_well":
+		game.linear_preview.advance("ch3_well")
+	game.linear_preview.place_player(Vector2i(14,19), 2)
+	game.changed()
+	var rim: Vector2 = game.map.ground_position(MapView.feet(Vector2(15,19.5))) - Vector2(0,19)
+	game.hud.show_notice("")
+	game.map.set_cinematic_focus(true, rim, 1.4, true)
+	game.map.set_interaction_marks_visible(false)
+	var flashlight: Sprite2D = game.map.static_light(rim, 22, .40, game.map.map_size.y + 1)
+	flashlight.modulate = Color("#b1defc")
+	flashlight.visible = false
+	var rope := rescue_rope(game.map)
+	game.talk([
+		["葵","怎么有股味道……澪，把灯往这边挪一点。"],
+		["", "井沿那道缺口还在。水已经涨过，石壁留了一道湿线。随着水面一晃，井里翻上来一股腐败的气味。"],
+		["", "葵把手机手电贴近石沿。下面卡着一截深色袖口，腕上还绕着一圈窄带。两束光扫过去，那只手始终没有动。脸藏在井壁的阴影里。"],
+		["葵","……陆？是你就抓一下绳子，好不好？", "worried"],
+		["", "她跪下来，又叫了两声。只有水轻轻拍着石头。澪拉住她的手肘，纱夜朝灯铺那头喊人。"],
+		["苍真","葵，手给我。够不着。有人来了，给他们让个位置。"],
+		["凪婆婆","我守着井口。阿吉！把长绳带来，再去渡口叫人！"],
+		["纱夜","那腕带像他的……可我们没看见脸。"],
+		["葵","十五号，他还提着桶跟你说话，对吧？……那张纸我还拿着。"],
+		["", "街口有人应了一声。一盘长绳贴着石板滑到井边。澪让开一步，再回身时，身边的小束白光已经灭了。"],
+		["澪","葵？……婆婆，井边交给您。我们这就去找她。"],
+	], func():
+		var rules: StoryRules = game.rules
+		rules.state.flags.linearCh3WellWitness = true
+		rules.state.flags.linearCh3Festival = true
+		game.linear_preview.advance("ch3_find_aoi")
+		game.linear_preview.place_player(StoryRules.MIO_AT_WELL, 0)
+		game.changed(rules.objective()), func(line: int):
+		flashlight.visible = line >= 2 and line < 9
+		if line == 4:
+			game.map.face_actor("linear-saya", 1)
+			game.map.walk_actor("linear-nagi", [Vector2i(11,16),Vector2i(11,17),Vector2i(14,17),Vector2i(14,18)], 0, 1.32, game.instant_cinematics())
+		if line == 6:
+			game.map.face_actor("linear-soma", 3)
+		if line == 9:
+			leave_well(game)
+			game.map.walk_actor("linear-mio", [StoryRules.MIO_AT_WELL,Vector2i(16,18)], 1, .30, game.instant_cinematics())
+			game.map.set_cinematic_focus(true, rim + Vector2(20,-8), 1.48, game.instant_cinematics())
+			rope.show()
+			var landing := rim + Vector2(19,1)
+			if game.instant_cinematics():
+				rope.position = landing
+			else:
+				rope.position = landing + Vector2(81,-18)
+				rope.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT).tween_property(rope,"position",landing,.42))
+
+static func leave_well(game: Node) -> void:
+	# Aoi slips along the street while the camera stays with the rescue.
+	var edge := Vector2i(5,19)
+	if game.instant_cinematics():
+		game.linear_preview.place_player(edge, 1)
+		return
+	var token: int = game.cutscene_token
+	game.facing = 1
+	game.rules.state.facing = 1
+	for x in range(game.from.x - 1, edge.x - 1, -1):
+		if not game.playing or token != game.cutscene_token or game.linear_preview.step() != "ch3_well":
+			return
+		game.destination = Vector2i(x,edge.y)
+		game.progress = 0.0
+		while game.progress >= 0.0 and game.playing and token == game.cutscene_token and game.linear_preview.step() == "ch3_well":
+			await game.get_tree().process_frame
+
+static func rescue_rope(map: MapView) -> Line2D:
+	# A continuous coil with a loose end. Its shadow and fibre travel together.
+	var shadow := Line2D.new()
+	shadow.name = "RescueRope"
+	shadow.width = 3.1
+	shadow.default_color = Color("#493425")
+	for i in range(49):
+		var angle := i * TAU / 16.0
+		var radius := 5.0 + i * .13
+		shadow.add_point(Vector2(cos(angle)*radius, sin(angle)*radius*.48))
+	shadow.add_point(Vector2(16,6))
+	shadow.add_point(Vector2(22,4))
+	var fibre := Line2D.new()
+	fibre.points = shadow.points
+	fibre.width = 1.45
+	fibre.position.y = -.8
+	fibre.default_color = Color("#b49b76")
+	shadow.add_child(fibre)
+	shadow.z_index = roundi(MapView.feet(Vector2(15,20)).y * 2)
+	shadow.hide()
+	map.world.add_child(shadow)
+	return shadow
+
+static func find_aoi(game: Node) -> void:
+	game.hud.show_notice("")
+	var corner: Vector2 = game.map.ground_position(MapView.feet(Vector2(StoryRules.AOI_AT_LANE_EAVES)))
+	game.map.set_cinematic_focus(true, corner - Vector2(0,16), 1.42, game.instant_cinematics())
+	game.map.set_interaction_marks_visible(false)
+	game.talk([
+		["", "南巷的灯已经收了。葵背抵着石墙，坐在檐下。空钩下刻着「西口收灯」，旁边留着和十五号存根一样的半月印。她手里那张纸的边都起了毛。"],
+		["葵","我把纸贴回这里，又翻过来。能试的方向都试了。街上还是那几盏没收走的灯。"],
+		["", "黄泥水顺着墙根淌过葵的鞋尖。澪挨着她蹲下，把灯搁在靠街的干石板上。"],
+		["澪","我坐一会儿，行吗？"],
+	], func(): game.show_cg("linearAoiPromise", func():
+		game.talk([
+			["葵","我没看清他的脸。要是能回十五号，我就到门口等他。桶再沉我也帮他提。"],
+			["", "澪在她旁边坐下。过了一会儿，葵松开攥着挂饰的那只手，腾了半块干石板给她。"],
+			["纱夜","婆婆还在井边。她答应我，一看清是谁，就派人来告诉我们。"],
+			["", "苍真留在檐口。等葵把纸折好，他才把手伸过来。"],
+			["葵","嗯。澪，拉我一把。我腿麻了。"],
+			["", "澪扶着她站起来。两个人挪出屋檐，回到纱夜身边。"],
+		], func():
+			game.linear_preview.advance("ch3_reunited")
+			game.rules.state.flags.linearCh3FoundAoi = true
+			game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 3)
+			game.changed(game.rules.objective())), true))
 
 static func companion_line(rules: StoryRules, actor: String) -> Array:
 	var stage: String = rules.state.linear_step
@@ -298,7 +466,7 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 	match stage:
 		"ch3_route":
 			match actor:
-				"linear-soma": return ["苍真", "石井旁边这条向西的小巷，我地图上标过。先去巷口看看通不通，别往石堆里钻。"]
+				"linear-soma": return ["苍真", "石井西边有条小巷，在木屋边上拐弯。我地图上标过。先看看通不通，别往石堆里钻。"]
 				"linear-mio": return ["澪", "灯一直在亮着。你走前面看路，我们就在你后头几步。"]
 				_: return ["纱夜", "口袋里的挂饰收好了吗？慢一点走，石板靠南这边有点暗。", "worried"]
 		"ch3_ascent":
@@ -329,7 +497,7 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 						_: return ["纱夜", "殿门也是合着的。葵，你拍照片的时候别离我太远。", "worried"]
 		"ch3_confirm":
 			match actor:
-				"linear-soma": return ["苍真", "风突然变暖了……刚才那一下绝不是错觉。葵，再去照近点看那块木札。", "startled"]
+				"linear-soma": return ["苍真", "风突然变暖了……你也感觉到了？葵，再去照近点看那块木札。", "startled"]
 				"linear-mio": return ["澪", "引灯刚才自己颤了一下……你再看看札上的字是不是真变清楚了。", "worried"]
 				_: return ["纱夜", "地上的落叶刚才还是干的！这到底是怎么把我们换过来的……", "startled"]
 		"ch3_court":
@@ -352,7 +520,7 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 					_: return ["纱夜", "我已经把小祠木牌背面的话记下了。再去看看澪那边的石槽吧。"]
 			else:
 				match actor:
-					"linear-soma": return ["苍真", "日期明确写着七月十五，也就是祭典前一晚。两枚印子大概对应手水舍和林边那座小祠。"]
+					"linear-soma": return ["苍真", "旧札是十五日备灯，新的回签是十六日收灯。两枚印子大概对应手水舍和林边那座小祠。"]
 					"linear-mio": return ["澪", "水纹那个刻痕，应该就在手水舍石槽那儿。我去石槽边帮你照着。"]
 					_: return ["纱夜", "林边那座小祠……怎么背阴处也有字？我过去帮你看一眼背面。"]
 		"ch3_hall":
@@ -408,7 +576,7 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 						_: return ["纱夜", "我老记着录像最后那句「别分开」……我们挨紧一点下台阶。", "worried"]
 				"village-upper":
 					match actor:
-						"linear-soma": return ["苍真", "到这儿风还是暖的，日期应该还停在十五号。快走，天不早了。", "worried"]
+						"linear-soma": return ["苍真", "河边的灯都收起来了，跟那张十六号的回签对得上。快走，天不早了。", "worried"]
 						"linear-mio": return ["澪", "那间照相馆里面黑着，没人。刚才在神社录到的声音，怎么越想越像有人在急着提醒我们……"]
 						_: return ["纱夜", "录像里她脸糊成一团那一下，我现在想起来手心还是凉的。前面再下一段坡就是了。", "worried"]
 				"village-lane":
@@ -445,11 +613,11 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 				"town-se-shop":
 					match actor:
 						"linear-soma": return ["苍真", "收灯地点正好写着「南巷西口，石墙外」。跟红白身影警告的正是同一处——出去后只站在街上看，绝对别进巷。", "worried"]
-						"linear-mio": return ["澪", "单子已经对出来了。我们快回南巷口看一眼，记住，不能跨进墙角里边。"]
+						"linear-mio": return ["澪", "单子已经对出来了。我们先在井边叫一声。收灯的人沿着这条街回来，婆婆的店门也还开着。"]
 						_: return ["纱夜", "怎么偏偏又是南巷……我们三个站在街面上陪着你，看一眼就走。", "worried"]
 				"town":
 					match actor:
-						"linear-soma": return ["苍真", "刚才拍的现世照片还在吧？站到石井南边那处街面上，看看十五号的巷口到底什么样。", "worried"]
+						"linear-soma": return ["苍真", "刚才拍的现世照片还在吧？站到石井南边那处街面上，看看祭后巷口是什么样。", "worried"]
 						"linear-mio": return ["澪", "巷口那块大石头好像不见了……别往前凑，就站在街上用手机对比。", "worried"]
 						_: return ["纱夜", "风突然凉了下来。葵，你答应过不进去的，就在这儿看看好不好？", "worried"]
 				_:
@@ -457,16 +625,23 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 						"linear-soma": return ["苍真", "存根已经查清在街南西巷了，先回下街再说，别再往山上绕。"]
 						"linear-mio": return ["澪", "交接联的去处就在街南，大家赶紧下山，就在南巷外头看一眼。"]
 						_: return ["纱夜", "别再往上跑啦，我们得快点回街上看清南巷那头怎么回事。", "worried"]
+		"ch3_reunited":
+			match actor:
+				"linear-mio": return ["澪","手给我。就站在这儿照，我能看见你手机上的墙角。"]
+				"linear-soma": return ["苍真","墙根在渗水，别往檐里面走。纱夜，给她俩留条退路。"]
+				_: return ["纱夜","葵，我就在你后面。你站起来的时候头还晕不晕？","worried"]
 		"ch3_search":
 			if actor == "linear-soma":
 				return ["苍真", "别硬抬石块，上面还有松动的碎石。……她一直站在我们前面，先照照石缝底端有没有留下的东西。", "worried"]
 			return ["纱夜", "澪……她刚才还在这里，手机还举在手里……怎么一眨眼又是这些长苔的石头。", "startled"]
 		_:
 			if actor == "linear-soma":
-				return ["苍真", "陆和葵都不在原本该在的位置……东口小桥连着旧校书库，必须找到这条巷子的灾害记录。", "worried"]
+				return ["苍真", "过东口小桥就能上旧校。先找找书库，看当时有没有人登记过这场塌方。", "worried"]
 			return ["纱夜", "挂饰还在她口袋里……这次无论去哪儿，我们三个都不要再离手了。", "worried"]
 
 static func route_check(game: Node) -> void:
+	game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 3)
+	frame_wall(game)
 	game.talk([
 		["", "南巷西口堆着几块大石。石缝里长着苔，连一人通过的空隙都没有。"],
 		["葵", "这条路也不通……陆不会被困在这后面吧？"],
@@ -477,6 +652,8 @@ static func route_check(game: Node) -> void:
 		"现世 · 大石堵住西侧巷口，石缝长满青苔。", func():
 			game.rules.state.flags.linearCh3BlockedSeen = true
 			game.linear_preview.advance("ch3_ascent")
+			game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics())
+			game.map.set_interaction_marks_visible(true)
 			game.changed(game.rules.objective())))
 
 static func touch_ema(game: Node) -> void:
@@ -492,7 +669,7 @@ static func touch_ema_dialogue(game: Node) -> void:
 		["", "一声短促的嗡鸣。"],
 	], func():
 		game.change_viewpoint(func():
-			game.linear_preview.advance("ch3_confirm", "0715")
+			game.linear_preview.advance("ch3_confirm", "0716")
 			game.score.play_sfx("era")
 			game.changed(),
 			func(): game.talk([
@@ -501,18 +678,26 @@ static func touch_ema_dialogue(game: Node) -> void:
 			]), .18))
 
 static func confirm_date(game: Node) -> void:
-	inspect_art(game, "调查 · 祭灯木札", "ch3-ema-fresh.png", "七月十五日 · 今日备灯，明晚放灯。", func(): confirm_date_dialogue(game))
+	inspect_art(game, "调查 · 祭灯木札", "ch3-ema-fresh.png", "正面写着「七月十五日　今日备灯，明晚放灯」。木札背后露出一角蓝边纸。", func():
+		game.hud.panel("调查 · 收灯回签", false, false)
+		game.hud.paragraph("灯见祭　河灯交还", GameHUD.GOLD)
+		game.hud.paragraph("七月十六日　收讫")
+		game.hud.paragraph("街南石井　　存根留殿\n签收处只留下半个湿印。")
+		game.hud.option("继续", func(): game.hud.close(); confirm_date_dialogue(game)).grab_focus())
 
 static func confirm_date_dialogue(game: Node) -> void:
 	game.talk([
-		["", "木札表面的墨迹还没有干：「七月十五日 · 今日备灯，明晚放灯。」"],
-		["苍真", "和刚才是同一块木札。现在字迹清楚了。"],
-		["葵", "十五号……如果陆还在这一天呢？"],
-		["纱夜", "那也不能一个人走。"],
-		["澪", "灯札的背面还有两个印子，一个像水纹。"],
-		["葵", "那边有洗手的石槽。我去认一认。纱夜，你帮我看看林边那座小祠。"],
+		["", "澪翻过木札。背后夹着一小条蓝边纸，印泥在她指腹上留下一道红。"],
+		["苍真", "正面写的是十五号备灯。背面这张十六号的回签还湿着。你看这行小字，「街南石井」。"],
+		["葵", "有人在井边收灯？他也许见过陆。谁签的？"],
+		["纱夜", "只剩半个店印。底下写着「存根留殿」。"],
+		["葵", "那我先拿存根。下去以后，总得知道该找谁问。"],
+		["澪", "纸边上还画着灯印。这个像水纹，刚才洗手的石槽边就有。"],
+		["葵", "好，我去石槽。纱夜，你看看林边那座小祠。"],
 	], func():
 		game.rules.state.flags.linearCh3DateConfirmed = true
+		game.rules.state.flags.linearCh3EmaReceiptRead = true
+		game.rules.state.flags.linearCh3Festival = true
 		game.linear_preview.advance("ch3_court")
 		game.changed(game.rules.objective()))
 
@@ -635,7 +820,7 @@ static func _run_phone_video(game: Node, video: VideoStreamPlayer, status: Label
 	next.disabled = false
 	next.grab_focus()
 
-static func phone_sequence(game: Node, playback: bool, after: Callable, replay := false) -> void:
+static func phone_sequence(game: Node, playback: bool, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
 	hud.panel("手机 · 巫女的警告" if playback else "手机 · 录像", false, false, false, null, false, false, true)
 	hud.on_back = func(): pass
@@ -661,7 +846,7 @@ static func phone_sequence(game: Node, playback: bool, after: Callable, replay :
 	var replay_btn: Button = null
 	if video:
 		replay_btn = hud.option("重播", func(): pass, true, hud.footer)
-	var next := hud.option("返回手记" if replay else "继续", func():
+	var next := hud.option(return_caption if replay else "继续", func():
 		hud.close()
 		after.call(), true, hud.footer)
 	if video:
@@ -682,17 +867,17 @@ static func phone_sequence(game: Node, playback: bool, after: Callable, replay :
 	if replay:
 		hud.on_back = after
 
-static func warning_review(game: Node, after: Callable, replay := false) -> void:
+static func warning_review(game: Node, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	if not replay:
 		phone_sequence(game, true, after)
 		return
 	var hud: GameHUD = game.hud
 	hud.panel("手机 · 巫女的警告", false, false, false, null, false, false, true)
 	hud.on_back = after if replay else func(): pass
-	phone_frame(game, "回放 · 七月十五日", true)
+	phone_frame(game, "回放 · 神社林边", true)
 	hud.paragraph(WARNING_TEXT)
-	hud.option("播放", func(): phone_sequence(game, true, after, true), false, hud.footer)
-	hud.option("返回手记" if replay else "继续", func():
+	hud.option("播放", func(): phone_sequence(game, true, after, true, return_caption), false, hud.footer)
+	hud.option(return_caption if replay else "继续", func():
 		hud.close()
 		after.call(), false, hud.footer).grab_focus()
 
@@ -705,33 +890,44 @@ static func share(game: Node) -> void:
 			["苍真", "最后那一瞬，她的脸像被噪点整块糊掉了……人影也没往林子里跑，直接从石径上散开了。", "worried"],
 			["纱夜", "声音太杂了，但最后那句没错——她在说「别分开」。不是在吓我们。", "startled"],
 			["澪", "南巷……刚才不是被石头堵住了吗？", "worried"],
-			["苍真", "拜殿的存根上有东南小铺的店印。先去看看收灯的人，有没有见过陆。"],
+			["苍真", "拜殿的存根上有东南小铺的店印。我们可以问收灯的人，有没有见过陆。"],
 			["葵", "好。如果陆也经过那里，说不定会留下一点东西。"],
-			["纱夜", "先去铺里。要看巷子也在街上看，谁也别进去。", "worried"],
+			["纱夜", "一起下山。路过井边、铺门都喊他一声。谁也别钻进巷子。", "worried"],
 		], func():
 			game.rules.state.flags.linearCh3WarningShared = true
 			game.linear_preview.advance("ch3_shop")
 			game.changed(game.rules.objective()))), true))
 
 static func south_lane(game: Node) -> void:
+	game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 3)
+	game.map.face_actor("linear-mio", 3)
+	frame_wall(game)
 	game.talk([
-		["", "原先堵住西侧南巷的石头不见了。青石板连到屋檐下，旁边的墙角还没有苔。"],
-		["葵", "真的是刚才那条巷子……我拍下来，对比一下。", "worried"],
+		["澪","手机给我照一下。你拍的那张，墙角正好有道裂缝。"],
+		["葵","是这里。上面那块石头还在墙里……底下怎么全是泥水？"],
+		["苍真","照片里，长了苔的石头已经掉下来了。眼下它还在墙上。井里的水也变了，回签的印泥还是湿的。"],
+		["苍真","一张纸可能写错。可这几样都对得上。我们脚下的街，确实是十六号祭后的那条。"],
+		["澪","上回是照片，山上是木札。这次把纸贴回去，却没动静。那层「茧」究竟留下了什么？" if game.rules.flag("linearPhotoTouched") else "上回是日历，山上是木札。这次把纸贴回去，却没动静。那层「茧」究竟留下了什么？"],
 	], func(): compare_lane(game, func():
-		game.linear_preview.place_player(StoryRules.AOI_AT_WALL, 1)
 		frame_wall(game)
-		game.show_cg("linearAoiLastPromise", func():
-			game.talk([
-				["葵", "陆……等找到你，你还欠我一张照片呢。", "worried"],
-				["澪", "我给你照着。就站在我旁边。"],
-				["", "两个人的鞋尖都停在街面上。葵举着手机，澪把灯往她手边送了送。"],
-				["纱夜", "你们听，墙那边……", "startled"],
-				["", "山壁闷响了一声。葵的手机猛地一斜。"],
-				["葵", "等一下——", "startled"],
-			], func(): incident(game)), true)))
+		game.talk([
+			["", "一粒湿砂弹在手机壳上。头顶一声闷响，墙缝里的泥水忽然涌了出来。"],
+			["苍真","石头在走！回街上，快！", "startled"],
+			["", "两个人的鞋尖都朝着街面。澪拉着葵往回退。半截石墙垮进巷口，身后的灯一齐灭了。"],
+			["纱夜","澪！葵！", "startled"],
+		], func(): incident(game), func(line: int):
+			if line == 0 or line == 2:
+				game.map.pulse_shake(1.3 if line == 0 else 3.5)
+			if line == 0: game.score.play_sfx("step_stone", -4.0)
+			if line == 1:
+				game.facing = 0
+				game.rules.state.facing = 0
+				game.map.face_actor("linear-mio", 0)
+			if line == 2:
+				game.map.show_south_rockfall(game.rules.layout("town").props))))
 
 static func frame_wall(game: Node) -> void:
-	var center: Vector2 = game.map.ground_position(MapView.feet(Vector2(14.55,23)))
+	var center: Vector2 = game.map.ground_position(MapView.feet(Vector2(12,22.55)))
 	game.map.set_cinematic_focus(true, center, 1.44, true)
 	game.map.set_interaction_marks_visible(false)
 	game.hud.play.hide()
@@ -748,7 +944,7 @@ static func incident(game: Node) -> void:
 		game.rules.state.flags.linearCh3OpenSeen = true
 		game.rules.state.flags.linearCh3AoiMissing = true
 		game.linear_preview.advance("ch3_search", "present")
-		game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 1)
+		game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 0)
 		game.score.play_sfx("whisper", -3.0)
 		game.changed()
 		frame_wall(game),
@@ -757,6 +953,8 @@ static func incident(game: Node) -> void:
 static func aftermath(game: Node) -> void:
 	if game.rules.flag("linearCh3Aftermath"):
 		return
+	if game.from != StoryRules.MIO_AT_WALL:
+		game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 0)
 	frame_wall(game)
 	game.in_cutscene = true
 	game.clear_input()
@@ -767,19 +965,27 @@ static func aftermath(game: Node) -> void:
 static func call_for_aoi(game: Node) -> void:
 	game.talk([
 		["澪", "葵？", "startled"],
-		["", "澪的灯还举在原处。刚才并着的两双鞋，只剩下她自己的。"],
-		["纱夜", "刚刚她就站在前面……我没看见她进去！", "startled"],
+		["", "手里那截湿袖子空了。澪回过身，提灯的光落在石缝的厚苔上。"],
+		["纱夜", "我看见你拉她往这边退了。葵！听得见吗？", "startled"],
 		["苍真", "葵！听得到吗？", "worried"],
 		["", "三个人停在石堆前，喊声没有得到回应。"],
 		["澪", "不要碰松动的石头。先看看能不能发现她留下的东西。", "worried"],
 	], func():
 		game.rules.state.flags.linearCh3Aftermath = true
 		game.map.set_cinematic_focus(false, Vector2.ZERO, MapView.BASE_ZOOM.x, game.instant_cinematics())
-		game.changed(game.rules.objective()))
+		game.changed(game.rules.objective()), func(line: int):
+		if line == 1:
+			game.facing = 2
+			game.rules.state.facing = 2)
 
 static func search_rubble(game: Node) -> void:
+	game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 2)
+	game.map.inspecting_rubble = true
+	game.map.face_actor("linear-saya", 2)
+	game.map.face_actor("linear-soma", 2)
+	frame_wall(game)
 	game.talk([
-		["", "澪举灯照进石缝。最底下一抹褪色的黄色布料，压在满是青苔的石头下面。"],
+		["", "澪在石堆左边蹲下来，把灯往右送了送。石缝深处露出一角布料，已经褪成很淡的黄色。"],
 		["纱夜", "那是葵的发带！旁边……是她的手机？", "startled"],
 		["", "手机玻璃已经碎裂，屏幕没有亮。发带和手机都被压在深处，无法从外面抽出。"],
 		["苍真", "不要拉。那块石头不是我们搬得动的。", "worried"],
@@ -787,9 +993,9 @@ static func search_rubble(game: Node) -> void:
 		"现世 · 黄色发带与黑屏碎裂手机被压在旧落石底部。没有发现葵，也没有读取手机内容。", func(): game.show_cg("linearThreeRemain", func():
 			game.talk([
 				["纱夜", "陆的挂饰也是……明明刚才还好好的。", "worried"],
-				["苍真", "我们都听过葵录下的警告。最后看见她时，她还站在巷口。不能把这件事当作普通塌方。", "worried"],
+				["苍真", "我们都听过葵录下的警告。我看见她在往外退。刚落下的石头，怎么会长这么厚的苔？", "worried"],
 				["澪", "她还拿着陆的挂饰。现在连她也不见了。", "worried"],
-				["苍真", "东口小桥连着旧校书库。地图上有标注，那里也许留有这条巷子的灾害记录。"],
+				["苍真", "地图上标了，过东口小桥还能上旧校。书库里也许留着这条巷子的灾害记录。"],
 				["纱夜", "那我们三个……绝对不能再分开了。", "worried"],
 			], func():
 				game.rules.state.flags.linearCh3EvidenceFound = true
@@ -829,14 +1035,15 @@ static func compare_lane(game: Node, after: Callable, replay := false, present :
 	hud.panel("调查 · 同一条南巷", false, false, false, null, false, false, true)
 	hud.on_back = after if replay else func(): pass
 	var view = evidence_picture(game, "ch3-south-blocked.png" if present else "ch3-south-open.png")
-	var note := hud.text_label("现世 · 旧落石堵住西巷。" if present else "七月十五日 · 同一位置的石路通畅。", 15)
+	var open_caption := "祭典散场时 · 同一位置的石路尚通。" if game.rules.flag("linearCh3Festival") else "七月十五日 · 同一位置的石路尚通。"
+	var note := hud.text_label("现世 · 旧落石堵住西巷。" if present else open_caption, 15)
 	hud.body.add_child(note)
 	var state := {"present": present, "compared": replay or present}
 	var next := hud.option("返回手记" if replay else "确认同一处墙角", func():
 		if state.compared:
 			hud.close()
 			after.call(), not state.compared, hud.footer)
-	var swap := hud.option("切换日期", func():
+	var swap := hud.option("对照旧照与眼前的石墙", func():
 		var next_present: bool = not state.present
 		var next_art := Investigation.art("ch3-south-blocked" if next_present else "ch3-south-open")
 		if not is_instance_valid(view) or next_art == null:
@@ -847,7 +1054,7 @@ static func compare_lane(game: Node, after: Callable, replay := false, present :
 		next.disabled = false
 		view.asset = next_art
 		view.queue_redraw()
-		note.text = "现世 · 旧落石堵住西巷。" if next_present else "七月十五日 · 同一位置的石路通畅。"
+		note.text = "现世 · 旧落石堵住西巷。" if next_present else open_caption
 		, false, hud.footer)
 	# Both states have identical dimensions. Swapping keeps the inspection zoom
 	# and pan unchanged, so a particular stone or wall joint remains registered.
@@ -855,7 +1062,7 @@ static func compare_lane(game: Node, after: Callable, replay := false, present :
 		hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer)
 	swap.grab_focus()
 
-static func inspect_art(game: Node, title: String, name: String, description: String, after: Callable, replay := false) -> void:
+static func inspect_art(game: Node, title: String, name: String, description: String, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
 	hud.panel(title, false, false, false, null, false, false, true)
 	hud.on_back = after if replay else func(): pass
@@ -863,14 +1070,15 @@ static func inspect_art(game: Node, title: String, name: String, description: St
 	hud.paragraph(description)
 	if is_instance_valid(view):
 		hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer)
-	hud.option("返回手记" if replay else "继续", func(): hud.close(); after.call(), false, hud.footer).grab_focus()
+	hud.option(return_caption if replay else "继续", func(): hud.close(); after.call(), false, hud.footer).grab_focus()
 
 static func review_ema(game: Node, aged := false) -> void:
 	var hud: GameHUD = game.hud
 	hud.panel("调查 · 同一块木札", false, false, false, null, false, false, true)
 	hud.on_back = game.show_journal
 	evidence_picture(game, "ch3-ema-aged.png" if aged else "ch3-ema-fresh.png")
-	hud.paragraph("现世 · 墨迹褪色。" if aged else "七月十五日 · 今日备灯，明晚放灯。")
+	var fresh := "正面是十五日备灯札。背后夹着七月十六日的收灯回签。" if game.rules.flag("linearCh3EmaReceiptRead") else "七月十五日　今日备灯，明晚放灯。"
+	hud.paragraph("现世 · 墨迹褪色。" if aged else fresh)
 	hud.option("查看新札" if aged else "对照旧札", func(): review_ema(game, not aged), false, hud.footer)
 	hud.option("返回手记", game.show_journal, false, hud.footer).grab_focus()
 
@@ -883,7 +1091,8 @@ static func end_card(game: Node) -> void:
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.custom_minimum_size.y = 90
 	hud.body.add_child(title)
-	var ending := hud.text_label("东口的桥对面，是苍真地图上的旧校。" if remembered else "陆与葵仍未找到。", 16, GameHUD.IVORY)
+	var report := "井里的人还没认出来。葵的下落也没有消息。" if game.rules.flag("linearCh3WellWitness") else "陆与葵仍未找到。"
+	var ending := hud.text_label("东口的桥对面，是苍真地图上的旧校。" if remembered else report, 16, GameHUD.IVORY)
 	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hud.body.add_child(ending)
 	if not remembered:

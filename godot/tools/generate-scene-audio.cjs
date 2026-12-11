@@ -6,8 +6,10 @@ const rate = 22050;
 const tau = Math.PI * 2;
 const output = path.resolve(__dirname, '../content');
 const hz = midi => 440 * 2 ** ((midi - 69) / 12);
+const requestedClips = new Set(process.argv.slice(2));
 
 function save(name, samples) {
+  if (requestedClips.size && !requestedClips.has(name)) return;
   const wav = Buffer.alloc(44 + samples.length * 2);
   wav.write('RIFF', 0);
   wav.writeUInt32LE(wav.length - 8, 4);
@@ -159,3 +161,35 @@ for (let i = 0; i < schoolLong.length; i++) {
   schoolLong[i] = .26 * envelope * Math.sin(tau * 523.25 * t);
 }
 save('school-long', schoolLong);
+
+// A soft heel on damp soil with a short scuff of grit at the toe.
+const woodlandStep = new Float32Array(Math.round(.16 * rate));
+let gritSeed = 307;
+let grit = 0;
+for (let i = 0; i < woodlandStep.length; i++) {
+  const t = i / rate;
+  gritSeed = (Math.imul(gritSeed, 1664525) + 1013904223) >>> 0;
+  grit += .21 * ((gritSeed / 0x80000000 - 1) - grit);
+  const heel = .34 * Math.sin(tau * (102 - 132 * t) * t) * Math.exp(-t * 41);
+  const scuff = grit * (.19 * Math.exp(-t * 27) + .12 * Math.exp(-Math.abs(t - .073) * 58));
+  woodlandStep[i] = Math.min(1, t / .009, (.16 - t) / .02) * (heel + scuff);
+}
+save('step-woodland', woodlandStep);
+
+// A shallow current over gravel. Repeat the noise to warm the filters across the loop seam.
+const current = new Float32Array(12 * rate);
+let surface = 0;
+let undertow = 0;
+for (let pass = 0; pass < 2; pass++) {
+  let seed = 0x2b6291;
+  for (let i = 0; i < current.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const sample = seed / 0x80000000 - 1;
+    surface += .35 * (sample - surface);
+    undertow += .025 * (surface - undertow);
+    const t = i / rate;
+    const swell = .80 + .12 * Math.sin(tau * t / 6) + .08 * Math.sin(tau * t / 4);
+    current[i] = ((surface - undertow) * .33 + undertow * 1.35) * swell;
+  }
+}
+save('east-bank-current', current);

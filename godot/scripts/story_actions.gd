@@ -126,6 +126,8 @@ func completed(object: Dictionary) -> bool:
 		return "archiveTaboo" in rules.state.clues if rules.active_era() == "0712" else (action in rules.state.seen)
 	if action == "well":
 		if rules.linear_active():
+			if rules.state.linear_step in ["ch3_shop","ch3_south"]:
+				return rules.flag("linearCh3WellWitness")
 			return rules.flag("linearPendantFound")
 		if rules.flag("rikuMissing") and not rules.flag("rikuFound"):
 			return false
@@ -318,6 +320,8 @@ func interact(object: Dictionary) -> void:
 
 func use_item(id: String) -> void:
 	if not rules.has(id):
+		return
+	if rules.linear_active() and id not in StoryRules.Party.gear(rules.state, StoryRules.Party.owner(rules.state, id)):
 		return
 	var action: String = game.focused.get("action", "")
 	if rules.linear_active() and id in ["ticket0716", "wellBucket", "waterJar"]:

@@ -55,6 +55,8 @@ const SMOKED_BRONZE := preload("res://content/ui-smoked-bronze.webp")
 const GRID_GAP := 8.0
 const GRID_DOCK_HEIGHT := 126.0
 const GRID_SIDE_MIN := 208.0
+const READ_TAP_SLOP := 12
+const NO_READING_POINTER := -2
 
 class InkSurface extends StyleBox:
 	const PAPER := preload("res://content/ui-ink-washi.webp")
@@ -103,6 +105,7 @@ var stick := ThumbStick.new()
 var area: Label
 var location_title: Label
 var actor_label: Label
+var party_strip := VBoxContainer.new()
 var era_bar: PanelContainer
 var era_row: HFlowContainer
 var hint: Label
@@ -131,6 +134,8 @@ var bag_badge: PanelContainer
 var journal_badge: PanelContainer
 var touch_actions := {}
 var pressed := {}
+var reading_pointer := NO_READING_POINTER
+var reading_origin := Vector2.ZERO
 var dialog := false
 var cinematic_dialog := false
 var panel_open := false
@@ -222,6 +227,9 @@ func _ready() -> void:
 	actor_label = text_label("", 13, GOLD_BRIGHT)
 	actor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	side_panel.add_child(actor_label)
+	party_strip.name = "PartyStrip"
+	party_strip.hide()
+	side_panel.add_child(party_strip)
 	area = text_label("", 13, GOLD_BRIGHT)
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -453,6 +461,7 @@ func update_dock_layout() -> void:
 	for i in utility_buttons.size():
 		place_rect(utility_buttons[i], Rect2(12, 78 + i * 44, side_rect.size.x - 24, 38))
 	place_rect(era_bar, Rect2(12, 214, side_rect.size.x - 24, 0))
+	place_rect(party_strip, Rect2(14, 214, side_rect.size.x - 28, 56))
 	area_plate.position = scene_rect.position + Vector2(10, 10)
 	if is_instance_valid(fog_plate):
 		fog_plate.position = Vector2(scene_rect.end.x - fog_plate.size.x - 10.0, scene_rect.position.y + 10.0)
@@ -696,9 +705,40 @@ func set_touch_highlight(button: Button, active: bool) -> void:
 		button.modulate = base * Color(1.24, 1.18, 1.06, 1.0) if active else base
 
 func clear_pressed() -> void:
+	reading_pointer = NO_READING_POINTER
 	for button: Button in pressed.values():
 		set_touch_highlight(button, false)
 	pressed.clear()
+
+func reading_right_margin(normal: float) -> float:
+	if desktop_mode:
+		return normal
+	# Leave the exploration actions' touch targets idle throughout reading.
+	var leftmost := inspect if linear_mode else phase
+	return -leftmost.offset_left + 20.0
+
+func dialogue_read_input(event: InputEvent, surface: Control) -> void:
+	var pointer := -1 # Physical mouse; touch indices start at zero.
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		pointer = event.index
+	elif not event is InputEventMouse or event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenDrag or event is InputEventMouseMotion:
+		if pointer == reading_pointer and reading_origin.distance_to(event.position) > READ_TAP_SLOP:
+			reading_pointer = NO_READING_POINTER
+		return
+	if not event is InputEventScreenTouch and not (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	if event.pressed:
+		if reading_pointer == NO_READING_POINTER:
+			reading_pointer = pointer
+			reading_origin = event.position
+	elif reading_pointer == pointer:
+		reading_pointer = NO_READING_POINTER
+		if not event.canceled and Rect2(Vector2.ZERO, surface.size).has_point(event.position) \
+				and reading_origin.distance_to(event.position) <= READ_TAP_SLOP:
+			surface.accept_event()
+			action.emit("advance")
 
 func _input(event: InputEvent) -> void:
 	if panel_open or not play.visible:
@@ -979,7 +1019,7 @@ func show_closeup(art: Texture2D, advance: Callable, title := "", description :=
 		var row := HBoxContainer.new()
 		fill(deck, row)
 		row.offset_left = 22
-		row.offset_right = -16
+		row.offset_right = -reading_right_margin(16)
 		row.offset_top = 10
 		row.offset_bottom = -10
 		row.add_theme_constant_override("separation", 16)
@@ -1101,13 +1141,11 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 
 	var bg := PanelContainer.new()
 	var padding := ink_surface(22, 10) if dialogue else ink_surface(20, 20)
+	if dialogue and not has_choices:
+		padding.set_content_margin(SIDE_RIGHT, reading_right_margin(22))
 	bg.add_theme_stylebox_override("panel", padding)
 	fill(card, bg)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
-	if dialogue and not has_choices:
-		bg.gui_input.connect(func(event: InputEvent):
-			if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
-				action.emit("inspect"))
 
 	var structure := VBoxContainer.new()
 	structure.add_theme_constant_override("separation", 3 if dialogue else 8)
@@ -1120,6 +1158,9 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		bg.add_child(split)
+		if not has_choices:
+			var read_area: Control = bg if desktop_mode else split
+			read_area.gui_input.connect(dialogue_read_input.bind(read_area))
 		if portrait:
 			var portrait_box := PanelContainer.new()
 			portrait_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1174,7 +1215,9 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 	var scroll := ScrollContainer.new()
 	dialog_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.scroll_deadzone = 12
+	scroll.scroll_deadzone = READ_TAP_SLOP
+	if dialogue and not has_choices:
+		scroll.scroll_started.connect(func(): reading_pointer = NO_READING_POINTER)
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	structure.add_child(scroll)
@@ -1264,6 +1307,8 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 		result.mouse_filter = Control.MOUSE_FILTER_PASS
 	if destination == footer:
 		result.custom_minimum_size.x = 88 if dialog else 110
+		if dialog and not desktop_mode:
+			result.custom_minimum_size.y = 44
 		footer.show()
 		if caption in ["继续", "确认", "使用"]:
 			var py := 4 if dialog else 7

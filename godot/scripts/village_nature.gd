@@ -59,9 +59,10 @@ static func lower(map: Dictionary) -> void:
 	# Keep the garden on the wall cap, clear of the classmates' feet in the lane.
 	for item: Dictionary in map.scenery:
 		match item.id:
-			"tm-rk1": item.merge(sprite_data(item.id,HILLSIDE,BOULDERS,Vector2(381,697),52),true)
-			"ts-f1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.FERN],Vector2(429,701),43),true)
-			"ts-h1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.SHRUB],Vector2(401,699),58),true)
+			"tm-rk1": item.merge(sprite_data(item.id,HILLSIDE,BOULDERS,Vector2(471,700),29),true)
+			"tm-h2": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.FLOWERS],Vector2(472,677),37),true)
+			"ts-f1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.FERN],Vector2(459,693),32),true)
+			"ts-h1": item.merge(sprite_data(item.id,FOLIAGE,PLANT_REGIONS[Plant.SHRUB],Vector2(449,665),39),true)
 	plantings(map, [
 		[Plant.IVY, 115,294,64], [Plant.IVY, 358,289,72],
 		[Plant.FERN, 363,258,49], [Plant.IVY, 422,318,69],
@@ -80,10 +81,9 @@ static func lower(map: Dictionary) -> void:
 		[Plant.REEDS, 786,1077,57], [Plant.STONES, 691,1084,61], [Plant.FERN, 603,1089,65],
 		[Plant.SHRUB, 481,999,69], [Plant.REEDS, 808,1106,44],
 		[Plant.IVY, 170,812,52], [Plant.IVY, 343,808,47], [Plant.IVY, 509,804,31],
-		[Plant.FERN, 757,841,42], [Plant.IVY, 444,704,29],
-		[Plant.FERN, 205,906,38], [Plant.STONES, 346,901,31],
+		[Plant.FERN, 757,841,42], [Plant.IVY, 459,707,23],
+		[Plant.FERN, 205,906,38], [Plant.STONES, 346,901,31], [Plant.FERN, 266,871,48],
 	])
-	map.scenery.append(sprite_data("south-alley-eaves",PORCHES,Rect2i(437,494,371,198),Vector2(273,904),148))
 	map.scenery.append(sprite_data("approach-cedars",HILLSIDE,TWIN_CEDAR,Vector2(421,969),98))
 	map.scenery.append(sprite_data("approach-cedar",HILLSIDE,CEDAR,Vector2(410,1052),76))
 	map.scenery.append(sprite_data("bend-rocks",HILLSIDE,BOULDERS,Vector2(547,1057),77))

@@ -5,6 +5,7 @@ const GALLERY_PATH := "user://endings.json"
 const PREF_PATH := "user://preferences.json"
 const PROFILE_FIELDS := {SAVE_PATH: "journey", GALLERY_PATH: "endings"}
 const PORTRAITS := preload("res://content/portraits.png")
+const LinearInventory := preload("res://scripts/linear_inventory.gd")
 const REVEALED_PORTRAIT := preload("res://content/portrait-mio-revealed.png")
 const PORTRAIT_EXPRESSIONS := {
 	"worried": preload("res://content/portraits-worried.png"),
@@ -24,9 +25,9 @@ const CG := {
 	"linearPhoto": ["坡顶的旧照片", "cg-village-photo", "树后面露出一角红屋顶。"],
 	"linearCalendar": ["灯骨下的旧历页", "cg-linear-torn-page", "墙上是十六号。撕下来的十五号垫在灯骨底下。"],
 	"linearCharm": ["石沿下的挂饰", "cg-linear-charm", "葵从水里提起一条快要烂断的带子。"],
-	"linearAoiPromise": ["还没兑现的约定", "cg-linear-aoi-promise", "葵低头握着陆留下的挂饰。"],
+	"linearAoiPromise": ["再回去一次", "cg-linear-aoi-promise", "南巷的暗檐下，葵低头攥着挂饰。"],
 	"linearAoiWarning": ["林间的警告", "cg-linear-aoi-warning", "葵把手机递到同伴面前。"],
-	"linearAoiLastPromise": ["等找到你以后", "cg-linear-aoi-last-promise", "她停在南巷外，望向石路深处。"],
+	"linearAoiLastPromise": ["巷口寻人", "cg-linear-aoi-last-promise", "葵记得灯还亮着的巷口。她从桥头回来，一路在找陆。"],
 	"linearThreeRemain": ["灯下只剩三人", "cg-linear-ch3-three-remain", "三人站在旧落石前。"],
 	"linearWorkshop": ["灯铺避雨", "cg-nagi-saya-mio-lantern-workshop", "凪婆婆把干布递给纱夜，澪按住了桌上的灯纸。"],
 	"prologueClassroom": ["放学后的约定", "cg-prologue-classroom", "夕阳落在旧地图上，五个人约好在站台见。"],
@@ -123,6 +124,7 @@ func _ready() -> void:
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://content/world.json"))
 	story = content.story
 	preload("res://scripts/village_terraces.gd").install(content.maps, story.zones)
+	StoryRules.Campus.install(content.maps, story.zones)
 	preload("res://scripts/classroom.gd").install(content.maps)
 	StoryRules.MioRoom.install(content.maps, story.zones)
 	preload("res://scripts/night_train.gd").install(content.maps)
@@ -322,7 +324,7 @@ func begin_play(prologue: bool) -> void:
 		linear_preview.Interlude.resume_window(self)
 	elif rules.state.get("linear_step", "") in StoryRules.SCHOOL_STEPS:
 		linear_preview.Chapter4.resume(self)
-	elif rules.state.get("linear_step", "") in ["ch3_route", "ch3_shop", "ch3_search"]:
+	elif str(rules.state.get("linear_step", "")).begins_with("ch3_"):
 		linear_preview.resume_chapter3()
 	elif rules.state.get("linear_step", "") == "aftermath" and rules.state.zone == "town" and linear_preview.searches_complete():
 		linear_preview.search_handover(rules.flag("linearAoiByWell"), from.x <= 4)
@@ -522,6 +524,7 @@ func refresh() -> void:
 	map.update_view(position_on_grid, facing, progress, rules, 0.0)
 	var place: String = current_zone().name
 	hud.set_location(place, linear_preview.area_label(place) if rules.linear_active() else "", SPEAKERS[rules.controlled_actor()])
+	LinearInventory.sidebar(self)
 	hud.set_fog_timer(rules.fog_time() if rules.in_fog_hunt() else -1.0)
 	hud.set_dock_status(rules.objective())
 	var cur_era := rules.active_era()
@@ -544,6 +547,7 @@ func refresh() -> void:
 
 func sync_environment_audio() -> void:
 	var cur_era := rules.active_era()
+	score.river_level = StoryRules.Campus.river_gain(from) if rules.state.zone == StoryRules.Campus.BANK else 0.0
 	var is_indoor: bool = rules.state.zone in MapView.INDOOR_ZONES
 	var rain_level := 0.0
 	if cur_era == "0716":
@@ -728,7 +732,13 @@ func land_step() -> void:
 	progress = -1.0
 	rules.state.player = [from.x, from.y]
 	walk_save_dirty = true
-	score.play_sfx("step_wood" if rules.state.zone in MapView.INDOOR_ZONES else "step_stone")
+	var footfall := "step_wood" if rules.state.zone in MapView.INDOOR_ZONES else "step_stone"
+	if rules.state.zone == StoryRules.Campus.BANK:
+		score.river_level = StoryRules.Campus.river_gain(from)
+		if from.x < 5: footfall = "step_wood"
+	if rules.state.zone == StoryRules.Terraces.SLOPE and from.y >= 7:
+		footfall = "step_woodland"
+	score.play_sfx(footfall)
 	if rules.active_fog_hunt() == "riku":
 		hud.set_dock_status(rules.objective())
 	update_focus()
@@ -859,11 +869,8 @@ func on_action(name: String) -> void:
 			return
 		hud.close()
 		return
-	if name == "inspect" and hud.dialog and not active_dialogue.is_empty():
-		if hud.typing:
-			hud.finish_typing()
-		elif not dialogue_has_choices(active_dialogue[dialogue_at]) and not hud.scroll_dialogue_forward():
-			next_line()
+	if name == "advance" or (name == "inspect" and hud.dialog):
+		advance_dialogue()
 		return
 	if hud.panel_open or not playing or app_paused or in_cutscene:
 		return
@@ -910,6 +917,9 @@ func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := fa
 	var arriving: Dictionary = story.zones[id]
 	var arrival_from: Dictionary = arriving.get("arrivalFrom", {})
 	var arrival_facing: Dictionary = arriving.get("arrivalFacing", {})
+	if rules.linear_active():
+		arrival_from = arriving.get("linearArrivalFrom",arrival_from)
+		arrival_facing = arriving.get("linearArrivalFacing",arrival_facing)
 	var spawn: Array = arrival_from.get(previous_id,
 		previous.returnAt if previous.get("parent") == id else arriving.spawn)
 	if arrival_tile != Vector2i(-1, -1) and rules.is_open(id, arrival_tile):
@@ -934,7 +944,7 @@ func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := fa
 		rules.add_unique(rules.state.seen, "tower-reached")
 	reposition(under_cover)
 	hud.close()
-	if not under_cover and id != StoryRules.Terraces.SLOPE and previous_id != StoryRules.Terraces.SLOPE:
+	if not under_cover and id not in [StoryRules.Terraces.SLOPE, StoryRules.Campus.BANK] and previous_id not in [StoryRules.Terraces.SLOPE, StoryRules.Campus.BANK]:
 		score.play_sfx("door")
 	changed("" if rules.linear_active() else arriving.sub)
 	if not under_cover:
@@ -1059,9 +1069,17 @@ func render_line() -> void:
 				next_line()
 				callback.call(), false, hud.choice_box)
 	else:
-		hud.option("继续", func(): on_action("inspect"), false, hud.footer)
+		hud.option("继续", advance_dialogue, false, hud.footer)
 	if on_dialogue_line.is_valid():
 		on_dialogue_line.call(dialogue_at)
+
+func advance_dialogue() -> void:
+	if not hud.dialog or active_dialogue.is_empty():
+		return
+	if hud.typing:
+		hud.finish_typing()
+	elif not dialogue_has_choices(active_dialogue[dialogue_at]) and not hud.scroll_dialogue_forward():
+		next_line()
 
 func next_line() -> void:
 	score.play_sfx("page")
@@ -1122,16 +1140,7 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 					finish.call()
 		var art: Texture2D = load("res://content/" + cg[1] + ".png")
 		if closeup:
-			var picture := hud.show_closeup(art, dismiss_cg)
-			if id == "linearPhoto" and not instant_cinematics():
-				var glass := ShaderMaterial.new()
-				glass.shader = preload("res://scripts/photo_glass.gdshader")
-				picture.material = glass
-				var wipe := picture.create_tween()
-				wipe.tween_interval(0.42)
-				wipe.tween_method(func(t: float): glass.set_shader_parameter("cleared",t),
-					0.0,1.0,0.85).set_trans(Tween.TRANS_SINE)
-				wipe.tween_callback(func(): picture.material = null)
+			hud.show_closeup(art, dismiss_cg)
 		elif hud.gameplay_active:
 			hud.show_closeup(art, dismiss_cg, cg[0], cg[2])
 		else:
@@ -1151,32 +1160,42 @@ func show_cg(id: String, after := Callable(), closeup := false) -> void:
 			in_cutscene = false
 			open_panel.call())
 
-func show_bag() -> void:
+func show_bag(actor := -1) -> void:
+	if rules.linear_active():
+		LinearInventory.bag(self, actor)
+		return
 	hud.panel("背包", false, true, true)
 	if rules.state.items.is_empty():
-		hud.paragraph("还没有收起什么东西。" if rules.linear_active() else "背包里只有姐姐的来信。")
+		hud.paragraph("背包里只有姐姐的来信。")
 	var grid := GridContainer.new()
 	grid.columns = 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	hud.body.add_child(grid)
 	for item: String in rules.state.items:
-		var index: int = StoryRules.ITEMS.keys().find(item)
-		if index < 0:
-			continue
-		var detail: String = BAG_CAPTIONS[index]
-		if rules.linear_active() and item == "waterJar":
-			index = StoryRules.ITEMS.keys().find("wellBucket")
-			detail = "半桶河水"
-		if item == "guideLamp":
-			detail += " · " + ("已点亮" if rules.flag("lantern") else "熄灭")
-		elif item == "ticket0716" and rules.flag("ticketPunched"):
-			detail += " · " + ("完好" if rules.active_era() in ["0715", "0712"] else "已剪角")
-		hud.item_slot(grid, detail, item_art(index), func(): show_item(item))
+		add_bag_item(grid, item)
 	if rules.flag("shelteredFlame"):
 		hud.paragraph("学会护火 · 在屋外试火后，独自于室内点亮引灯。", GameHUD.GOLD)
 
+func add_bag_item(grid: GridContainer, item: String) -> void:
+	var index: int = StoryRules.ITEMS.keys().find(item)
+	if index < 0: return
+	var detail: String = BAG_CAPTIONS[index]
+	if rules.linear_active() and item == "waterJar":
+		index = StoryRules.ITEMS.keys().find("wellBucket")
+		detail = "半桶河水"
+	if item == "guideLamp":
+		detail += " · " + ("已点亮" if rules.flag("lantern") else "熄灭")
+	elif item == "ticket0716" and rules.flag("ticketPunched"):
+		detail += " · " + ("完好" if rules.active_era() in ["0715", "0712"] else "已剪角")
+	hud.item_slot(grid, detail, item_art(index), func(): show_item(item))
+
 func show_item(id: String) -> void:
+	var back: Callable = show_bag
+	if rules.linear_active():
+		var owner := StoryRules.Party.owner(rules.state, id)
+		if id not in StoryRules.Party.gear(rules.state, owner): return
+		back = show_bag.bind(owner)
 	var item_title: String = StoryRules.ITEMS[id]
 	var item_desc: String = BAG_DESCRIPTIONS[id]
 	var intact_pre_punch := false
@@ -1205,15 +1224,15 @@ func show_item(id: String) -> void:
 			var image := viewer.preview(self, item_title, "ticket", "ticket-0716-punched" if punched else "ticket-0716-intact")
 			image.punched = punched
 			hud.paragraph(item_desc)
-			hud.on_back = show_bag
-			hud.option("返回背包", show_bag, false, hud.footer)
+			hud.on_back = back
+			hud.option("返回背包", back, false, hud.footer)
 			var use := hud.option("使用", func():
 				hud.close()
 				actions.use_item(id), false, hud.footer)
 			use.grab_focus()
 			return
 	hud.panel(item_title, false, true, true)
-	hud.on_back = show_bag
+	hud.on_back = back
 	var icon: int = StoryRules.ITEMS.keys().find("wellBucket" if rules.linear_active() and id == "waterJar" else id)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -1229,7 +1248,7 @@ func show_item(id: String) -> void:
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(detail)
-	hud.option("返回背包", show_bag, false, hud.footer)
+	hud.option("返回背包", back, false, hud.footer)
 	if intact_pre_punch:
 		hud.option("细看票角", func():
 			hud.close()
@@ -1510,8 +1529,10 @@ func slot_caption(index: int) -> String:
 
 func show_save_menu(save_point: Dictionary = {}) -> void:
 	if playing and rules.linear_active():
-		hud.close()
-		hud.show_notice("已保存试玩进度。" if save() else "试玩存档保存失败。")
+		var stored := save()
+		hud.panel("已保存试玩进度" if stored else "试玩存档保存失败")
+		if stored: LinearInventory.save_card(self, rules.state)
+		hud.option("回到游戏", hud.close, false, hud.footer).grab_focus()
 		return
 	hud.panel("选择存档位置" if not save_point.is_empty() else "读取存档")
 	var return_to: Callable = hud.close if playing else show_home

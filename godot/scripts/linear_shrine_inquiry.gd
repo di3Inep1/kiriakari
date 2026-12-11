@@ -21,7 +21,7 @@ const SLIP_STUB := preload("res://content/investigation/ch3-shop-slip-stub.png")
 
 static func interact(game: Node, action: String) -> bool:
 	var rules: StoryRules = game.rules
-	if rules.active_era() != "0715" or not rules.flag("linearCh3DateConfirmed"):
+	if rules.active_era() != "0716" or not rules.flag("linearCh3DateConfirmed"):
 		return false
 	if NOTES.has(action):
 		var note: Array = NOTES[action]
@@ -67,7 +67,7 @@ static func interact(game: Node, action: String) -> bool:
 			elif rules.flag("linearCh3PaperMark") and rules.flag("linearCh3Pinholes"):
 				game.talk([["阿澄", "那就拿到灯下对一对。柜台这头空着，够你把纸摊开。"]])
 			else:
-				game.talk([["阿澄", "前一天备灯，第二天才放。收灯的单子放在柜台，找你要的那张吧。可别把那一摞的先后理乱了。"]])
+				game.talk([["阿澄", "昨儿备的灯，今夜才放完。收灯人的单子在柜台，你找找。可别把那一摞的先后理乱了。"]])
 		"se-stools": game.note("凳上留着一小片弯曲的竹篾。有人在这儿等过刚糊好的灯。")
 		_: return false
 	return true
@@ -128,7 +128,7 @@ static func complete_ritual(game: Node) -> void:
 	game.score.play_sfx("tick")
 	game.changed()
 	game.talk([["", "四枚木印齐齐落下。木屉滑开，里面压着半联薄纸，一侧还留着线孔。"],
-		["苍真", "七月十五日，东南小铺。去处那一格被撕走了，得找到铺里留下的另一联。"],
+		["苍真", "就是回签上那半个印，东南小铺。十五号开的备灯存根，写去处的半联留在铺子里。"],
 		["葵", "我拿着。等一下……你们听见殿外有人走过去了吗？" if next == "ch3_warning" else "好，存根我拿着。"]])
 
 static func slips(game: Node, feedback := "") -> void:
@@ -149,5 +149,5 @@ static func slips(game: Node, feedback := "") -> void:
 			game.changed()
 			game.talk([["", "两张薄纸对上了。沿着撕口读下去，收灯地点写的是「南巷西口，石墙外收灯」。"],
 				["葵", "是我拍到的那个墙角。要是陆问过路，收灯的人也许见过他。"],
-				["纱夜", "那我们一起去。到墙外就停，好吗？"]]))
+				["纱夜", "路过石井再喊一声吧。散场的人都走光了，现在该听得见了。"]]))
 	hud.option("问问纱夜", func(): slips(game, "纱夜把灯挪近了些。「你看，透出半个月亮。再把边沿合起来，看两个针眼能不能一起对上。」"))

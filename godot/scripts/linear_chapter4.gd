@@ -10,11 +10,12 @@ const HALL := "school-corridor"
 const ROOM := "school-broadcast"
 const CLASSROOM := "school-classroom"
 const INFIRMARY := "school-infirmary"
+const Campus := preload("res://scripts/school_campus.gd")
 const LABELS := {
 	"archive-index": "北墙 · 南巷当夜的登记", "chronology": "值日生的留言", "go-tower-trail": "侧门边的移交牌",
 	"cls-shiori-desk": "靠窗旧桌 · 左边的铅槽", "cls-mio-desk": "靠门旧桌 · 右边的笔圈", "cls-blackboard": "黑板角的值日表",
 	"inf-records": "校医的体检登记簿", "inf-medcab": "药柜的借用卡", "cor-speaker": "挂钟下的走廊喇叭",
-	"cor-window": "朝着小桥的窗", "brd-tapes": "两盒试音带", "brd-console": "广播总控台",
+	"cor-window": "映着树影的窗", "brd-tapes": "两盒试音带", "brd-console": "广播总控台",
 }
 const OBSERVATIONS := {
 	"cls-shiori-desk": ["linearCh4WindowDesk", "窗边的旧桌", "左边的铅槽磨出一条黑沟。桌板下面还铆着十七号借物牌。",
@@ -56,7 +57,7 @@ static func resume(game: Node) -> void:
 			if not game.rules.flag("linearCh4Intro"):
 				game.talk([["","苍真把地图摊在路灯底下。地图的折口正好穿过东边那座小桥。"],
 					["纱夜","我不想把葵留在这儿。"],
-					["苍真","我也不想。旧校当过避难所，要是有人从南巷出来过，学校该有登记。"],
+					["苍真","旧校当过避难所。我们去查封路的登记，再问问守井的人后来有没有把谁送过去。" if game.rules.flag("linearCh3WellWitness") else "我也不想。旧校当过避难所，要是有人从南巷出来过，学校该有登记。"],
 					["纱夜","那我记路。回来还从这儿找。"]], func():
 						game.change_viewpoint(func():
 							game.rules.state.flags.linearCh4Intro = true
@@ -77,32 +78,60 @@ static func zone_overlay(game: Node, zone: Dictionary) -> Dictionary:
 			fog.action = "ch4-south-fog"
 			objects.append(fog)
 			continue
+		if action.begins_with("ch4-"):
+			if action == "ch4-side-latch" and game.rules.flag("linearCh4SideGate"):
+				objects.append(original.merged({"name":"敞开的侧门","mark":"scenery"},true))
+			else: objects.append(original)
+			continue
 		if original.has("character") or not (LABELS.has(action) or action.begins_with("go-")): continue
 		var obj := original.duplicate()
 		if action == "go-archive" and id == "town" and step == "ch4_bridge":
 			obj.merge({"action":"ch4-bridge", "name":"东口小桥 · 近岸的白漆", "mark":"inspect"}, true)
 		elif action == "go-archive" and id == "town":
-			objects.append(StoryRules.Terraces.point("go-archive", "过东口小桥 · 旧校书库", 35,14,"exit"))
+			objects.append(StoryRules.Terraces.point("go-"+Campus.BANK, "过东口小桥 · 东岸坡路", 35,14,"exit"))
 			continue
+		elif id == ARCHIVE and action == "go-town":
+			if can_travel(game.rules,Campus.ENTRY):
+				obj.merge({"action":"go-"+Campus.ENTRY,"name":"南门 · 旧校玄关"},true)
+			else: continue
+		elif id == ARCHIVE and action == "go-school-corridor":
+			if not can_travel(game.rules,HALL): continue
+			obj = StoryRules.Terraces.point(action,"东口 · 教学长廊",18,6,"exit")
+		elif id == HALL and action == "go-archive":
+			if not can_travel(game.rules,ARCHIVE): continue
+			obj = StoryRules.Terraces.point(action,"西口 · 旧校书库",0,5,"exit")
 		elif action == "go-school-broadcast" and step not in ["ch4_test","ch4_return"]:
-			obj.merge({"action":"ch4-door", "name":"广播室门外的封板", "mark":"inspect"}, true)
+			obj.merge({"action":"ch4-door", "name":"广播室门外的封板", "mark":"inspect","focusAt":[612,76],"focusOnArt":true}, true)
 		elif LABELS.has(action):
+			if Campus.INSPECTION_CELLS.has(action):
+				var cell: Vector2i = Campus.INSPECTION_CELLS[action]
+				obj.merge(StoryRules.Terraces.point(action,LABELS[action],cell.x,cell.y),true)
+			if action == "go-tower-trail": obj.merge({"focusAt":[528,65],"focusOnArt":true},true)
+			if action == "cor-speaker": obj.merge({"focusAt":[432,72],"focusOnArt":true},true)
 			obj.name = LABELS[action]
 			obj.action = "ch4-" + action
 			obj.mark = "scenery" if action in ["cor-window","cls-blackboard","chronology","inf-medcab"] or (action == "go-tower-trail" and step != "ch4_report") else "inspect"
-			if action == "brd-console" and step == "ch4_return": obj.name = "调音台下的镜架与手记"
+			if action == "brd-console" and step == "ch4_return":
+				obj = StoryRules.Terraces.point("ch4-brd-console","调音台下的镜架与手记",6,5,"inspect")
+				obj.merge({"id":original.id,"focusAt":[203,161],"focusOnArt":true},true)
 			if action == "chronology" and step == "ch4_report":
 				obj.name = "阅览桌 · 纱夜的复写页"
 				obj.mark = "inspect"
 		elif not can_travel(game.rules, action.trim_prefix("go-")):
-			continue
+			if id != HALL or action not in ["go-school-classroom","go-school-infirmary"]: continue
+			obj.merge({"action":"ch4-stay-at-booth","name":"掩上的门","mark":"scenery"},true)
 		objects.append(obj)
+	if id == HALL and can_travel(game.rules,Campus.ENTRY):
+		objects.append(StoryRules.Terraces.point("go-"+Campus.ENTRY,"南口 · 旧校玄关",2,9,"exit"))
+	if id == HALL:
+		objects.append(StoryRules.Terraces.point("ch4-cor-east-window","朝着小桥的窗",15,2))
 	var cast: Dictionary = game.rules.linear_staged_actors(id)
 	for who: String in cast:
 		var tile: Vector2i = cast[who]
 		var data: Array = game.linear_preview.ACTORS[who]
 		var npc: Dictionary = game.linear_preview.overlay_object(who, data[0], tile.x, tile.y, data[1])
 		npc.facing = 2 if who == "linear-saya" else 1
+		if step == "ch4_test" and id in [HALL,ROOM]: npc.facing = 3
 		objects.append(npc)
 	result.objects = objects
 	return result
@@ -111,22 +140,19 @@ static func can_travel(rules: StoryRules, target: String) -> bool:
 	var origin: String = rules.state.zone
 	var step: String = rules.state.linear_step
 	if not rules.can_visit(target): return false
-	if origin == "town" or target == "town":
-		return step == "ch4_records" and (origin == ARCHIVE or target == ARCHIVE)
-	if step == "ch4_records":
-		return origin == HALL and target in [ARCHIVE, CLASSROOM, INFIRMARY] or target == HALL and origin in [ARCHIVE, CLASSROOM, INFIRMARY]
 	if step in ["ch4_test","ch4_return"]:
 		return origin == HALL and target == ROOM or origin == ROOM and target == HALL
-	if step == "ch4_report":
-		return origin == HALL and target == ARCHIVE or origin == ARCHIVE and target == HALL
-	return false
+	if not Campus.wings_open(step): return false
+	if (origin == "town" or target == "town") and (step != "ch4_records" or not rules.flag("linearCh4BridgeOpen")): return false
+	if target == Campus.ENTRY and origin == Campus.COURT and not rules.flag("linearCh4SideGate"): return false
+	return target in Campus.LINKS.get(origin,[])
 
 static func after_travel(game: Node, previous: String) -> void:
-	if game.rules.state.zone == ARCHIVE and previous == "town" and not game.rules.flag("linearCh4Arrived"):
+	if game.rules.state.zone == Campus.ENTRY and previous == Campus.COURT and not game.rules.flag("linearCh4Arrived"):
 		remember(game, "linearCh4Arrived")
 		game.talk([["","门轴响了一声。门里没有回答，只有一排书包钩，最矮的那只上面还挂着一根跳绳。"],
-			["纱夜","有人吗？我们在南巷走丢了两个朋友！"],["","纱夜等了好一会儿，才把手从嘴边放下。"],
-			["苍真","北墙。那边写着避难登记。"]])
+			["纱夜","有人吗？我们在找两个朋友！井边来的人，有人在这里吗？" if game.rules.flag("linearCh3WellWitness") else "有人吗？我们在南巷走丢了两个朋友！"],["","纱夜等了好一会儿，才把手从嘴边放下。"],
+			["苍真","左边的牌子写着书库。右边是教室……还有保健室。那天有人受伤的话，也可能先送去那里。"]])
 
 static func interact(game: Node, action: String) -> bool:
 	var rules: StoryRules = game.rules
@@ -148,20 +174,46 @@ static func interact(game: Node, action: String) -> bool:
 					game.linear_preview.advance("ch4_records")
 					game.changed("小桥的白漆一路通向旧校。"))
 		"ch4-south-fog": game.note("渡灯桥的远端仍看不清。旧校在东口小桥对岸。")
+		"ch4-bank-rail":
+			game.talk([["","澪用指腹抹过桥栏。洇在指尖的那点白，一直刷到了对岸最后一根柱子上。"],
+				["纱夜","从这边也看得见街上的灯。我刚才还担心，一回头桥就没了。"]])
+		"ch4-bank-stone": game.note("界石上嵌着一朵五瓣梅。石阶还往上伸，尽头接着一段平地，通向旧校门前。")
+		"ch4-side-latch":
+			if rules.flag("linearCh4SideGate"): game.note("插销还搭在一边。侧门留着一个人的宽度。")
+			else:
+				game.talk([["","纱夜从门缝里伸过手，拨了两下。小插销落进掌心，铁门朝院里让开了。"],
+					["纱夜","我给它留着。回头走得急，这门可不好摸。"]],game.changed,func(line: int):
+						if line == 1:
+							rules.state.flags.linearCh4SideGate = true
+							game.score.play_sfx("door",-6.0)
+							game.refresh()
+						Campus.saya_at_latch(game.map))
+		"ch4-gate-crest": game.note("正门上挂着一把锈锁。梅花铜校印被摸得发亮，底下还有孩子踮脚留下的泥手印。")
+		"ch4-yard-arrow": game.note("木牌指着玄关。长凳有一头磨得格外光，凳脚底下还垫着一张折了四折的纸。")
+		"ch4-yard-beans": game.note("一根竹签倒在豆架边。水槽太矮，澪得弯下腰，才碰得到被小手磨亮的龙头。")
+		"ch4-stay-at-booth": game.note("纱夜还在广播室门口等我试音。" if step == "ch4_test" else "先回乙三门口。刚才听到的那句话还得再核对。")
+		"ch4-shoes": game.note("最底一格里塞着一只帆布鞋。鞋舌上写了个「右」字，两道笔画描得特别重。")
+		"ch4-directory":
+			var caption := "梅花校印下的避难图还能看清。西口通书库，东口通教学翼。教学翼的西门也连着书库，向东依次是一年甲班、保健室和乙三广播室。"
+			if rules.active_era() == "0715": caption += "图边贴着乙三广播室的封门通知。纸角翘起来了，胶水还没干。"
+			elif step == "ch4_report": caption += "纱夜用指尖沿着西口的线描了一遍，把复写页握紧。"
+			game.note(caption)
 		"ch4-archive-index": Inquiry.file(game)
 		"ch4-chronology":
 			if step == "ch4_report": Inquiry.report(game)
 			else: game.note("值日生用圆珠笔写着：谁最后走，替我把窗台的豆苗挪进来。下面有人画了一把歪歪扭扭的小伞。")
 		"ch4-cls-blackboard": game.note("最靠角落留着一行粉笔字：今天我擦。下面用另一种颜色补了个小小的「好」。")
 		"ch4-inf-records": Inquiry.ledger(game)
-		"ch4-cor-window": game.note("从窗里能看见东口小桥的白栏杆。纱夜在蒙灰的玻璃上擦出了一小块，刚好容得下桥头那盏灯。")
+		"ch4-cor-window": game.note("玻璃上全是树影。澪往旁边挪了一步，才分清哪一道是窗框。")
+		"ch4-cor-east-window": game.note("从窗里能看见东口小桥的白栏杆。纱夜在蒙灰的玻璃上擦出了一小块，刚好容得下桥头那盏灯。")
 		"ch4-cor-speaker":
 			if step == "ch4_echo": Inquiry.echo(game)
 			elif step == "ch4_records":
 				remember(game, "linearCh4Wire")
 				game.talk([["","喇叭背后有两截分开的旧线，露出的铜丝已经发暗。挂钟的秒针也不走了。"],
 					["纱夜","线就悬在外面。你看，我站在这儿能透过中间那道空隙看见墙。"]])
-			else: game.note("喇叭正对着广播室门口。站在门外的人能同时看见喇叭和里面的调音台。")
+			elif step == "ch4_seal": game.note("支线沿着门框垂下来，外皮还没有裂开。门框上的钉头很亮，封板挡住了里面的调音台。")
+			else: game.note("喇叭正对着广播室门口。站在门外的人能同时看见喇叭和里面的调音台。" if rules.active_era() == "0712" else "断开的铜丝仍垂在钟下。纱夜把两截线之间的空隙记在复写页上。")
 		"ch4-door": door(game)
 		"ch4-brd-tapes": Inquiry.tapes(game)
 		"ch4-brd-console":
@@ -175,6 +227,9 @@ static func interact(game: Node, action: String) -> bool:
 			var key := action.trim_prefix("ch4-")
 			if OBSERVATIONS.has(key):
 				var record: Array = OBSERVATIONS[key]
+				if step != "ch4_records":
+					game.note(record[2])
+					return true
 				remember(game, record[0])
 				game.talk([["", record[2]], record[3]])
 			else: game.hud.show_notice(rules.objective())

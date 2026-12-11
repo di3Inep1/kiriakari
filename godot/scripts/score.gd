@@ -34,6 +34,8 @@ const SFX_POOL_SIZE := 6
 var primary := AudioStreamPlayer.new()
 var memory := AudioStreamPlayer.new()
 var rain_player := AudioStreamPlayer.new()
+var river_player := AudioStreamPlayer.new()
+var river_level := 0.0
 var heart_player := AudioStreamPlayer.new()
 var classroom_player := AudioStreamPlayer.new()
 var train_player := AudioStreamPlayer.new()
@@ -61,6 +63,7 @@ func _ready() -> void:
 	_loop(primary, AMBIENCE)
 	_loop(memory, HARMONICS)
 	_loop(rain_player, RAIN)
+	_loop(river_player, preload("res://content/east-bank-current.wav"))
 	rain_player.bus = &"Rain"
 	_loop(heart_player, HEARTBEAT)
 	_loop(classroom_player, CLASSROOM)
@@ -116,7 +119,7 @@ func start() -> void:
 	if ambience_mode == "off":
 		return
 	for player: AudioStreamPlayer in beds:
-		if not player.playing:
+		if not player.playing and player != river_player:
 			player.play()
 	if scene == Scene.TITLE and not title_player.playing:
 		title_player.play()
@@ -232,6 +235,10 @@ func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> vo
 			stream = STEP_STONE
 			base_db = -9.5
 			jitter = 0.09
+		"step_woodland":
+			stream = preload("res://content/step-woodland.wav")
+			base_db = -9.5
+			jitter = 0.08
 		"step_wood":
 			stream = STEP_WOOD
 			base_db = -8.5
@@ -288,6 +295,13 @@ func _process(delta: float) -> void:
 		return
 	var mode_db := 0.0 if ambience_mode == "normal" else -9.0
 	var trim := mode_db - duck * 16.0
+	var river_db := -60.0
+	if scene == Scene.EXPLORATION and river_level > 0.0:
+		if not river_player.playing: river_player.play()
+		river_db = maxf(-60.0,linear_to_db(river_level) + trim)
+	river_player.volume_db = move_toward(river_player.volume_db,river_db,delta*40.0)
+	if river_player.playing and river_db == -60.0 and river_player.volume_db <= -60.0:
+		river_player.stop()
 	var fog := scene == Scene.EXPLORATION and heart_target > 0.01
 	var music_db := -60.0
 	match scene:

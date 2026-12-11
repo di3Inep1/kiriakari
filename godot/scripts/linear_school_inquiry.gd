@@ -43,7 +43,11 @@ static func file(game: Node, replay := false) -> void:
 					next = "十七号是栞，二十一号是澪。这一页我认得了。走，去看看工单上写的乙三。"
 				elif game.rules.flag("linearCh4WindowDesk") and game.rules.flag("linearCh4AisleDesk"):
 					next = "号数跟那两张桌子一样。保健室里也许登记过名字。"
-				game.talk([["苍真","南巷落石的日子对上了，可登记里没提葵。"],
+				elif game.rules.flag("linearCh4Medical"):
+					next = "这两个号，体检簿上也有。回教室看看，哪张桌子还挂着牌。"
+				elif game.rules.flag("linearCh4WindowDesk") or game.rules.flag("linearCh4AisleDesk"):
+					next = "我在课桌底下见过其中一个号。回去看看另一张。"
+				game.talk([["苍真","我们看到的就是十六号夜里那次落石。这一页没记井边那个人的名字，也没写葵去了哪儿。" if game.rules.flag("linearCh3WellWitness") else "南巷落石的日子对上了，可登记里没提葵。"],
 					["纱夜","后面夹着一年甲班的单子……你看，这里写了两个借物号。"],
 					["澪",next]]), false, hud.footer).grab_focus()
 

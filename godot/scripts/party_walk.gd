@@ -2,6 +2,7 @@ extends RefCounted
 
 # The cuts are in pixels inside a 72 × 112 cell of the party sprite sheet.
 const LEG_CUTS := {
+	3: [97, 96, 96, 98],
 	6: [82, 82, 82, 82],
 	7: [89, 88, 88, 89],
 	5: [86, 86, 86, 86],
@@ -29,7 +30,7 @@ static func build(poses: Array[AtlasTexture], actor: int) -> Array[Texture2D]:
 
 static func draw_frame(source: Image, shade: Image, actor: int, direction: int, index: int) -> Image:
 	var size := source.get_size()
-	var stride: int = 6 if actor == 5 else 5
+	var stride: int = 3 if actor == 3 else (6 if actor == 5 else 5)
 	var hip: int = LEG_CUTS[actor][direction]
 	var body_rise: int = BODY_RISE[index]
 	var other_step := (index + 4) % FRAME_COUNT

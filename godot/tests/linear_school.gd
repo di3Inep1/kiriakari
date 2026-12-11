@@ -18,12 +18,89 @@ func school_stage(step: String, zone: String, era: String, actor: int) -> bool:
 			require(not path_to(object(who)).is_empty() and cast[who] != StoryRules.cell(rules.state.player), "Reachable companion " + who)
 	return ok and not failed
 
+func enter_school(check_return: bool) -> void:
+	inspect("go-school-east-bank")
+	if not school_stage("ch4_records","school-east-bank","present",0): return
+	if check_return:
+		reload_preview()
+		require(rules.state.zone == StoryRules.Campus.BANK and rules.state.player == [2,11] and rules.state.facing == 2, "Resume facing inland at the same bank approach")
+		require(range(2,15).all(func(x): return rules.is_open(StoryRules.Campus.BANK,Vector2i(x,11))),
+			"The bridge deck, abutment and dirt approach form an unbroken walk to the stair foot")
+		require(range(8).all(func(x): return (not rules.is_open(StoryRules.Campus.BANK,Vector2i(x,10))
+			and not rules.is_open(StoryRules.Campus.BANK,Vector2i(x,12)))),
+			"The bridge railings and abutment walls keep the player on the crossing")
+		require(range(3,10).all(func(y): return (not rules.is_open(StoryRules.Campus.BANK,Vector2i(11,y))
+			and not rules.is_open(StoryRules.Campus.BANK,Vector2i(15,y)))),
+			"The stone stair shoulders remain outside the walking surface")
+		require(not rules.flag("linearCh4SideGate") and not path_to(object("go-school-courtyard")).is_empty(),
+			"The uphill landing is reachable before opening the gate in the courtyard")
+	inspect("ch4-bank-rail")
+	inspect("ch4-bank-stone")
+	if check_return:
+		inspect("go-town")
+		require(rules.state.player == [33,14] and rules.state.facing == 1,"Return to the street at the lamp side of the bridge")
+		inspect("go-school-east-bank")
+		game.linear_preview.place_player(Vector2i(13,1),3)
+		game.update_focus()
+		require(game.focused.get("action") == "go-school-courtyard",
+			"The open summit landing faces the route to the courtyard gate")
+	require(StoryRules.Campus.river_gain(Vector2i(2,11)) > StoryRules.Campus.river_gain(Vector2i(13,8))
+		and StoryRules.Campus.river_gain(Vector2i(13,8)) > StoryRules.Campus.river_gain(Vector2i(13,1)), "The river recedes on both legs of the slope")
+	inspect("go-school-courtyard")
+	require(not rules.is_open("school-courtyard",Vector2i(7,11)) and path_to(object("go-school-entrance")).is_empty(),"The closed side gate separates the road and courtyard")
+	if check_return:
+		reload_preview()
+		require(not rules.flag("linearCh4SideGate") and rules.state.zone == StoryRules.Campus.COURT and rules.state.player == [7,13] and rules.state.facing == 3, "A courtyard save remembers the unopened gate and approach")
+		inspect("go-school-east-bank")
+		require(rules.state.player == [13,1] and rules.state.facing == 0
+			and rules.is_open(StoryRules.Campus.BANK,Vector2i(13,2)),
+			"Returning from the locked courtyard gate puts the player on the landing facing downhill")
+		inspect("go-school-courtyard")
+	inspect("ch4-side-latch",false)
+	require(game.map.world.get_node_or_null("SayaAtSideGate") != null, "Saya reaches the latch during her line")
+	drain()
+	require(rules.is_open("school-courtyard",Vector2i(7,11)), "The open side gate admits the party")
+	require(game.map.world.get_node_or_null("SayaAtSideGate") == null, "The gate helper rejoins the walking party")
+	inspect("ch4-gate-crest")
+	if check_return:
+		inspect("ch4-yard-arrow")
+		inspect("ch4-yard-beans")
+		require(rules.is_open(StoryRules.Campus.COURT,Vector2i(12,6)) and rules.is_open(StoryRules.Campus.COURT,Vector2i(14,6)),
+			"Both sides of the stone porch are usable")
+	inspect("go-school-entrance")
+	if not school_stage("ch4_records","school-entrance","present",0): return
+	if check_return:
+		reload_preview()
+		require(rules.flag("linearCh4SideGate") and rules.state.zone == StoryRules.Campus.ENTRY and rules.state.player == [8,8] and rules.state.facing == 3, "Resume facing the two foyer passages with the side gate open")
+		inspect("go-school-courtyard")
+		inspect("go-school-entrance")
+	inspect("ch4-directory")
+	inspect("ch4-shoes")
+	require(not path_to(object("go-archive")).is_empty() and not path_to(object("go-school-corridor")).is_empty(),
+		"Both branches can be reached directly from the entrance")
+	if check_return:
+		inspect("go-school-corridor")
+		require(rules.state.player == [2,8] and rules.state.facing == 3,
+			"The foyer leads into the south end of the teaching corridor facing north")
+		inspect("go-archive")
+		require(rules.state.player == [17,6] and rules.state.facing == 1,
+			"The corridor west passage enters the library through its east wall facing west")
+		inspect("go-school-corridor")
+		require(rules.state.player == [1,5] and rules.state.facing == 2,
+			"The library east passage enters the corridor through its west wall facing east")
+		inspect("go-school-entrance")
+		require(rules.state.player == [12,3] and rules.state.facing == 0,
+			"Leaving the corridor to the south returns to the foyer teaching passage facing south")
+
 func run() -> void:
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	if "--school-film" in OS.get_cmdline_user_args():
 		await film_playback()
+		return
+	if "--campus-touch" in OS.get_cmdline_user_args():
+		await campus_touch()
 		return
 	game.set_process(false)
 	game.score.set_enabled(false)
@@ -41,10 +118,13 @@ func run() -> void:
 	reload_preview()
 	press("进入第四章 · 门外的人")
 	var southern_party := rules.linear_staged_actors("town")
-	require(rules.state.player == [15,23] and southern_party["linear-saya"] == Vector2i(16,22) and southern_party["linear-soma"] == Vector2i(16,24), "All three read the map together where the interlude ended")
+	require(StoryRules.cell(rules.state.player) == StoryRules.MIO_AT_WALL and southern_party["linear-saya"] == StoryRules.SAYA_AT_WALL
+		and southern_party["linear-soma"] == StoryRules.SOMA_AT_WALL, "All three read the map together where the interlude ended")
 	drain()
 	require(rules.state.player == [26,15], "The party reaches the east street together after reading the map")
 	if not school_stage("ch4_bridge","town","present",0): return
+	game.change_zone(StoryRules.Campus.BANK)
+	require(rules.state.zone == "town", "The new east bank stays out of reach before the lamp reveals the bridge")
 	game.change_zone("archive")
 	require(rules.state.zone == "town" and not rules.is_open("town", StoryRules.Terraces.EAST_BRIDGE), "Fog seals the east approach until the lamp is lowered")
 	inspect("ch4-south-fog")
@@ -52,6 +132,9 @@ func run() -> void:
 	if failed: return
 	require(rules.is_open("town", StoryRules.Terraces.EAST_BRIDGE) and game.map.world.find_child("EastBridgeMist", true, false) == null, "Only the east bridge opens")
 	await screenshot("ch4-east-bridge")
+	enter_school(true)
+	inspect("go-archive")
+	inspect("go-school-entrance")
 	inspect("go-archive")
 	inspect("ch4-archive-index",false)
 	await screenshot("ch4-work-order")
@@ -62,7 +145,10 @@ func run() -> void:
 	inspect("ch4-door")
 	game.change_zone("school-broadcast")
 	require(rules.state.zone == "school-corridor", "The present-day boards block direct travel into the booth")
+	inspect("ch4-cor-east-window")
+	require(rules.front_cell() == Vector2i(15,2) and not rules.flag("linearCh4Wire"),"Looking through the right window cannot award the speaker evidence")
 	inspect("ch4-cor-speaker")
+	require(rules.front_cell() == Vector2i(13,2) and rules.flag("linearCh4Wire"), "The disconnected wire belongs to the clock-side speaker")
 	inspect("go-school-infirmary")
 	inspect("ch4-inf-records",false)
 	press("合上登记簿")
@@ -80,10 +166,28 @@ func run() -> void:
 	press("窗边写栞，门边写澪")
 	drain()
 	inspect("go-school-corridor")
+	await finish_from_corridor()
+	if failed: return
+	replay_teaching_first()
+	if failed: return
+	await finish_from_corridor()
+	if failed: return
+	check_school_saves()
+	game.show_home()
+	require(JSON.stringify(game.profile.data.journey) == classic and JSON.stringify(game.gallery) == gallery, "Classic saves and endings remain independent")
+	game.free()
+	if not failed: quit(0)
+
+func finish_from_corridor() -> void:
 	inspect("ch4-door",false)
 	press("沿印口照过去")
 	drain()
 	if not school_stage("ch4_seal","school-corridor","0715",0): return
+	require(not rules.is_open("school-corridor",Vector2i(18,2)), "July 15 boards physically close the booth threshold")
+	inspect("go-school-entrance")
+	require(rules.active_era()=="0715","Returning to the foyer preserves the date")
+	inspect("ch4-directory")
+	inspect("go-school-corridor")
 	await screenshot("ch4-sealed-hall")
 	inspect("ch4-door",false)
 	press("核对记录")
@@ -108,7 +212,14 @@ func run() -> void:
 	press("十二日进门，分别试磁带和话筒")
 	drain()
 	if not school_stage("ch4_test","school-corridor","0712",6): return
+	require(rules.is_open("school-corridor",Vector2i(18,2)), "July 12 uses the same threshold with an open door")
+	require(not rules.is_open(StoryRules.Campus.HALL,Vector2i(4,2)) and not rules.is_open(StoryRules.Campus.HALL,Vector2i(11,2)),
+		"The classroom and infirmary are physically shut during the experiment")
+	inspect("ch4-stay-at-booth")
 	inspect("go-school-broadcast")
+	require(rules.linear_staged_actors("school-broadcast").get("linear-saya") == Vector2i(6,9)
+		and rules.is_open("school-broadcast",Vector2i(7,9)), "Saya witnesses the test from the corridor side of the clear threshold")
+	require(not [6,5] in object("ch4-brd-console").cells, "The July 12 sound test operates the desk before any glasses appear")
 	await screenshot("ch4-open-booth")
 	inspect("ch4-brd-console")
 	inspect("ch4-brd-tapes")
@@ -186,6 +297,10 @@ func run() -> void:
 	inspect("go-school-corridor")
 	require(game.linear_preview.step() == "ch4_return", "Leaving early cannot award the missing glasses or completion")
 	inspect("go-school-broadcast")
+	game.linear_preview.place_player(Vector2i(6,6),3)
+	game.update_focus()
+	require(game.focused.get("action") == "ch4-brd-console" and game.focused.get("focusAt") == [203,161],
+		"Facing the spectacles and paper on the floor selects the evidence at the foot of the desk")
 	inspect("ch4-brd-console",false)
 	await screenshot("ch4-glasses")
 	drain()
@@ -195,6 +310,8 @@ func run() -> void:
 	if not school_stage("ch4_report","school-corridor","present",7): return
 	inspect("go-archive")
 	inspect("ch4-go-tower-trail", false)
+	require(StoryRules.cell(rules.state.player) == Vector2i(16,3) and rules.front_cell() == Vector2i(16,2),
+		"The last report can be opened directly against the northeast transfer plaque")
 	press("苍真正隔着门同我对话")
 	press("十二日的台脚有他的眼镜")
 	require(not rules.flag("linearCh4LiveRuledOut"), "The glasses alone cannot determine whether the voice answers in real time")
@@ -209,6 +326,8 @@ func run() -> void:
 	drain()
 	reload_preview()
 	if not school_stage("ch4_complete","archive","present",7): return
+
+func replay_teaching_first() -> void:
 	press("回看手记")
 	var end := JSON.stringify(rules.state)
 	press("回看 · 南巷封路登记")
@@ -225,8 +344,9 @@ func run() -> void:
 	drain()
 	require(rules.flag("linearCh3WindowMemory") and not rules.flag("linearCh4Glasses") and not rules.state.has("ch4_order") and not rules.state.has("ch4_source"), "Replaying clears only the school investigation")
 	inspect("ch4-bridge")
-	inspect("go-archive")
+	enter_school(false)
 	inspect("go-school-corridor")
+	require(not rules.flag("linearCh4File"), "The teaching wing admits the party before the archive")
 	inspect("go-school-classroom")
 	inspect("ch4-cls-shiori-desk")
 	inspect("ch4-cls-mio-desk")
@@ -237,20 +357,91 @@ func run() -> void:
 	drain()
 	inspect("go-school-corridor")
 	inspect("ch4-cor-speaker")
+	inspect("go-school-entrance")
 	inspect("go-archive")
 	inspect("ch4-archive-index",false)
 	press("抄下登记")
 	require("工单上写的乙三" in game.active_dialogue.back()[1], "A late archive visit acknowledges the matched desks")
 	drain()
 	inspect("go-school-corridor")
-	inspect("ch4-door",false)
-	press("沿印口照过去")
+
+func check_school_saves() -> void:
+	var probe := StoryRules.new(game.content.maps,game.story.zones)
+	for id: String in StoryRules.SCHOOL_ROOMS:
+		var old: Dictionary = rules.state.duplicate(true)
+		old.zone = id
+		old.linear_step = "ch4_test" if id == "school-broadcast" else "ch4_records"
+		old.phase = "echo" if id == "school-broadcast" else "present"
+		old.era = "0712" if id == "school-broadcast" else "present"
+		if "0712" not in old.unlocked_eras: old.unlocked_eras.append("0712")
+		old.flags.erase("linearCh4SideGate")
+		old.player = game.story.zones[id].spawn.duplicate()
+		var loaded := probe.restore(old)
+		require(loaded and probe.state.zone == id and StoryRules.cell(probe.state.player) == StoryRules.cell(old.player)
+			and probe.flag("linearCh4SideGate"), "Pre-expansion save in %s restores at %s with side gate open (%s)" % [id,probe.state.player,loaded])
+	var boarded: Dictionary = rules.state.duplicate(true)
+	boarded.zone = "school-corridor"
+	boarded.linear_step = "ch4_seal"
+	boarded.phase = "echo"
+	boarded.era = "0715"
+	boarded.player = [18,2]
+	require(probe.restore(boarded) and probe.state.zone == "school-corridor" and probe.is_open(probe.state.zone,StoryRules.cell(probe.state.player)),
+		"A pre-expansion save on the July 15 threshold resumes on the walkable side")
+	var seat: Dictionary = boarded.duplicate(true)
+	seat.zone = "school-classroom"
+	seat.player = [StoryRules.Campus.AISLE_SEAT.x,StoryRules.Campus.AISLE_SEAT.y]
+	require(probe.restore(seat) and probe.state.zone == seat.zone and probe.is_open(seat.zone,StoryRules.cell(probe.state.player)),
+		"A save under the relocated aisle desk resumes inside its own classroom")
+	var outside: Dictionary = rules.state.duplicate(true)
+	outside.merge({"zone":StoryRules.Campus.COURT,"player":[6,8],"linear_step":"ch4_records","phase":"present","era":"present"},true)
+	outside.flags.linearCh4SideGate = true
+	require(probe.restore(outside) and probe.state.player == [13,7],
+		"A save under the new school bench stays inside the open courtyard")
+	outside.zone = StoryRules.Campus.BANK
+	outside.player = [12,0]
+	require(probe.restore(outside) and probe.state.player == [13,1],
+		"A saved player at the former stair exit resumes beside the summit gate")
+
+func campus_touch() -> void:
+	rules = game.rules
+	game.score.set_enabled(false)
+	rules.reset()
+	rules.state.merge({"zone":StoryRules.Campus.COURT,"player":[7,12],"facing":3,"linear_step":"ch4_records"},true)
+	for key in ["lampFound","lantern","linearCh4Intro","linearCh4BridgeOpen","linearCh4Arrived"]: rules.state.flags[key] = true
+	game.begin_play(false)
+	game.hud.set_desktop_mode(false)
+	game.hud.close()
+	game.update_focus()
+	await process_frame
+	require(game.focused.get("action") == "ch4-side-latch","The touch control faces the closed latch")
+	await tap_campus_control()
+	require(game.hud.dialog and game.dialogue_at == 0,"A single tap on the gate opens its first line")
 	drain()
-	require(game.linear_preview.step() == "ch4_seal", "Finding the docket last still opens the investigation")
-	game.show_home()
-	require(JSON.stringify(game.profile.data.journey) == classic and JSON.stringify(game.gallery) == gallery, "Classic saves and endings remain independent")
-	game.free()
+	require(rules.flag("linearCh4SideGate"),"The latch stays open after its dialogue")
+	game.change_zone(StoryRules.Campus.ENTRY)
+	for wing: Array in [[4,"archive"],[12,StoryRules.Campus.HALL]]:
+		game.linear_preview.place_player(Vector2i(wing[0],3),3)
+		game.update_focus()
+		require(game.focused.get("action") == "go-"+str(wing[1]),"The foyer control names the facing wing")
+		await tap_campus_control()
+		require(rules.state.zone == wing[1],"A touch enters "+str(wing[1]))
+		game.change_zone(StoryRules.Campus.ENTRY)
+	game.queue_free()
+	await process_frame
+	await process_frame
 	if not failed: quit(0)
+
+func tap_campus_control() -> void:
+	await process_frame
+	var at: Vector2 = game.hud.inspect.get_global_rect().get_center()
+	for down: bool in [true,false]:
+		var event := InputEventScreenTouch.new()
+		event.position = at
+		event.pressed = down
+		Input.parse_input_event(event.xformed_by(root.get_final_transform()))
+		Input.flush_buffered_events()
+	await process_frame
+	await process_frame
 
 func film_playback() -> void:
 	rules = game.rules

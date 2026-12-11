@@ -1023,6 +1023,7 @@ func verify_rules_boundaries() -> void:
 func verify_all_zones_reachability() -> void:
 	var probe := StoryRules.new(rules.maps)
 	probe.state.flags.lantern = true
+	probe.state.flags.linearCh4SideGate = true
 	probe.unlock_era("0715")
 	probe.unlock_era("0712")
 	probe.unlock_era("0717")

@@ -107,7 +107,7 @@ func burst(kind: String, pos: Vector2, scale_mul := 1.0, tint := Color.WHITE,
 	})
 
 func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
-	memory_mix: float, reduced_motion: bool, time: float, era := "present") -> void:
+	memory_mix: float, reduced_motion: bool, time: float, era := "present", after_festival := false) -> void:
 	var keep: Array[Dictionary] = []
 	for item: Dictionary in active:
 		var sp: Sprite2D = item.sprite
@@ -127,7 +127,7 @@ func step(dt: float, view_rect: Rect2, outdoor: bool, is_echo: bool,
 	if outdoor and has_rain and not reduced_motion:
 		rain_timer -= dt
 		if rain_timer <= 0.0:
-			var is_storm := era == "0716"
+			var is_storm := era == "0716" and not after_festival
 			rain_timer = rng.randf_range(0.11, 0.24) if is_storm else rng.randf_range(0.24, 0.50)
 			var rx := clampf(rng.randf_range(view_rect.position.x + 24.0, view_rect.end.x - 24.0), 32.0, maxf(64.0, map_extent.x - 32.0))
 			var ry := clampf(rng.randf_range(view_rect.position.y + 32.0, view_rect.end.y - 24.0), 48.0, maxf(96.0, map_extent.y - 32.0))

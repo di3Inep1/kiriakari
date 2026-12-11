@@ -338,7 +338,7 @@ static func map_description(back: bool, illustrated: bool) -> String:
 	var description := "正面 · 从雾灯站沿山道下去是下街。" if not back else "背面 · 今晚到雾灯站，在站台碰头。明早搭第一班车回去。"
 	return description if illustrated else description + "（示意）"
 
-static func map_document(game: Node, after: Callable = Callable(), replay := false) -> void:
+static func map_document(game: Node, after: Callable = Callable(), replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
 	var view := preview(game, "调查 · 苍真的地图", "map", "map-front")
 	var note := hud.text_label(map_description(false, view.asset != null), 15)
@@ -372,7 +372,7 @@ static func map_document(game: Node, after: Callable = Callable(), replay := fal
 			buttons[0].grab_focus())
 	buttons.append(hud.option("翻面", flip, false, hud.footer))
 	buttons.append(hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer))
-	var next := hud.option("返回手记" if replay else "继续", func():
+	var next := hud.option(return_caption if replay else "继续", func():
 		if not view.animating:
 			finish(game, after), false, hud.footer)
 	buttons.append(next)
@@ -381,12 +381,12 @@ static func map_document(game: Node, after: Callable = Callable(), replay := fal
 			finish(game, after)
 	next.grab_focus()
 
-static func phone_photo(game: Node, after: Callable, replay := false) -> void:
+static func phone_photo(game: Node, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
 	var view := preview(game, "照片 · 葵的手机", "phone", "phone-fog-valley")
 	hud.paragraph("山脊还在雾外，只有零星屋檐露出来。" + ("（示意）" if view.asset == null else ""))
 	hud.option("放大 / 还原", func(): view.set_zoom(1.7 if view.zoom == 1.0 else 1.0), false, hud.footer)
-	var next := hud.option("返回手记" if replay else "继续", func(): finish(game, after), false, hud.footer)
+	var next := hud.option(return_caption if replay else "继续", func(): finish(game, after), false, hud.footer)
 	hud.on_back = func():
 		if replay:
 			finish(game, after)
@@ -428,7 +428,7 @@ static func ticket_document(game: Node, punched: bool, description: String, afte
 			game.score.play_sfx("page", 3.0)
 		next.grab_focus()
 
-static func charm_item(game: Node, rusty: bool, after: Callable, replay := false) -> void:
+static func charm_item(game: Node, rusty: bool, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
 	var view := preview(game, "调查 · 小相机挂饰", "charm", "charm-rusted" if rusty else "charm-clean")
 	view.rusty = rusty
@@ -463,7 +463,7 @@ static func charm_item(game: Node, rusty: bool, after: Callable, replay := false
 	buttons.append(hud.option("试着转动镜头" if rusty else "转动镜头", turn, false, hud.footer))
 	if rusty:
 		buttons[0].custom_minimum_size.x = 144.0
-	var next := hud.option("返回手记" if replay else "继续", func():
+	var next := hud.option(return_caption if replay else "继续", func():
 		if not tried[0] and not replay:
 			turn.call()
 			return

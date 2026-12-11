@@ -146,6 +146,7 @@ static func leave_window(game: Node) -> void:
 		game.changed(), func(): back_in_lane(game))
 
 static func back_in_lane(game: Node) -> void:
+	game.linear_preview.place_player(StoryRules.MIO_AT_WALL, 2)
 	game.linear_preview.Chapter3.frame_wall(game)
 	game.talk([
 		["", "南巷里，澪的指节还搭在灯柄上。纱夜伸手托了一下灯底。"],

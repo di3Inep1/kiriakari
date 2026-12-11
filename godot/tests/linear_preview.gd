@@ -193,11 +193,21 @@ func run() -> void:
 	press("把这一栏指给纱夜")
 	drain()
 	if not read_at_exit:
+		inspect("ren", false)
+		require(game.active_dialogue.any(func(line: Array): return "检票钳的手停" in line[1]), "Ren hears the question about the blank return service")
+		drain()
 		inspect(slope_exit)
 	require(rules.state.zone == StoryRules.Terraces.SLOPE and game.from == Vector2i(6,2) and rules.flag("linearSlopeWalked")
 		and rules.is_open(rules.state.zone, StoryRules.Terraces.SLOPE_FOG), "The unlocked south gate opens onto the lit upper flight")
-	inspect("slope-rail")
-	inspect("linear-riku",false)
+	require(rules.linear_staged_actors(rules.state.zone).is_empty() and StoryRules.Party.members(rules.state).size() == 5, "Five travel together with only the leader on the road")
+	for old in [[19,10,0,20,9,2],[20,14,3,24,8,1],[21,15,0,25,7,2]]:
+		var slope_save: Dictionary = rules.state.duplicate(true)
+		slope_save.player = [old[0],old[1]]
+		slope_save.facing = old[2]
+		var restored_slope := StoryRules.new(rules.maps,rules.zone_defs)
+		require(restored_slope.restore(slope_save) and restored_slope.state.player == [old[3],old[4]]
+			and restored_slope.state.facing == old[5], "Old lower stair positions turn onto the eastbound woodland path")
+	inspect("slope-rail",false)
 	require(game.active_dialogue[0][0] == "陆" and "这盏灯" in game.active_dialogue[0][1],"Riku recognizes the lamp in person on the first descent")
 	drain()
 	await screenshot("linear-station-slope-open")
@@ -208,7 +218,7 @@ func run() -> void:
 	await screenshot("linear-05-town-rain")
 	inspect(slope_exit)
 	inspect("go-station")
-	require(rules.state.zone == "station" and game.from == Vector2i(23,18), "Before the disappearance the same two flights lead back to the gate")
+	require(rules.state.zone == "station" and game.from == Vector2i(23,18), "Before the disappearance the same bend leads back to the gate")
 	inspect(slope_exit)
 	inspect("go-town")
 	require(rules.state.zone == "town" and game.from == Vector2i(3,14), "The lower landing leads to the west street off its exit tile")
@@ -255,6 +265,10 @@ func run() -> void:
 		require(object("go-shrine").is_empty(), "The lower street cannot skip the terraces")
 		for action: String in ["go-village-lane","go-village-upper","village-photo","shrine-fog","go-village-lane","go-town"]:
 			inspect(action)
+			if action == "village-photo":
+				require(not rules.flag("linearWindowWiped") and not rules.flag("linearPhotoTouched") and "cg-linearPhoto" not in rules.state.seen, "The first visit reveals only the steps")
+				await screenshot("party-window-first-visit")
+				press("离开橱窗")
 		require(rules.state.zone == "town" and rules.active_era()=="0716" and rules.flag("linearWindowSeen"),
 			"The fogged shrine stair leaves the photo window and both downhill exits reachable")
 		inspect("notice")
@@ -266,6 +280,8 @@ func run() -> void:
 		inspect(crossing)
 		require(rules.state.zone == "town" and not rules.is_open("town",Vector2i(object(crossing).x,object(crossing).y)), "The fog is visible and impassable at "+crossing)
 		await screenshot("linear-town-"+crossing)
+	require(object("sw-rockslide").is_empty() and object("se-rockslide").is_empty()
+		and rules.is_open("town",StoryRules.Terraces.SOUTH_WALL) and rules.is_open("town",Vector2i(23,23)), "The festival approach has neither a rubble gate nor a false rubble prompt before the disaster")
 	inspect("go-town-workshop")
 	require(rules.state.linear_step == "workshop" and not game.hud.panel_open
 		and not rules.flag("linearWorkshopDate"), "Entering the workshop does not automatically start the errand")
@@ -309,7 +325,11 @@ func run() -> void:
 	inspect("well", false)
 	game.handle_back()
 	require(not rules.flag("linearFirstRecording"), "Closing the viewfinder does not count as recording")
-	inspect("well", false)
+	game.on_action("bag")
+	require(StoryRules.Party.gear(rules.state, 5).has("rikuDV") and "rikuPhone" not in StoryRules.Party.gear(rules.state, 5)
+		and StoryRules.Party.gear(rules.state, 8).is_empty(), "Riku carries the DV while his charging phone and Aoi's bag are out of reach")
+	press("便携 DV")
+	press("对准涨水的井")
 	if "--legacy" in OS.get_cmdline_user_args():
 		game.hud.close()
 		rules.state.flags.linearFirstRecording = true
@@ -322,9 +342,8 @@ func run() -> void:
 		if "--skip-notice" not in OS.get_cmdline_user_args():
 			inspect("well")
 		inspect("go-village-lane")
-		require(game.map.saya != null and game.from == Vector2i(5,14) and game.facing == 3,
-			"Saya follows Mio onto the uphill landing")
-		check_follower()
+		require(StoryRules.Party.members(rules.state) == [0,7] and game.map.actors.is_empty() and game.from == Vector2i(5,14) and game.facing == 3,
+			"Saya travels with Mio without a follower on the landing")
 		var lane_floor: TileMapLayer = game.map.world.get_node("TileLayer_LaneGravel")
 		require(lane_floor.get_cell_tile_data(Vector2i(13,9)) != null
 			and rules.is_open("village-lane",Vector2i(13,9)) and not rules.is_open("village-lane",Vector2i(13,11)),
@@ -382,6 +401,54 @@ func run() -> void:
 		require((game.map.studio_glimpse == null) == rules.flag("linearStudioGlimpsed"),
 			"Reloading remembers whether the glimpse already appeared")
 		inspect("village-photo")
+		require(not rules.flag("linearWindowWiped") and rules.active_era() == "0716", "Reaching the window while searching does not change the date")
+		press("离开橱窗")
+		game.on_action("bag")
+		press("纱夜")
+		await screenshot("party-saya-bag")
+		press("炉边的干布")
+		press("擦开橱窗的水痕")
+		drain()
+		require(rules.flag("linearWindowWiped") and not rules.flag("linearPhotoTouched"), "The cloth clears the window before recognition")
+		press("离开橱窗")
+		game.show_home()
+		press("线性章节试玩")
+		press("继续试玩")
+		inspect("village-photo")
+		await screenshot("party-window-recognize")
+		press("树梢")
+		press("石阶")
+		require(not rules.flag("linearPhotoTouched") and "cg-linearPhoto" not in rules.state.seen, "Looking at the branches and steps leaves the unpointed photograph open")
+		if "--skip-notice" in OS.get_cmdline_user_args():
+			await process_frame
+			await process_frame
+			var spot: Button
+			for button: Button in game.hud.body.find_children("*","Button",true,false):
+				if button.tooltip_text == "树下":
+					spot = button
+			require(is_instance_valid(spot) and spot.size.x > 32 and spot.size.y > 32, "The roof has a touch-sized target on the actual picture")
+			if failed: return
+			for down in [true,false]:
+				var event := InputEventScreenTouch.new()
+				event.position = spot.get_global_rect().get_center()
+				event.pressed = down
+				Input.parse_input_event(event.xformed_by(root.get_final_transform()))
+				Input.flush_buffered_events()
+			await process_frame
+		else:
+			await process_frame
+			for code in [KEY_DOWN,KEY_ENTER]:
+				for down in [true,false]:
+					var key := InputEventKey.new()
+					key.keycode = code
+					key.physical_keycode = code
+					key.pressed = down
+					root.push_input(key,true)
+				if code == KEY_DOWN:
+					var focus := root.gui_get_focus_owner()
+					require(is_instance_valid(focus) and focus.tooltip_text == "树下", "The keyboard moves focus from the branches to the eaves")
+		require(is_instance_valid(game.hud.closeup_picture) and not rules.flag("linearPhotoTouched"), "Finding the roof reveals the pointing CG before the rain stops")
+		drain()
 		require("日期未明" in game.hud.area.text, "The photograph leaves the date open")
 		require(rules.state.zone == "town" and rules.controlled_actor() == 5 and rules.active_era()=="0715"
 			and "cg-linearPhoto" in rules.state.seen and "cg-linearCalendar" not in rules.state.seen,
@@ -430,12 +497,13 @@ func run() -> void:
 		"Riku chooses the short path to the same well approach")
 	if rules.flag("linearPhotoTouched"):
 		inspect("linear-mio", false)
-		require(game.active_dialogue[0][0] == "澪" and "绝不走开" in game.active_dialogue[0][1],
-			"Mio speaks her reunion promise outside the workshop during film stage")
+		require(game.active_dialogue[0][0] == "澪" and "举着灯" in game.active_dialogue[0][1]
+			and rules.linear_staged_actors("town")["linear-mio"] == StoryRules.MIO_AT_FILM_CORNER and game.map.lamp.visible,
+			"Mio marks the corner with her lantern during the second recording")
 		drain()
 		inspect("linear-saya", false)
-		require(game.active_dialogue[0][0] == "纱夜" and "不许再去别的地方" in game.active_dialogue[0][1],
-			"Saya cautions Riku outside the workshop during film stage")
+		require(game.active_dialogue[0][0] == "纱夜" and "看着铺门" in game.active_dialogue[0][1],
+			"Saya stays outside the workshop to meet the others")
 		drain()
 		inspect("go-town-workshop")
 	else:
@@ -458,7 +526,8 @@ func run() -> void:
 	require(not rules.in_fog_hunt(), "Lining up the second recording leaves Riku in control")
 	press("录制")
 	drain()
-	require(rules.in_fog_hunt() and rules.controlled_actor() == 0 and game.from == Vector2i(7, 9)
+	var fog_start := StoryRules.MIO_AT_FILM_CORNER if rules.flag("linearPhotoTouched") else Vector2i(7,9)
+	require(rules.in_fog_hunt() and rules.controlled_actor() == 0 and game.from == fog_start
 		and "???" in game.hud.area.text,
 		"Riku's second recording ends at the fog cut and Mio takes over")
 	await screenshot("linear-10-fog")
@@ -496,16 +565,15 @@ func run() -> void:
 	require(rules.controlled_actor()==0 and rules.flag("linearShutterSearched" if touch else "linearWellSearched"),
 		"Resuming after one search keeps Mio and remembers the first location")
 	inspect(slope_exit)
-	require(game.map.actors.has("linear-aoi") and game.map.actors.has("linear-saya") and game.map.actors.has("linear-soma")
-		and not game.map.actors.has("linear-riku"),"The three remaining companions join Mio at the fog")
+	require(rules.linear_staged_actors(rules.state.zone).is_empty() and StoryRules.Party.members(rules.state) == [0,7,8,6],"The three remaining companions join Mio at the fog")
 	inspect("slope-fog")
 	require(game.map.world.has_node("StationSlopeMist") and rules.flag("linearSlopeSearched")
 		and not rules.is_open(rules.state.zone,StoryRules.Terraces.SLOPE_FOG),"The return is cut at the familiar lamp")
 	check_fog_edge(Vector2i(6,6),"slope-fog")
 	await screenshot("linear-station-slope-mist")
-	game.linear_preview.place_player(Vector2i(20,14),0)
-	hold_vertical(Vector2i.DOWN,2)
-	require(rules.state.zone == "town" and game.from == Vector2i(3,14), "Walking off the lower flight returns to the west street")
+	game.linear_preview.place_player(Vector2i(25,8),2)
+	hold_direction(Vector2i.RIGHT,2)
+	require(rules.state.zone == "town" and game.from == Vector2i(3,14), "Walking east out of the forest returns to the west street")
 	inspect(second)
 	require(object("go-town-workshop").is_empty() and not game.map.markers.has("workshop-door"),
 		"Neither search order leaves a prompt at the closed shop")
@@ -542,7 +610,7 @@ func run() -> void:
 	drain()
 	require(game.linear_preview.step() == "interlude_search" and rules.controlled_actor() == 0
 		and game.from == StoryRules.MIO_AT_EAVES and game.map.crane_twins.is_empty() and game.map.hero.visible
-		and rules.flag("linearCraneMemory") and rules.flag("linearInterludeHeardSaya") and game.map.saya != null
+		and rules.flag("linearCraneMemory") and rules.flag("linearInterludeHeardSaya") and StoryRules.Party.members(rules.state) == [0,7] and not game.map.actors.has("linear-saya")
 		and rules.state.seen.count("cg-crane") == 1 and rules.active_era() == "present"
 		and JSON.stringify(rules.available_eras()) == before_eras and JSON.stringify(rules.state.memories) == before_memory,
 		"Mio wakes under the same eave and Saya sends her to find Aoi without changing physical dates")
@@ -571,7 +639,7 @@ func run() -> void:
 	while game.hud.dialog:
 		game.on_action("inspect")
 	require(is_instance_valid(game.hud.closeup_picture)
-		and game.hud.closeup_picture.texture.resource_path == "res://content/cg-linear-aoi-promise.png",
+		and game.hud.closeup_picture.texture.resource_path == "res://content/cg-linear-aoi-last-promise.png" and "cg-linearAoiPromise" not in rules.state.seen,
 		"Finding Aoi in person opens her Chapter 3 CG")
 	drain()
 	require(game.linear_preview.step() == "ch3_route" and rules.controlled_actor() == 8 and rules.flag("linearCh3Intro"), "Aoi takes control for the alley investigation")
@@ -579,26 +647,32 @@ func run() -> void:
 	require(game.active_dialogue[0][0] == "苍真" and "小巷" in game.active_dialogue[0][1],
 		"Soma introduces the western alley during ch3_route")
 	drain()
+	game.on_action("bag")
+	require(StoryRules.Party.gear(rules.state, 5).is_empty() and StoryRules.Party.gear(rules.state, 8).has("aoiPhone"), "Aoi can use her own camera, but not Riku's DV")
+	press("葵的手机")
+	press("返回背包")
+	game.hud.close()
 	inspect("ch3-south-west")
 	require(game.linear_preview.step() == "ch3_ascent" and rules.flag("linearCh3BlockedSeen"), "Present-day blocked lane recorded")
-	inspect("linear-soma", false)
+	inspect("ch3-south-west", false)
 	require(game.active_dialogue[0][0] == "苍真" and "青苔" in game.active_dialogue[0][1],
 		"Soma comments on the mossy stones in lower town before climbing")
 	drain()
 	inspect("go-village-lane")
 	check_ch3_actors()
-	inspect("linear-mio", false)
+	require(rules.linear_staged_actors(rules.state.zone).is_empty(), "Aoi leads on the middle lane")
+	inspect("village-eaves", false)
 	require(game.active_dialogue[0][0] == "澪" and "风铃" in game.active_dialogue[0][1],
 		"Mio notes the still wind chime on the ascent through village-lane")
 	drain()
 	inspect("go-village-upper")
 	check_ch3_actors()
-	inspect("linear-mio", false)
+	inspect("village-photo", false)
 	var recalls_photo: bool = "雨声就断了" in game.active_dialogue[0][1]
 	require(game.active_dialogue[0][0] == "澪" and recalls_photo == rules.flag("linearPhotoTouched"),
 		"Mio only recalls the photograph and stopped rain on the route that saw them")
 	drain()
-	inspect("linear-soma", false)
+	inspect("village-view", false)
 	require(game.active_dialogue[0][0] == "苍真" and "参道" in game.active_dialogue[0][1],
 		"Soma points out the shrine approach on village-upper")
 	drain()
@@ -610,7 +684,7 @@ func run() -> void:
 		"Saya notices the closed hall at the shrine on ascent")
 	drain()
 	inspect("ch3-ema")
-	require(game.linear_preview.step() == "ch3_confirm" and rules.active_era() == "0715" and not rules.flag("linearCh3DateConfirmed") and object("linear-miko").is_empty(), "Date stays unconfirmed until inspecting the tablet")
+	require(game.linear_preview.step() == "ch3_confirm" and rules.active_era() == "0716" and not rules.flag("linearCh3DateConfirmed") and object("linear-miko").is_empty(), "Date stays unconfirmed until inspecting the tablet")
 	inspect("linear-soma", false)
 	require(game.active_dialogue[0][0] == "苍真" and game.active_dialogue[0].size() > 2 and game.active_dialogue[0][2] == "startled" and "变暖" in game.active_dialogue[0][1],
 		"Soma reacts startled to the sudden warm wind during ch3_confirm")
@@ -621,6 +695,8 @@ func run() -> void:
 	if old_ch3:
 		# The previous release saved the party downstairs after sharing the recording.
 		rules.state.linear_step = "ch3_south"
+		rules.state.era = "0715"
+		rules.state.flags.erase("linearCh3Festival")
 		rules.state.zone = "town"
 		rules.state.player = [15,23]
 		rules.state.flags.linearCh3WarningRecorded = true
@@ -629,7 +705,7 @@ func run() -> void:
 		game.show_home()
 		press("线性章节试玩")
 		press("继续试玩")
-		require(rules.state.zone == "village-shrine" and game.linear_preview.step() == "ch3_court" and rules.flag("linearCh3WarningShared"), "An old shared recording survives migration to the expanded shrine investigation")
+		require(rules.state.zone == "village-shrine" and game.linear_preview.step() == "ch3_court" and rules.active_era() == "0716" and not rules.flag("linearCh3WellWitness") and rules.flag("linearCh3WarningShared"), "An old shared recording survives migration to the expanded shrine investigation")
 	inspect("village-hall")
 	require(object("go-shrine-hall").is_empty() and object("linear-miko").is_empty(), "The hall and encounter wait for the courtyard clues")
 	inspect("ch3-hokora")
@@ -731,75 +807,96 @@ func run() -> void:
 	inspect("go-village-upper")
 	inspect("go-village-lane")
 	require(rules.flag("linearCh3DescentTalked") and game.from == Vector2i(20,7)
-		and game.map.actors["linear-mio"].anchor == MapView.feet(Vector2(19,7)),
-		"Mio and Aoi descend side by side to the same landing in reduced motion")
-	inspect("linear-saya", false)
+		and not game.map.actors.has("linear-mio"),
+		"The party regroups after Mio steadies Aoi on the stairs")
+	inspect("village-eaves", false)
 	require(game.active_dialogue[0][0] == "纱夜" and "东南小铺" in game.active_dialogue[0][1],
 		"Saya expresses unease about the south shop while descending village-lane")
 	drain()
 	inspect("go-town")
-	require(rules.state.zone == "town" and rules.active_era() == "0715" and rules.controlled_actor() == 8, "The party returns by the same route")
+	require(rules.state.zone == "town" and rules.active_era() == "0716" and rules.controlled_actor() == 8, "The party returns by the same route")
 	check_ch3_actors()
 	inspect("ch3-south-west")
 	require(game.linear_preview.step() == "ch3_shop" and not rules.flag("linearCh3AoiMissing"), "Visiting the alley early cannot trigger the incident")
-	inspect("go-town-se-shop")
-	check_ch3_actors()
-	inspect("linear-soma", false)
-	var shop_hint: String = game.active_dialogue[0][1]
-	require("柜台" in shop_hint and "半月" not in shop_hint and "针孔" not in shop_hint,
-		"Soma directs Aoi to the counter before the physical clues are found")
+	if old_ch3:
+		require(not rules.flag("linearCh3DeliveryMatched"), "Aoi can go straight to the well before visiting either shop")
+	else: check_south_shop()
+	if not touch:
+		inspect("go-town-workshop")
+		inspect("linear-nagi")
+		require(rules.flag("linearCh3WorkshopVisited") and rules.workshop_phone_charging(), "Nagi has returned from collecting the festival lamps; Riku's phone is still charging")
+		inspect("workshop-socket")
+		inspect("go-town")
+	if old_ch3:
+		inspect("well", false)
+	else:
+		require(not path_to(object("well")).is_empty(), "Aoi can reach the well with her phone")
+		game.linear_preview.place_player(Vector2i(14,19), 2)
+		game.update_focus()
+		game.on_action("bag")
+		press("葵的手机")
+		press("打开手电照井壁")
+	require(rules.state.linear_step == "ch3_well" and rules.controlled_actor() == 8 and game.map.lamp.visible
+		and game.map.actors.has("linear-mio") and game.map.actors.has("linear-saya") and game.map.actors.has("linear-soma"),
+		"Mio lights the lip, Saya can call the workshop and Soma reaches Aoi from the opposite side")
+	if touch:
+		game.show_home()
+		press("线性章节试玩")
+		press("继续试玩")
+		require(rules.state.linear_step == "ch3_well" and game.hud.dialog and not rules.flag("linearCh3WellWitness"), "Closing at the well replays the observation before recording it")
+	require(game.active_dialogue.any(func(line: Array): return "腐败的气味" in line[1])
+		and game.active_dialogue.any(func(line: Array): return "没看见脸" in line[1]), "The well gives indirect evidence without identifying the person")
+	game.next_line()
+	game.hud.finish_typing()
+	await screenshot("party-festival-well")
+	while game.hud.dialog and game.dialogue_at < 9:
+		game.next_line()
+	var coil: Line2D = game.map.world.get_node("RescueRope")
+	require(coil.visible and game.map.cam_override_active and game.map.actors["linear-nagi"].anchor == MapView.feet(Vector2(14,18))
+		and game.map.actors["linear-mio"].anchor == MapView.feet(Vector2(16,18)),
+		"Nagi reaches the well while Mio makes room for the rescue rope")
+	await screenshot("party-festival-rescue")
 	drain()
-	inspect("asumi", false)
-	require(game.active_dialogue[0][0] == "阿澄" and "找你要的那张吧" in game.active_dialogue[0][1],
-		"Asumi greets the group before the shop clues are inspected")
+	require(rules.state.linear_step == "ch3_find_aoi" and rules.flag("linearCh3WellWitness")
+		and StoryRules.Party.members(rules.state) == [0,7,6] and not StoryRules.Party.missing(rules.state,8)
+		and StoryRules.Party.gear(rules.state,8).is_empty(), "Aoi takes her phone when she leaves the well; the others look for her")
+	game.show_save_menu()
+	await screenshot("party-save-portraits")
+	press("回到游戏")
+	game.show_home()
+	press("线性章节试玩")
+	press("继续试玩")
+	require(rules.state.linear_step == "ch3_find_aoi" and rules.active_era() == "0716", "Reload preserves the real search for Aoi")
+	inspect("linear-nagi")
+	require(object("linear-aoi").get("seated",false) and rules.linear_staged_actors("town")["linear-aoi"] == StoryRules.AOI_AT_LANE_EAVES
+		and rules.is_open("town",StoryRules.Terraces.SOUTH_WALL) and not path_to(object("linear-aoi")).is_empty(),"Aoi is seated in a reachable street-side corner")
+	inspect("linear-aoi",false)
+	game.hud.finish_typing()
+	await screenshot("party-aoi-at-eaves")
+	while game.hud.dialog: game.on_action("inspect")
+	require(is_instance_valid(game.hud.closeup_picture) and game.hud.closeup_picture.texture.resource_path == "res://content/cg-linear-aoi-promise.png"
+		and "cg-linearAoiLastPromise" in rules.state.seen, "The downcast CG is saved for the reunion after the well")
+	await screenshot("party-aoi-quiet")
 	drain()
-	inspect("shopMemo")
-	inspect("se-window-dishes")
-	inspect("linear-mio", false)
-	require(game.active_dialogue[0][0] == "澪" and "纸架" in game.active_dialogue[0][1],
-		"Mio points toward the paper rack after inspecting the window pinholes")
-	drain()
-	inspect("se-lantern-rack")
-	inspect("asumi", false)
-	require(game.active_dialogue[0][0] == "阿澄" and "柜台" in game.active_dialogue[0][1],
-		"Asumi updates her line once both paper mark and pinholes are inspected")
-	drain()
-	inspect("go-town")
-	inspect("go-town-se-shop")
-	inspect("shopMemo", false)
-	var receipt_art := func(picture: TextureRect) -> bool:
-		return picture.texture != null and picture.texture.resource_path == "res://content/investigation/ch3-shop-slip-stub.png"
-	require(game.hud.body.find_children("*", "TextureRect", true, false).any(receipt_art), "The counter shows the illustrated receipt")
-	var counter_copy: Array = game.hud.body.find_children("*", "Label", true, false)
-	require(not counter_copy.any(func(label: Label): return "半月" in label.text or "细针" in label.text), "The counter lets Aoi make her own first comparison")
-	if "--skip-notice" in OS.get_cmdline_user_args():
-		press("问问纱夜")
-		require(not rules.flag("linearCh3DeliveryMatched") and game.hud.body.find_children("*", "Label", true, false).any(func(label: Label): return "两个针眼" in label.text),
-			"Asking Saya provides a hint and leaves the receipt unsolved")
-	press("满月纹 · 双孔")
-	require(not rules.flag("linearCh3DeliveryMatched"), "A wrong watermark does not match the shop slip")
-	press("半月纹 · 双孔")
-	drain()
-	require(rules.flag("linearCh3DeliveryMatched") and not rules.flag("linearCh3AoiMissing"), "Matching the receipt points to the street-side corner")
-	inspect("linear-mio", false)
-	require(game.active_dialogue[0][0] == "澪" and "单子已经对出来了" in game.active_dialogue[0][1],
-		"Mio stops hinting at dishes once the delivery slip is matched")
-	drain()
-	inspect("asumi", false)
-	require(game.active_dialogue[0][0] == "阿澄" and "石墙外" in game.active_dialogue[0][1],
-		"Asumi acknowledges the matched delivery slip")
-	drain()
-	inspect("go-town")
+	require(rules.state.linear_step == "ch3_reunited" and rules.flag("linearCh3FoundAoi") and "aoiPhone" in StoryRules.Party.gear(rules.state,8),
+		"Aoi rejoins after her attempt to return to July 15 fails")
 	check_south_corner()
+	await screenshot("party-south-reunited")
 	var on_street := rules.linear_staged_actors("town")
 	require(on_street["linear-mio"] == StoryRules.MIO_AT_WALL and rules.is_open("town", StoryRules.AOI_AT_WALL),
 		"Aoi's camera mark stays open directly beside Mio on the street side")
-	inspect("ch3-south-west")
+	inspect("ch3-south-west",false)
+	game.hud.close()
+	game.on_action("bag")
+	press("葵的手机")
+	press("拍摄巷口")
+	drain()
 	require(game.hud.panel_open and not rules.flag("linearCh3OpenSeen"), "The two dated street photographs require an explicit comparison")
-	press("切换日期")
+	press("对照旧照与眼前的石墙")
 	press("确认同一处墙角")
 	drain()
 	require(game.linear_preview.step() == "ch3_search" and rules.active_era() == "present" and rules.controlled_actor() == 0 and rules.flag("linearCh3AoiMissing") and rules.flag("linearCh3Aftermath"), "Aoi disappears and Mio resumes control without a second fog hunt")
+	require(StoryRules.Party.gear(rules.state,8).is_empty(), "The lost phone cannot be used from another bag")
 	require(game.from == on_street["linear-mio"] and rules.is_open("town", StoryRules.AOI_AT_WALL)
 		and rules.linear_staged_actors("town")["linear-saya"] == on_street["linear-saya"]
 		and rules.linear_staged_actors("town")["linear-soma"] == on_street["linear-soma"],
@@ -869,6 +966,58 @@ func run() -> void:
 		"The original game's autosave and endings remain independent")
 	if not failed:
 		quit(0)
+
+func check_south_shop() -> void:
+	inspect("go-town-se-shop")
+	check_ch3_actors()
+	inspect("linear-soma", false)
+	var shop_hint: String = game.active_dialogue[0][1]
+	require("柜台" in shop_hint and "半月" not in shop_hint and "针孔" not in shop_hint,
+		"Soma directs Aoi to the counter before the physical clues are found")
+	drain()
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "今夜才放完" in game.active_dialogue[0][1],
+		"Asumi greets the group before the shop clues are inspected")
+	drain()
+	inspect("shopMemo")
+	inspect("se-window-dishes")
+	inspect("linear-mio", false)
+	require(game.active_dialogue[0][0] == "澪" and "纸架" in game.active_dialogue[0][1],
+		"Mio points toward the paper rack after inspecting the window pinholes")
+	drain()
+	inspect("se-lantern-rack")
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "柜台" in game.active_dialogue[0][1],
+		"Asumi updates her line once both paper mark and pinholes are inspected")
+	drain()
+	inspect("go-town")
+	inspect("go-town-se-shop")
+	inspect("shopMemo", false)
+	var receipt_art := func(picture: TextureRect) -> bool:
+		return picture.texture != null and picture.texture.resource_path == "res://content/investigation/ch3-shop-slip-stub.png"
+	require(game.hud.body.find_children("*", "TextureRect", true, false).any(receipt_art), "The counter shows the illustrated receipt")
+	var counter_copy: Array = game.hud.body.find_children("*", "Label", true, false)
+	require(not counter_copy.any(func(label: Label): return "半月" in label.text or "细针" in label.text), "The counter lets Aoi make her own first comparison")
+	if "--skip-notice" in OS.get_cmdline_user_args():
+		press("问问纱夜")
+		require(not rules.flag("linearCh3DeliveryMatched") and game.hud.body.find_children("*", "Label", true, false).any(func(label: Label): return "两个针眼" in label.text),
+			"Asking Saya provides a hint and leaves the receipt unsolved")
+	press("满月纹 · 双孔")
+	require(not rules.flag("linearCh3DeliveryMatched"), "A wrong watermark does not match the shop slip")
+	press("半月纹 · 双孔")
+	drain()
+	require(rules.flag("linearCh3DeliveryMatched") and not rules.flag("linearCh3AoiMissing"), "Matching the receipt points to the street-side corner")
+	inspect("linear-mio", false)
+	require(game.active_dialogue[0][0] == "澪" and "单子已经对出来了" in game.active_dialogue[0][1],
+		"Mio stops hinting at dishes once the delivery slip is matched")
+	drain()
+	inspect("asumi", false)
+	require(game.active_dialogue[0][0] == "阿澄" and "石墙外" in game.active_dialogue[0][1],
+		"Asumi acknowledges the matched delivery slip")
+	drain()
+	inspect("go-town")
+	inspect("ch3-south-west")
+	require(game.linear_preview.step() == "ch3_south" and not rules.flag("linearCh3OpenSeen"), "The group first checks what happened to Riku")
 
 func check_ch3_actors() -> void:
 	var layout := rules.layout(rules.state.zone)
@@ -940,7 +1089,7 @@ func screenshot(name: String) -> void:
 func check_mio_room() -> void:
 	var room := StoryRules.MioRoom.ID
 	require(rules.state.zone == room and not game.map.is_outdoor and game.map.actors.is_empty()
-		and not is_instance_valid(game.map.saya), "Mio returns to her bedroom alone")
+		and StoryRules.Party.members(rules.state) == [0], "Mio returns to her bedroom alone")
 	var floor_layer: TileMapLayer = game.map.world.get_node("TileLayer_MioRoom")
 	require(floor_layer.get_used_rect() == Rect2i(0,0,10,7) and floor_layer.get_used_cells().size() == 70
 		and floor_layer.scale == Vector2(.5,.5), "The compact bedroom atlas fills its 10 by 7 grid")
@@ -1009,13 +1158,23 @@ func prop_sprite(id: String, variant := false) -> Sprite2D:
 	return null
 
 func check_south_corner() -> void:
-	var landing: TileMapLayer = game.map.world.get_node("TileLayer_SouthLanding")
-	var corner := Vector2i(13,23)
+	var landing: TileMapLayer = game.map.world.get_node("TileLayer_SouthCorner")
+	var corner := StoryRules.Terraces.SOUTH_WALL
 	var target := object("ch3-south-west")
-	require(landing.get_cell_atlas_coords(corner) == Vector2i(9,2)
+	require(landing.get_cell_atlas_coords(corner) == Vector2i(4,3)
 		and Vector2i(target.x,target.y) == corner
-		and rules.is_open("town",corner+Vector2i.RIGHT) and rules.can_investigate(target,corner),
-		"The dated views share one terrace corner that can be examined from the east")
+		and rules.is_open("town",StoryRules.AOI_AT_WALL) and not rules.is_open("town",corner+Vector2i.RIGHT)
+		and rules.can_investigate(target,StoryRules.AOI_AT_WALL + Vector2i.UP)
+		and rules.can_investigate(target,StoryRules.MIO_AT_WALL + Vector2i.UP),
+		"Both dated views face north at the bend, with the solid retaining wall on the right")
+	if rules.active_era() == "present":
+		for cell: Array in target.cells:
+			require(not rules.is_open("town",StoryRules.cell(cell)), "The fallen wall spans the entire mouth")
+		var old_save := rules.state.duplicate(true)
+		old_save.player = [14,22]
+		var resumed := StoryRules.new(rules.maps,rules.zone_defs)
+		require(resumed.restore(old_save) and StoryRules.cell(resumed.state.player) == StoryRules.MIO_AT_WALL,
+			"A save on the former approach resumes on the street beside the new wall")
 	for action in ["go-river","go-archive"]:
 		var crossing := object(action)
 		require(not path_to(crossing).is_empty() and not rules.is_open("town",Vector2i(crossing.x,crossing.y)),
@@ -1031,29 +1190,7 @@ func check_stair_tile(tile: Vector2i, region: Vector2i) -> void:
 	require(layer.get_cell_atlas_coords(tile) == region and drawn_center.is_equal_approx(grid_center)
 		and rules.is_open(rules.state.zone,tile), "Stair landing aligns to an open tile in " + rules.state.zone + str(tile))
 
-func check_follower() -> void:
-	var map: MapView = game.map
-	var frames := {}
-	var corner := Vector2(5,9)
-	for axis: Vector2i in [Vector2i.UP,Vector2i.UP,Vector2i.UP,Vector2i.UP,Vector2i.UP,Vector2i.RIGHT,Vector2i.RIGHT,Vector2i.LEFT]:
-		for tick in 9:
-			var previous := map.saya_cell
-			game.kbd_axis = axis if tick < 8 else Vector2i.ZERO
-			game._process(game.MOVE_TIME / 9.0 + 0.00001)
-			frames[map.saya.texture] = true
-			if previous.distance_to(map.saya_cell) > 0.15 or (map.saya_cell.x > corner.x and map.saya_cell.y > corner.y + 0.001):
-				require(false,"Saya moves continuously through the corner on Mio's actual route")
-				return
-	for tick in 60:
-		game._process(1.0/60.0)
-	var resting := map.saya_cell
-	var idle := map.saya.texture
-	game.refresh()
-	game._process(1.0/60.0)
-	require(frames.size() >= 5 and resting.is_equal_approx(Vector2(7,9)) and map.saya_cell == resting
-		and map.saya.texture == idle, "Saya animates, settles one tile behind after a reversal and keeps her position on refresh")
-
-func hold_vertical(axis: Vector2i, frames: int) -> void:
+func hold_direction(axis: Vector2i, frames: int) -> void:
 	var touch := "--skip-notice" in OS.get_cmdline_user_args()
 	var stick: ThumbStick = game.hud.stick
 	var tap := InputEventScreenTouch.new()
@@ -1064,7 +1201,7 @@ func hold_vertical(axis: Vector2i, frames: int) -> void:
 		tap.pressed = true
 		stick._input(tap)
 	else:
-		key.physical_keycode = KEY_UP if axis == Vector2i.UP else KEY_DOWN
+		key.physical_keycode = game.ARROWS[StoryRules.DIRECTIONS.find(axis)]
 		key.pressed = true
 		game._input(key)
 	for i in frames:
@@ -1079,7 +1216,7 @@ func hold_vertical(axis: Vector2i, frames: int) -> void:
 
 func check_fog_edge(landing: Vector2i, action: String) -> void:
 	game.linear_preview.place_player(landing,3)
-	hold_vertical(Vector2i.UP,8)
+	hold_direction(Vector2i.UP,8)
 	require(game.from == landing and game.progress < 0.0 and game.focused.get("action") == action,
 		"Holding towards the fog keeps the inspection in focus without slipping through: " + action)
 

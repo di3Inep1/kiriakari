@@ -17,8 +17,9 @@ const STRIDES := {0: HERO, 5: preload("res://content/riku-stride.png"), 8: prelo
 const GRIPS := preload("res://content/stride-hands.json")
 const SAYA_FOLLOW := preload("res://content/saya-follow.png")
 const CRANE_TWINS := preload("res://content/interlude-crane-twins.png")
-const FOLLOW_CYCLE_TILES := 2.6
+const TrainCast := preload("res://scripts/night_train.gd")
 const MIO_SIT := preload("res://content/mio-seated-cast.png")
+const MIO_KNEEL := preload("res://content/mio-kneel-at-rubble.png")
 const ACTORS := preload("res://content/sprites.png")
 const NPC_ACTORS := preload("res://content/npc-actors-pixel-redrawn.png")
 const LAMP := preload("res://content/guide-lantern-states-native-32.png")
@@ -31,18 +32,11 @@ const ECHO_0712 := Color("#dce6f8")
 const ECHO_0717 := Color("#e4ccd4")
 const PROLOGUE_SUNSET := Color("#f6dec0")
 const PROLOGUE_TRAIN := Color("#c4ceda")
-const INDOOR_ZONES := ["prologue-school", StoryRules.MioRoom.ID, "prologue-train", "station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "shrine-hall", "archive", "school-corridor", "school-classroom", "school-infirmary", "school-broadcast", "tower"]
+const INDOOR_ZONES := ["prologue-school", StoryRules.MioRoom.ID, "prologue-train", "station-office", "station-shed", "town-workshop", "town-east-home", "town-sw-home", "town-se-shop", "shrine-hall", StoryRules.Campus.ENTRY, "archive", "school-corridor", "school-classroom", "school-infirmary", "school-broadcast", "tower"]
 var world := Node2D.new()
 var camera := Camera2D.new()
 var hero: Sprite2D
-var saya: Sprite2D
-var saya_shadow: Sprite2D
 var saya_frames: Array[Texture2D] = []
-var saya_lead: Vector2i
-var saya_cell := Vector2.ZERO
-var saya_trail: Array[Vector2i] = []
-var saya_facing := 0
-var saya_phase := 0.0
 var crane_twins: Array[Sprite2D] = []
 var hero_shadow: Sprite2D
 var hero_reflect: Sprite2D
@@ -63,6 +57,7 @@ var ghost_fade := 1.0
 var ghost_fading := false
 var ghost_agitated := 0.0
 var seated := false
+var inspecting_rubble := false
 var seat_anchor := Vector2.ZERO
 var seat_from := Vector2.ZERO
 var seat_blend := 1.0
@@ -516,6 +511,12 @@ func add_art(asset: Dictionary, art_name: String) -> Sprite2D:
 		cropped_art.region = Rect2(region[0], region[1], region[2], region[3])
 		cropped_art.filter_clip = true
 		art = cropped_art
+	if asset.has("contact_width"):
+		var width := float(asset.contact_width) + 6.0
+		var height := clampf(width*.2,6.0,14.0)
+		var foot := point(asset.at) + Vector2(float(asset.extent[0])*.5,asset.extent[1])
+		var shadow := sprite(shadow_texture,foot-Vector2(width*.5,height*.77),-1.0,Vector2(width,height))
+		shadow.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var node := sprite(art, point(asset.at), asset.depth,
 		point(asset.get("extent", [0,0])))
 	node.flip_h = asset.get("flip_h", false)
@@ -543,27 +544,40 @@ func static_light(at: Vector2, radius: float, strength: float, depth: float) -> 
 	return glow
 
 var bridge_mist: Array[ShaderMaterial] = []
+var woodland_mist: Array[ShaderMaterial] = []
 
 func add_bridge_mist(id: String, bounds: Rect2, phase: float, uphill := false) -> void:
+	var depth := roundi((bounds.end.y - 54.0) * 2.0) if uphill else int(map_size.y * 2.0)
+	var material := mist_patch(id,bounds,phase,depth)
+	material.set_shader_parameter("uphill", uphill)
+	bridge_mist.append(material)
+
+func add_woodland_mist(id: String, bounds: Rect2, phase: float, root_y: int, wind: Vector2) -> void:
+	var material := mist_patch(id,bounds,phase,root_y * 2)
+	material.set_shader_parameter("woodland", wind)
+	woodland_mist.append(material)
+
+func mist_patch(id: String, bounds: Rect2, phase: float, depth: int) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://scripts/village_bridge_mist.gdshader")
 	material.set_shader_parameter("patch_size", bounds.size)
 	material.set_shader_parameter("wind_phase", phase)
-	material.set_shader_parameter("uphill", uphill)
 	material.set_shader_parameter("calm", float(reduced_motion))
 	var bank := ColorRect.new()
 	bank.name = id
 	bank.position = bounds.position
 	bank.size = bounds.size
 	bank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bank.z_index = roundi((bounds.end.y - 54.0) * 2.0) if uphill else int(map_size.y * 2.0)
+	bank.z_index = depth
 	bank.material = material
 	world.add_child(bank)
-	bridge_mist.append(material)
+	return material
 
 func set_reduced_motion(value: bool) -> void:
 	reduced_motion = value
 	for mist in bridge_mist:
+		mist.set_shader_parameter("calm", float(value))
+	for mist in woodland_mist:
 		mist.set_shader_parameter("calm", float(value))
 	atmosphere.set_shader_parameter("calm", float(reduced_motion))
 	if water_material != null:
@@ -653,12 +667,12 @@ func add_save_marker(id: String, anchor: Vector2) -> void:
 
 func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Callable, stage_zone := "") -> void:
 	var state: Dictionary = rules.state if stage_zone.is_empty() else rules.state.merged({"zone":stage_zone},true)
-	var keep_trail: bool = is_instance_valid(saya) and state.zone == current_zone_id and saya_lead == StoryRules.cell(state.player)
 	var step: String = state.get("linear_step", "")
 	if state.zone != current_zone_id or step != staged_step:
 		current_zone_id = state.zone
 		staged_step = step
 		actor_facings.clear()
+		inspecting_rubble = false
 	is_outdoor = state.zone not in INDOOR_ZONES
 	for child: Node in world.get_children():
 		world.remove_child(child)
@@ -683,10 +697,11 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	atmosphere.set_shader_parameter("rain", 1.0 if is_outdoor else 0.0)
 	if map.has("tilemap"):
 		build_tilemap_layers(map)
-		if rules.linear_active() and state.zone == "town" and rules.active_era() == "0716":
+		if map.has("signs"): StoryRules.Campus.mount_signs(world,map)
+		if rules.linear_active() and state.zone in ["town",StoryRules.Terraces.SLOPE] and rules.active_era() == "0716":
 			var wet_stone := ShaderMaterial.new()
 			wet_stone.shader = preload("res://scripts/village_wet_stone.gdshader")
-			for surface in ["TileLayer_Cobbles","TileLayer_SouthLanding","TileLayer_SouthBank","TileLayer_SouthBankRim"]:
+			for surface in ["TileLayer_Cobbles","TileLayer_SouthLanding","TileLayer_SouthCorner","TileLayer_SouthBank","TileLayer_SouthBankRim","TileLayer_Granite","TileLayer_SlopePath"]:
 				var layer := world.get_node_or_null(surface) as TileMapLayer
 				if layer:
 					layer.material = wet_stone
@@ -695,14 +710,27 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 		sprite(ground, Vector2.ZERO, -2.0)
 	draw_water(map, rules.active_era() == "0716")
 	bridge_mist.clear()
-	if rules.linear_active() and state.zone == "town":
+	woodland_mist.clear()
+	if state.zone == StoryRules.Campus.BANK:
+		StoryRules.Campus.bridge_paint(world,Vector2(16,347),4)
+		add_woodland_mist("EastBankWaterMist",Rect2(0,45,274,421),1.5,66,Vector2(.26,.73))
+		add_woodland_mist("EastBankBranchMist",Rect2(156,195,430,110),6.3,276,Vector2(.18,.92))
+	elif rules.linear_active() and state.zone == "town":
 		add_bridge_mist("SouthBridgeMist", Rect2(732,882-south_rise,420,252), 2.7)
 		if not rules.flag("linearCh4BridgeOpen"):
 			add_bridge_mist("EastBridgeMist", Rect2(1064,350,92,221), 7.1)
-	elif state.zone == StoryRules.Terraces.SLOPE and rules.station_slope_sealed():
-		add_bridge_mist("StationSlopeMist", Rect2(68,-16,312,226), 3.4, true)
+		elif step in StoryRules.SCHOOL_STEPS:
+			StoryRules.Campus.bridge_paint(world,Vector2(1066,443),3)
+	elif state.zone == StoryRules.Terraces.SLOPE:
+		add_woodland_mist("CedarHollowMist", Rect2(250,52,640,170), 2.3, 167, Vector2(.30,.61))
+		add_woodland_mist("ShoulderMist", Rect2(202,274,710,83), 7.1, 331, Vector2(.24,1.17))
+		add_woodland_mist("LowBoughMist", Rect2(-74,303,710,182), 4.5, 454, Vector2(.32,.84))
+		if rules.station_slope_sealed():
+			add_bridge_mist("StationSlopeMist", Rect2(68,-16,312,226), 3.4, true)
 	elif state.zone == "village-upper" and rules.shrine_stairs_sealed():
 		add_bridge_mist("ShrineStairMist", Rect2(135,-22,274,170), 5.1, true)
+	if step in StoryRules.SCHOOL_STEPS and state.zone in [StoryRules.Campus.HALL,"school-broadcast"]:
+		StoryRules.Campus.dated_fittings(self,rules)
 	if rules.linear_active() and state.zone in ["station","station-office","station-shed"]:
 		preload("res://scripts/station_art.gd").dress_weather(world,state.zone,rules.active_era()=="0716",reduced_motion)
 	carriage_air = null
@@ -810,7 +838,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			var is_ghost_actor: bool = object.get("ghostActor", false) == true
 			var dir: int = int(actor_facings.get(object.id, object.get("facing", 0)))
 			actor_facings[object.id] = dir
-			var frame := actor_frame(char_index, clampi(dir, 0, 3))
+			var frame := TrainCast.frame(TrainCast.Pose.AOI_SIT) if object.get("seated", false) else actor_frame(char_index, clampi(dir, 0, 3))
 			var frame_size := frame.get_size()
 			var extent := Vector2(ACTOR_HEIGHT * (frame_size.x / frame_size.y), ACTOR_HEIGHT)
 			var npc_reflect: Sprite2D = null
@@ -833,7 +861,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 				npc.set_meta("base_y", npc.position.y)
 				ghost_nodes.append(npc)
 			else:
-				actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "shadow": shadow, "character": char_index, "anchor": anchor}
+				actors[object.id] = {"sprite": npc, "reflect": npc_reflect, "shadow": shadow, "character": char_index, "anchor": anchor, "seated": object.get("seated", false)}
 		var hide_marker_in_fog := rules.in_fog_hunt() and not rules.is_fog_target(str(object.get("action", "")))
 		if not hide_marker_in_fog and not completed.call(object) and object.get("mark", "") != "scenery":
 			var anchor := ground_position(point(object.focusAt))
@@ -848,7 +876,7 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 			if is_exit:
 				var pinfo := exit_portal_info(state.zone, map, object)
 				exit_dir = int(pinfo.dir)
-				if pinfo.is_edge:
+				if pinfo.is_edge and map.get("draw_exit_fade",true):
 					add_exit_fade(object, pinfo, is_outdoor or state.zone == "tower")
 				var target_zone: String = str(object.get("action", "")).trim_prefix("go-")
 				if not target_zone.is_empty() and rules.maps.has(target_zone):
@@ -915,21 +943,12 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 	hero_reflect.visible = is_outdoor
 	hero_shadow = sprite(shadow_texture, Vector2.ZERO, 0.0)
 	hero = sprite(initial_pose, Vector2.ZERO, 0.0)
-	saya = null
 	if step == "interlude":
 		for child: int in 2:
 			var anchor := Vector2(855 + child * 46,305)
 			var pose := cropped(CRANE_TWINS, 2, 2, child, 0)
 			var twin := sprite(pose, anchor - Vector2(20, 43), anchor.y)
 			crane_twins.append(twin)
-	elif step in ["search_riku", "interlude_search"]:
-		cache_saya_walk()
-		saya_shadow = sprite(shadow_texture,Vector2.ZERO,0.0)
-		saya = sprite(saya_frames[0],Vector2.ZERO,0.0,Vector2(36,56))
-		saya.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		if not keep_trail:
-			reset_saya_trail(rules)
-		follow_mio(rules,0.0,0.0,Vector2.ZERO)
 	if step == "interlude" or (step == "interlude_search" and not rules.flag("linearInterludeHeardSaya") and state.zone == "town"):
 		set_cinematic_focus(true, StoryRules.Terraces.EAVES_FOCUS, 2.05, true)
 	hero.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
@@ -943,75 +962,6 @@ func rebuild(map: Dictionary, zone: Dictionary, rules: StoryRules, completed: Ca
 
 func show_crane_pose(child: int, pose: int) -> void:
 	crane_twins[child].texture = cropped(CRANE_TWINS, 2, 2, child, pose)
-
-func saya_steady_mio(instant: bool) -> void:
-	if instant or saya == null:
-		return
-	var reach := (Vector2(saya_lead)-saya_cell).limit_length(1.0)*14.0
-	var gesture := saya.create_tween()
-	gesture.tween_property(saya,"offset",reach,0.18)
-	gesture.tween_interval(0.26)
-	gesture.tween_property(saya,"offset",Vector2.ZERO,0.26)
-
-func reset_saya_trail(rules: StoryRules) -> void:
-	saya_lead = StoryRules.cell(rules.state.player)
-	saya_trail.assign([saya_lead])
-	saya_cell = Vector2(saya_lead)
-	saya_facing = int(rules.state.facing)
-	saya_phase = 0.125
-	for offset: Vector2i in [-StoryRules.DIRECTIONS[saya_facing],Vector2i.LEFT,Vector2i.RIGHT,Vector2i.DOWN,Vector2i.UP]:
-		if rules.is_open(rules.state.zone,saya_lead+offset):
-			saya_cell += Vector2(offset)
-			saya_facing = StoryRules.DIRECTIONS.find(-offset)
-			break
-
-func follow_mio(rules: StoryRules, step: float, dt: float, leader_offset: Vector2) -> void:
-	var lead := StoryRules.cell(rules.state.player)
-	if lead != saya_lead:
-		if (lead-saya_lead).length_squared() == 1:
-			saya_trail.append(lead)
-			saya_lead = lead
-		else:
-			reset_saya_trail(rules)
-	# The trail contains only cells Mio has actually entered. Measure around
-	# corners so Saya turns at the same landing, even at a low frame rate.
-	var gap := maxf(0.0,step)
-	var cursor := saya_cell
-	for tile in saya_trail:
-		gap += cursor.distance_to(Vector2(tile))
-		cursor = Vector2(tile)
-	var excess := maxf(0.0,gap-1.0)
-	var budget := minf(excess,dt*8.6)
-	if excess > 0.02:
-		budget = minf(budget,excess*(1.0-exp(-dt*16.0)))
-	var traveled := 0.0
-	while budget > 0.00001 and not saya_trail.is_empty():
-		var target := Vector2(saya_trail[0])
-		var delta := target-saya_cell
-		var amount := minf(delta.length(),budget)
-		if amount > 0.00001:
-			saya_facing = StoryRules.DIRECTIONS.find(Vector2i(delta.sign()))
-			saya_cell = saya_cell.move_toward(target,amount)
-			traveled += amount
-			budget -= amount
-		if saya_cell.distance_to(target) < 0.00001:
-			saya_cell = target
-			saya_trail.pop_front()
-		else:
-			break
-	saya_phase = fposmod(saya_phase+traveled/FOLLOW_CYCLE_TILES,1.0)
-	var frame := 1+floori(saya_phase*4.0) if traveled > dt*0.55 else 0
-	saya.texture = saya_frames[saya_facing*5+frame]
-	var at := ground_position(feet(saya_cell))
-	# When Mio doubles back on a narrow stair, let Saya pass on one side
-	# within the same two open cells, then settle on her regular foot anchor.
-	if step > 0.0 and leader_offset.dot(Vector2(StoryRules.DIRECTIONS[saya_facing])) < 0.0:
-		var separation := (Vector2(lead)+leader_offset).distance_to(saya_cell)
-		at += Vector2(StoryRules.DIRECTIONS[saya_facing]).orthogonal()*12.0*(1.0-smoothstep(0.12,0.86,separation))
-	saya.position = (at-Vector2(18,56)).round()
-	saya.z_index = roundi(at.y*2)-1
-	saya_shadow.position = (at-Vector2(10,4)).round()
-	saya_shadow.z_index = saya.z_index-2
 
 func play_vfx(kind: String, cell: Vector2, scale_mul := 1.0, tint_col := Color.WHITE) -> void:
 	if not is_instance_valid(vfx):
@@ -1079,6 +1029,17 @@ func set_blackout(amount: float, instant := false) -> void:
 		blackout_mix = blackout_target
 		atmosphere.set_shader_parameter("blackout", blackout_mix)
 
+func show_south_rockfall(props: Array) -> void:
+	for prop: Dictionary in props:
+		if not str(prop.id).begins_with("sw-rockslide"): continue
+		var stone := add_art(prop, prop.art)
+		stone.name = str(prop.id)
+		stone.self_modulate = Color("#a5927a")
+		if not reduced_motion:
+			var rest := stone.position
+			stone.position += Vector2(14 if prop.id == "sw-rockslide-bot" else 7, -22)
+			stone.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN).tween_property(stone, "position", rest, .24)
+
 func pulse_shake(amount := 2.0) -> void:
 	if not reduced_motion:
 		cam_shake = maxf(cam_shake, amount)
@@ -1128,6 +1089,7 @@ func dissolve_ghosts() -> void:
 
 func reset_cinematics() -> void:
 	cam_override_active = false
+	inspecting_rubble = false
 	cam_snap_pending = false
 	boarding_stage = false
 	target_zoom = BASE_ZOOM.x
@@ -1151,6 +1113,7 @@ func face_actor(id: String, direction: int) -> void:
 	if not actors.has(id):
 		return
 	var entry: Dictionary = actors[id]
+	if entry.get("seated", false): return
 	var tex := actor_frame(int(entry.character), dir)
 	var npc: Sprite2D = entry.sprite
 	if is_instance_valid(npc):
@@ -1455,15 +1418,17 @@ func cache_saya_walk() -> void:
 
 func party_frame(actor: int, direction: int, frame: int) -> Texture2D:
 	if not party_frames.has(actor):
-		if actor == 6:
-			var poses: Array[AtlasTexture] = []
-			for facing in 4: poses.append(actor_frame(actor, facing))
-			party_frames[actor] = preload("res://scripts/party_walk.gd").build(poses, actor)
+		if STRIDES.has(actor):
+			party_frames[actor] = stride_frames(actor)
 		elif actor == 7:
 			cache_saya_walk()
 			party_frames[actor] = saya_frames
+		elif preload("res://scripts/party_walk.gd").LEG_CUTS.has(actor):
+			var poses: Array[AtlasTexture] = []
+			for facing in 4: poses.append(actor_frame(actor, facing))
+			party_frames[actor] = preload("res://scripts/party_walk.gd").build(poses, actor)
 		else:
-			party_frames[actor] = stride_frames(actor)
+			return actor_frame(actor, direction)
 	var frames: Array = party_frames[actor]
 	var count := floori(frames.size() / 4.0)
 	var pose := 0 if frame == 0 else 1 + floori((frame - 1) * (count - 1.0) / (MIO_FRAME_COUNT - 1.0))
@@ -1472,6 +1437,7 @@ func party_frame(actor: int, direction: int, frame: int) -> Texture2D:
 func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt: float, walked := 0.0) -> void:
 	var time := Time.get_ticks_msec() * .001
 	var cur_era: String = rules.active_era()
+	var after_festival := cur_era == "0716" and str(rules.state.get("linear_step","")).begins_with("ch3_")
 	var is_echo: bool = cur_era != "present"
 	if cur_era != previous_era:
 		previous_era = cur_era
@@ -1515,7 +1481,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	match cur_era:
 		"0716":
 			target_tint = ECHO_0716
-			target_storm = 0.62
+			target_storm = 0.10 if after_festival else 0.62
 			target_veil = Vector3(0.19, 0.115, 0.062)
 			target_wave = Vector3(0.95, 0.66, 0.34)
 		"0715":
@@ -1589,9 +1555,9 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	if not seated and stand_blend < 1.0:
 		stand_blend = minf(1.0, stand_blend + dt / 0.24)
 	var anchor := ground_position(feet(cell))
-	if saya != null:
-		follow_mio(rules,step,dt,cell-Vector2(StoryRules.cell(rules.state.player)))
-	if seated:
+	if inspecting_rubble:
+		anchor += Vector2(5,-12)
+	elif seated:
 		var t_sit := smoothstep(0.0, 1.0, seat_blend)
 		var arc_y := -sin(t_sit * PI) * 5.0
 		anchor = seat_from.lerp(seat_anchor, t_sit) + Vector2(0.0, arc_y)
@@ -1611,7 +1577,10 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 		hero_shadow.visible = false
 		hero_reflect.visible = false
 	else:
-		hero.texture = hero_frames[facing * MIO_FRAME_COUNT + frame] if controlled == 0 else party_frame(controlled, facing, frame)
+		if inspecting_rubble:
+			hero.texture = MIO_KNEEL
+		else:
+			hero.texture = hero_frames[facing * MIO_FRAME_COUNT + frame] if controlled == 0 else party_frame(controlled, facing, frame)
 		var hero_tex_size := hero.texture.get_size()
 		var hero_scale := ACTOR_HEIGHT / hero_tex_size.y
 		var hero_width := hero_tex_size.x * hero_scale
@@ -1630,10 +1599,14 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			hero_reflect.position = (anchor - Vector2(hero_width * .5, -2.0)).round()
 			hero_reflect.z_index = hero.z_index - 3
 	hero.visible = not hide_player
-	var guarding := controlled in [6, 7, 8] and actors.has("linear-mio")
+	var guarding: bool = actors.has("linear-mio") and (controlled in [6, 7, 8] or
+		(controlled == 5 and rules.state.get("linear_step") == "film" and rules.flag("linearPhotoTouched")))
 	lamp.visible = not hide_player and rules.flag("lampFound") and (controlled == 0 or guarding)
 	var grip: Array = GRIPS.data[facing * MIO_FRAME_COUNT + frame]
 	var hand := anchor + (Vector2(10, -14) if show_sit_pose else Vector2(grip[0], grip[1]))
+	if inspecting_rubble:
+		# The open grip is at (96,69) in the 112 px pose. The lamp hangs below it.
+		hand = anchor + Vector2(20,-12)
 	var holder_depth := hero.z_index
 	var holder_direction := facing
 	if guarding:
@@ -1656,7 +1629,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	lamp.z_index = holder_depth + (-1 if (not show_sit_pose and holder_direction == 3) else 1)
 	light.position = (hand - Vector2(52,52)).round()
 	var echo_glow := .42 if reduced_motion else .42 + sin(time * 5) * .035
-	light.self_modulate.a = (echo_glow if is_echo else .16) * lamp_strength if lamp.visible and rules.flag("lantern") else 0.0
+	var glow := echo_glow if is_echo else (.54 if inspecting_rubble else .16)
+	light.self_modulate.a = glow * lamp_strength if lamp.visible and rules.flag("lantern") else 0.0
 	if ghost_fading and not reduced_motion:
 		ghost_fade = maxf(0.0, ghost_fade - dt * 1.55)
 	for ghost: Sprite2D in ghost_nodes:
@@ -1685,7 +1659,7 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			ghost.position = Vector2(roundf(gx + shimmer_x), roundf(gy + sin(time * 1.35) * 0.8 - rise_y))
 	for id: String in markers:
 		var marker: Sprite2D = markers[id]
-		if is_instance_valid(railway) or is_instance_valid(train_party) or (is_instance_valid(city_riders) and city_riders.leaving):
+		if is_instance_valid(railway) or is_instance_valid(train_party):
 			marker.visible = false
 			continue
 		if marker.has_meta("save_marker"):
@@ -1813,4 +1787,4 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	atmosphere.set_shader_parameter("aspect", maxf(1.0, view_size.x) / maxf(1.0, view_size.y))
 	atmosphere.set_shader_parameter("stage_bottom", 1.0)
 	if is_instance_valid(vfx):
-		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era)
+		vfx.step(dt, Rect2(camera.position - half, half * 2.0), is_outdoor, is_echo, memory_mix, reduced_motion, time, cur_era, after_festival)

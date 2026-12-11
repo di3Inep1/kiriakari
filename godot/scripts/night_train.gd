@@ -2,11 +2,12 @@ extends Node2D
 
 const ROOM := "res://content/train-night-64.png"
 const BOARDING_TILE := Vector2i(8,7)
-const SILL := Vector2(288, 255)
 const AFTER_ARRIVAL := {"trn-saya":Vector2i(12,4), "trn-aoi":Vector2i(13,4),
 	"trn-soma":Vector2i(12,6), "trn-riku":Vector2i(14,6)}
 const PASSENGERS := preload("res://content/train-passengers.png")
 const POSE_SIZE := Vector2i(80, 112)
+const WINDOW_SEAT_Y := 126
+const NEAR_SEAT_Y := 241
 enum Pose { PAPER_WAIT, PARENT_WAIT, SAYA_WAVE, PAPER_READ, PARENT_SEATED, SAYA_WAVE_OUT, PHONE, EARPHONES, CHILD_WAIT, CHILD_SEATED, CODER,
 	PAPER_TURN, PARENT_REACH, CHILD_HAT, CODER_EYES, EAR_STRAP, EAR_LISTEN, CODER_LEAVE, PAPER_BACK,
 	MIO_SIT, SAYA_SIT, AOI_SIT, RIKU_SIT, SOMA_SIT,
@@ -20,11 +21,11 @@ const RIDERS := {
 }
 # Feet, investigation tile and alternate gesture share one placement on the map.
 const COMMUTERS := {
-	Pose.PAPER_READ:   {"foot":Vector2(80,131), "tile":Vector2i(2,3), "gesture":Pose.PAPER_TURN, "step":Pose.PAPER_STEP},
-	Pose.PARENT_SEATED:{"foot":Vector2(178,131), "tile":Vector2i(5,3), "gesture":Pose.PARENT_REACH, "step":Pose.PARENT_STEP},
-	Pose.CHILD_SEATED: {"foot":Vector2(201,122), "tile":Vector2i(6,3), "gesture":Pose.CHILD_HAT, "step":Pose.CHILD_STEP},
-	Pose.CODER:        {"foot":Vector2(400,131), "tile":Vector2i(12,3), "gesture":Pose.CODER_EYES, "step":Pose.CODER_STEP},
-	Pose.EAR_STRAP:    {"foot":Vector2(355,221), "tile":Vector2i(11,6), "gesture":Pose.EAR_LISTEN, "step":Pose.EAR_STEP},
+	Pose.PAPER_READ:   {"foot":Vector2(80,WINDOW_SEAT_Y), "tile":Vector2i(2,3), "gesture":Pose.PAPER_TURN},
+	Pose.PARENT_SEATED:{"foot":Vector2(178,WINDOW_SEAT_Y), "tile":Vector2i(5,3), "gesture":Pose.PARENT_REACH},
+	Pose.CHILD_SEATED: {"foot":Vector2(201,122), "tile":Vector2i(6,3), "gesture":Pose.CHILD_HAT},
+	Pose.CODER:        {"foot":Vector2(400,WINDOW_SEAT_Y), "tile":Vector2i(12,3), "gesture":Pose.CODER_EYES},
+	Pose.EAR_STRAP:    {"foot":Vector2(355,211), "tile":Vector2i(11,6), "gesture":Pose.EAR_LISTEN},
 }
 const RIDER_LINES := {
 	"trn-paper": [["", "车身一晃，报纸角碰到了窗。那人把报纸对折，接着读刚才那一栏。"]],
@@ -55,11 +56,6 @@ const DISCUSSION := [
 	["葵", "哎，又没信号。还好刚才那几条看过了。"],
 	["纱夜", "我小时候养过蚕。它结茧以后，我还以为它死了。", "worried"],
 	["纱夜", "后来盒子里只多了只白蛾。明明天天去看，也不知道它什么时候长的翅膀。"],
-	["陆", "那镇子里的人进去一趟，也会变个样？"],
-	["苍真", "蚕本来就会变成蛾。镇子里的事还没人说得清。"],
-	["葵", "可帖子里还说「进去的东西会被茧吞掉」。是只困住人，还是连东西也会不见？", "worried"],
-	["陆", "那我捡块石头带进去试试，看它吞不吞。"],
-	["葵", "你先把自己带出来再说。"],
 	["", "车轮压过接缝，镜头盖碰了下扶手。陆扶住膝上的 DV，窗外的灯比刚才更稀了。"],
 	["葵", "还有个回复，说他在雾里等了好久，朋友却说他才进去一会儿。", "worried"],
 	["苍真", "在白雾里迷了方向是会觉得久。不过先看下你的 DV——"],
@@ -81,9 +77,9 @@ static func discussion(action: String) -> Array:
 # Dialogue indices include the selected opening line. Separate from the
 # committed arrival, so inspecting the windows cannot unlock the door early.
 static func approach_at(line: int) -> float:
-	if line >= 21:
+	if line >= 16:
 		return 1.0
-	if line >= 12:
+	if line >= 7:
 		return 0.65
 	if line >= 3:
 		return 0.22
@@ -123,14 +119,19 @@ static func furnish(view: Node2D) -> void:
 	for x in [384,416,448]:
 		view.add_art({"region":[134,172,64,80],"at":[x,86],"extent":[32,40],"depth":86}, "train-night-64")
 	var bench := preload("res://content/train-facing-bench.png")
-	var back := AtlasTexture.new()
-	back.atlas = bench
-	back.region = Rect2(0,23,320,63)
-	back.filter_clip = true
+	# Trace the brass posts and the top rail in texture pixels. The cushion behind them stays under the riders.
+	var back_outline := PackedVector2Array([Vector2(0,0),Vector2(13,0),Vector2(13,23),Vector2(19,20),
+		Vector2(301,20),Vector2(307,23),Vector2(307,0),Vector2(320,0),Vector2(320,86),Vector2(0,86)])
 	for x in [64,352]:
-		view.sprite(bench,Vector2(x,215),105,Vector2(160,43))
-		# The upholstered back conceals the seated boys' lower bodies in the cutaway.
-		view.sprite(back,Vector2(x,226.5),253,Vector2(160,31.5))
+		var cushion: Sprite2D = view.sprite(bench,Vector2(x,215),105,Vector2(160,43))
+		var back := Polygon2D.new()
+		back.name = "LeftSeatBack" if x == 64 else "RightSeatBack"
+		back.texture = bench
+		back.polygon = back_outline
+		back.uv = back_outline
+		back.transform = cushion.transform
+		back.z_index = 506
+		view.world.add_child(back)
 	# Fold the end wall into the cutaway. The two panes run across the width of the coach.
 	var end_wall := Polygon2D.new()
 	end_wall.texture = preload("res://content/train-night-64.png")
@@ -167,22 +168,26 @@ static func furnish(view: Node2D) -> void:
 			"at":[253+side*35,244],"extent":[35,14.5],"depth":258}, "train-night-64")
 		leaf.name = "NearDoorLeft" if side == 0 else "NearDoorRight"
 	# A short grab post is bolted to the bench end. Its empty ring stays on the train.
-	var bar := PackedVector2Array([Vector2(353,237),Vector2(353,168),Vector2(354,165),Vector2(357,164),
-		Vector2(362.5,164),Vector2(362.5,170)])
+	var strap_foot: Vector2 = COMMUTERS[Pose.EAR_STRAP].foot
+	var grip := strap_foot + Vector2(7.5,-45)
+	var bar := PackedVector2Array([Vector2(353,237)-grip,Vector2(-9.5,-8),Vector2(-8.5,-11),
+		Vector2(-5.5,-12),Vector2(0,-12),Vector2(0,-6)])
 	for edge in [false,true]:
 		var pipe := Line2D.new()
+		pipe.position = grip
 		pipe.points = bar
 		pipe.width = 1.2 if edge else 3.4
 		pipe.default_color = Color("#b29968") if edge else Color("#433b32")
 		pipe.joint_mode = Line2D.LINE_JOINT_ROUND
-		pipe.z_index = 432
+		pipe.z_index = roundi(strap_foot.y * 2) - 2
 		view.world.add_child(pipe)
 	var hanger := Line2D.new()
-	hanger.points = PackedVector2Array([Vector2(362.5,169),Vector2(362.5,174),Vector2(364.8,176.5),
-		Vector2(364,179),Vector2(361,179),Vector2(360.1,176.5),Vector2(362.5,174)])
+	hanger.position = grip
+	hanger.points = PackedVector2Array([Vector2(0,-7),Vector2(0,-2),Vector2(2.3,.5),
+		Vector2(1.5,3),Vector2(-1.5,3),Vector2(-2.4,.5),Vector2(0,-2)])
 	hanger.width = 1.4
 	hanger.default_color = Color("#b6a68c")
-	hanger.z_index = 433
+	hanger.z_index = roundi(strap_foot.y * 2) - 1
 	view.world.add_child(hanger)
 
 static func open_near_door(world: Node2D, amount: float) -> void:
@@ -195,8 +200,9 @@ static func seat_party(world: Node2D) -> Node2D:
 	var group := Node2D.new()
 	group.name = "SeatedParty"
 	world.add_child(group)
-	for entry: Array in [[Pose.MIO_SIT,Vector2(372,131)], [Pose.SAYA_SIT,Vector2(404,131)],
-			[Pose.AOI_SIT,Vector2(438,131)], [Pose.RIKU_SIT,Vector2(450,230)], [Pose.SOMA_SIT,Vector2(399,230)]]:
+	# Match the hips and Aoi's supporting hand to the cushions. The near row is seen over its backrest.
+	for entry: Array in [[Pose.MIO_SIT,Vector2(368,WINDOW_SEAT_Y)], [Pose.SAYA_SIT,Vector2(400,WINDOW_SEAT_Y)],
+			[Pose.AOI_SIT,Vector2(432,124)], [Pose.RIKU_SIT,Vector2(432,NEAR_SEAT_Y)], [Pose.SOMA_SIT,Vector2(382,NEAR_SEAT_Y)]]:
 		passenger(group,entry[0],entry[1])
 	return group
 
@@ -206,7 +212,6 @@ var time_aboard := 0.0
 var city_scroll := 0.0
 var speed := 22.0
 var announced := false
-var leaving := false
 
 func populate() -> void:
 	name = "CityPassengers"
@@ -217,8 +222,6 @@ func populate() -> void:
 		gestures[pose] = [person.texture, frame(info.gesture)]
 
 func idle(delta: float, quiet: bool) -> void:
-	if leaving:
-		return
 	if not quiet:
 		time_aboard += delta
 		speed = move_toward(speed, 0.0 if announced else 22.0, delta * 16.0)
@@ -233,50 +236,6 @@ func idle(delta: float, quiet: bool) -> void:
 
 func set_gesture(pose: Pose, alternate: bool) -> void:
 	riders[pose].texture = gestures[pose][int(alternate)]
-
-func step_to_exit(distance: float, path: Curve2D, person: Sprite2D, stride: Array) -> void:
-	var foot := path.sample_baked(distance)
-	person.texture = stride[int(distance / 6.0) % 2]
-	person.position = (foot - Vector2(0, 28 + absf(sin(distance * 0.19)))).round()
-	person.z_index = roundi(foot.y * 2)
-	person.modulate.a = clampf((path.get_baked_length() - distance) / 8.0, 0.0, 1.0)
-
-func leave_at_stop(door: Callable, sound: Callable, finished: Callable) -> void:
-	leaving = true
-	set_gesture(Pose.EAR_STRAP, true)
-	var seq := create_tween()
-	seq.tween_callback(sound.bind("door", -5.0))
-	seq.tween_method(door, 0.0, 1.0, 0.42)
-	seq.tween_interval(0.04)
-	# The family shares a lane. The coder puts his laptop away after the others rise.
-	var departures := [[Pose.EAR_STRAP,0.0,196], [Pose.PAPER_READ,0.20,157],
-		[Pose.PARENT_SEATED,0.78,177], [Pose.CHILD_SEATED,0.94,179], [Pose.CODER,1.95,164]]
-	for entry: Array in departures:
-		var pose: Pose = entry[0]
-		var person: Sprite2D = riders[pose]
-		var start: Vector2 = COMMUTERS[pose].foot
-		var door_x := SILL.x - 10.0
-		var threshold_y := SILL.y
-		if pose == Pose.CHILD_SEATED:
-			start = COMMUTERS[Pose.PARENT_SEATED].foot + Vector2(21,2)
-			door_x += 21.0
-			threshold_y += 2.0
-		var path := Curve2D.new()
-		for at: Vector2 in [start, Vector2(start.x,entry[2]), Vector2(door_x,entry[2]), Vector2(door_x,threshold_y)]:
-			path.add_point(at)
-		var delay: float = entry[1]
-		var first_step: Pose = COMMUTERS[pose].step
-		var stride := [frame(first_step), frame(first_step + 5)]
-		var stand: Texture2D = frame(Pose.CODER_LEAVE) if pose == Pose.CODER else stride[0]
-		seq.parallel().tween_callback(person.set_texture.bind(stand)).set_delay(delay)
-		var distance := path.get_baked_length()
-		var first_step_at := 1.16 if pose in [Pose.PARENT_SEATED,Pose.CHILD_SEATED] else delay + .16
-		seq.parallel().tween_method(step_to_exit.bind(path,person,stride),0.0,distance,distance/112.0).set_delay(first_step_at)
-		if pose in [Pose.PAPER_READ, Pose.CHILD_SEATED]:
-			seq.parallel().tween_callback(sound.bind("step_wood",-14.0)).set_delay(delay + distance/112.0)
-	seq.tween_callback(sound.bind("door", -7.0))
-	seq.tween_method(door, 1.0, 0.0, 0.38)
-	seq.tween_callback(finished)
 
 static func seat_objects(fog: bool) -> Array:
 	var result := []
@@ -294,7 +253,8 @@ static func seat_objects(fog: bool) -> Array:
 			# Allow a step of space in front of the passenger, and frame the actual seat.
 			if not standing:
 				object.cells.append([tile.x, tile.y + 1])
-			object.focusAt = [info.foot.x, info.foot.y - (15 if pose == Pose.CHILD_SEATED else 23)]
+			var focus_height := 23 if standing else (15 if pose == Pose.CHILD_SEATED else 18)
+			object.focusAt = [info.foot.x, info.foot.y - focus_height]
 			object.focusOnArt = true
 			result.append(object)
 	return result

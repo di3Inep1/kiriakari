@@ -86,6 +86,8 @@ static func journal(game: Node) -> void:
 		entry(game, "涨水的井 · DV", "陆 · 下街 · 07·16", "井绳断了，附近没有桶。", FULL_WELL, true)
 	if rules.flag("linearEmptySocketSeen"):
 		entry(game, "炉边的小凳", "制灯铺", "陆把手机留在炉边充电。再回去看时，还是那张凳子，插座却空着。")
+	if rules.flag("linearWindowWiped") and not rules.flag("linearPhotoTouched"):
+		entry(game, "照相馆的橱窗", "澪、纱夜 · 上街", "纱夜擦开了玻璃。澪还想看看，照片里的石阶通到哪里。")
 	if rules.flag("linearPhotoTouched"):
 		entry(game, "坡顶的旧照片", "澪、纱夜 · 上街 · 日期未明", "澪指给纱夜看树后的红屋顶时，雨停了。", preload("res://content/cg-village-photo.png"))
 		if not game.linear_preview.date_uncertain():
@@ -110,22 +112,30 @@ static func journal(game: Node) -> void:
 		hud.paragraph("第三章 · 南巷与神社", GameHUD.GOLD)
 		entry(game, "南巷的落石", "葵 · 下街 · 现世", "西侧巷口被长苔的旧落石堵住。", null, false,
 			func(): preload("res://scripts/linear_chapter3.gd").inspect_art(game, "调查 · 南巷旧路", "ch3-south-blocked.png", "现世 · 西巷不通。", game.show_journal, true))
+	var festival := rules.flag("linearCh3Festival")
+	var ch3_date := "07·16 · 祭后" if festival else "07·15"
 	if rules.flag("linearCh3DateConfirmed"):
-		entry(game, "祭灯准备的木札", "四人 · 月见神社 · 07·15", "旧木札变得清晰，写着今日备灯、明晚放灯。", null, false,
+		entry(game, "祭灯准备的木札", "四人 · 月见神社 · " + (ch3_date if rules.flag("linearCh3EmaReceiptRead") else "07·15"), "十五日的备灯札背后夹着十六日的回签，写着「街南石井」「存根留殿」。半个店印还会蹭到指尖。" if rules.flag("linearCh3EmaReceiptRead") else "旧木札变得清晰，写着今日备灯、明晚放灯。", null, false,
 			func(): preload("res://scripts/linear_chapter3.gd").review_ema(game))
 	for note: Array in preload("res://scripts/linear_shrine_inquiry.gd").NOTES.values():
 		if rules.flag(note[0]):
-			entry(game, note[1], "四人 · 七月十五日", note[2])
+			entry(game, note[1], "四人 · " + ch3_date, note[2])
 	if rules.flag("linearCh3RiteSolved"):
-		entry(game, "祭灯存根", "葵 · 拜殿 · 07·15", "送灯次序为月、山、川、舟。木屉里的存根带有东南小铺的店印。", preload("res://content/investigation/ch3-shop-slip-stub.png"))
+		entry(game, "祭灯存根", "葵 · 拜殿 · " + ch3_date, "送灯次序为月、山、川、舟。木屉里的存根带有东南小铺的店印。", preload("res://content/investigation/ch3-shop-slip-stub.png"))
 	if rules.flag("linearCh3DeliveryMatched"):
-		entry(game, "南巷交接联", "四人 · 东南小铺 · 07·15", "半月纹、双针孔。收灯地点是南巷西口的石墙外。")
+		entry(game, "南巷交接联", "四人 · 东南小铺 · " + ch3_date, "半月纹、双针孔。收灯地点是南巷西口的石墙外。")
 	if rules.flag("linearCh3WarningRecorded"):
-		entry(game, "红白身影的警告", "葵 · 月见神社 · 07·15", "手机记录了不要深入南巷、不要分开的话。"
+		entry(game, "红白身影的警告", "葵 · 月见神社 · " + ch3_date, "手机记录了不要深入南巷、不要分开的话。"
 			+ ("四人已共同听过这段记录。" if rules.flag("linearCh3WarningShared") else "尚未向同伴回放。"), null, false,
 			func(): preload("res://scripts/linear_chapter3.gd").warning_review(game, game.show_journal, true))
+	if rules.flag("linearCh3WorkshopVisited"):
+		entry(game, "凪婆婆收回的灯", "葵 · 制灯铺 · 07·16 · 祭后", "河面的灯已经撤了，竹柄上挂着十六日的回签。陆留在炉边的手机还插着电。")
+	if rules.flag("linearCh3WellWitness"):
+		entry(game, "井壁下的袖口", "四人 · 街南石井 · 07·16 · 祭后", "水涨过井壁的缺口。井下有腐败的气味，深色袖口边露出一圈像陆的腕带。没有看清脸。凪婆婆和收灯人留下施救。")
+	if rules.flag("linearCh3FoundAoi"):
+		entry(game, "翻旧的存根", "澪、葵 · 南巷西口 · 07·16 · 祭后", "葵在空灯钩上试过十五日的存根，仍然回不到陆来取水的那天。澪在街边的檐下找到了她。")
 	if rules.flag("linearCh3OpenSeen"):
-		entry(game, "同一条南巷", "四人 · 下街 · 07·15", "巷口未被落石堵住。葵在外面拍摄，随后听见山壁响动。", null, false,
+		entry(game, "同一条南巷", "四人 · 下街 · " + ch3_date, "回签上的祭典刚散，南巷还通。四人在石墙外，澪拉着葵往街上退时山壁垮落。灯再亮时，面前已是长苔的旧石堆。" if rules.flag("linearCh3FoundAoi") else "巷口未被落石堵住。葵在外面拍摄，随后听见山壁响动。", null, false,
 			func(): preload("res://scripts/linear_chapter3.gd").compare_lane(game, game.show_journal, true))
 	if rules.flag("linearCh3EvidenceFound"):
 		entry(game, "落石下的发带与手机", "澪、纱夜、苍真 · 下街 · 现世", "发现黄色发带和黑屏碎裂手机，均被压在旧落石下。未能取出，未读取手机，也未找到葵。挂饰最后由葵持有，去向未知。", null, false,

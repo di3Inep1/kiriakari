@@ -15,6 +15,121 @@ func require(condition: bool, label: String) -> void:
 func outside_scene(hud: GameHUD, control: Control) -> bool:
 	return not hud.scene_frame.get_global_rect().intersects(control.get_global_rect())
 
+func feed_pointer(event: InputEvent) -> void:
+	# Go through Godot's touch-to-mouse emulation as a phone does.
+	Input.parse_input_event(event.xformed_by(root.get_final_transform()))
+	Input.flush_buffered_events()
+
+func finger(point: Vector2, down: bool, canceled := false, index := 0) -> void:
+	var event := InputEventScreenTouch.new()
+	event.position = point
+	event.index = index
+	event.pressed = down
+	event.canceled = canceled
+	feed_pointer(event)
+
+func tap(point: Vector2) -> void:
+	finger(point, true)
+	finger(point, false)
+
+func check_touch_dialogue(game) -> void:
+	var hud: GameHUD = game.hud
+	var rules: StoryRules = game.rules
+	rules.reset()
+	rules.state.linear_step = "arrival"
+	rules.state.zone = "prologue-train"
+	rules.state.player = rules.maps["prologue-train"].spawn.duplicate()
+	rules.state.flags = {"proAgreed": true}
+	game.begin_play(false)
+	hud.set_desktop_mode(false)
+	hud.show_notice("")
+	game.linear_preview.place_player(Vector2i(12, 5), 3)
+	game.update_focus()
+	await process_frame
+	var inspect := hud.inspect.get_global_rect()
+	require(game.focused.get("action") == "trn-laptop", "Touch fixture faces a repeatable two-line conversation")
+	await capture_grid("07-touch-investigate")
+	tap(inspect.get_center())
+	await process_frame
+	await process_frame
+	require(hud.dialog and game.dialogue_at == 0, "A full investigation tap opens the passenger's first line once")
+	if not hud.dialog:
+		return
+	var next: Rect2 = hud.footer.get_child(0).get_global_rect()
+	require(not next.intersects(inspect) and next.size.y >= 44, "Touch Continue has a separate finger-sized target")
+	var was_typing := hud.typing
+	tap(inspect.get_center())
+	require(hud.dialog and game.dialogue_at == 0 and hud.typing == was_typing, "A second tap on Investigate leaves the first line intact")
+	if hud.typing:
+		tap(next.get_center())
+		require(hud.dialog and game.dialogue_at == 0 and not hud.typing, "One tap completes the typewriter without also advancing")
+	await capture_grid("08-touch-dialogue")
+	tap(next.get_center())
+	await process_frame
+	await process_frame
+	require(hud.dialog and game.dialogue_at == 1, "Continue advances exactly one line without a waiting period")
+	hud.finish_typing()
+	finger(inspect.get_center(), true, false, 1)
+	tap(next.get_center())
+	finger(inspect.get_center(), false, false, 1)
+	require(not hud.panel_open, "A finger released over Investigate must have started there in exploration")
+	tap(next.get_center())
+	tap(next.get_center())
+	require(not hud.panel_open and game.active_dialogue.is_empty(), "Extra taps at Continue after the last line leave the passenger closed")
+	tap(inspect.get_center())
+	await process_frame
+	await process_frame
+	require(hud.dialog and game.dialogue_at == 0, "A fresh tap on Investigate immediately reopens the same passenger")
+	if not hud.dialog:
+		return
+	hud.finish_typing()
+	var text_point := hud.dialog_scroll.get_global_rect().get_center()
+	finger(text_point, true)
+	require(game.dialogue_at == 0, "Pressing dialogue text waits for release")
+	finger(text_point, false, true)
+	require(game.dialogue_at == 0, "A canceled finger leaves the text alone")
+	finger(text_point, true)
+	var drag := InputEventScreenDrag.new()
+	drag.position = text_point + Vector2(40, 0)
+	drag.relative = drag.position - text_point
+	feed_pointer(drag)
+	drag.position = text_point
+	drag.relative = -drag.relative
+	feed_pointer(drag)
+	finger(text_point, false)
+	require(game.dialogue_at == 0, "Dragging away and back does not turn a page")
+	tap(text_point)
+	require(hud.dialog and game.dialogue_at == 1, "A text tap and its emulated mouse click advance one line together")
+	game.next_line()
+
+func check_touch_choices_and_scroll(game) -> void:
+	var hud: GameHUD = game.hud
+	hud.set_linear_mode(false)
+	hud.set_desktop_mode(false)
+	var selections := [0]
+	game.talk([["澪", "我们再看看。".repeat(180)], ["纱夜", "还要留下吗？", [
+		["留下", func(): selections[0] += 1]
+	]]])
+	hud.finish_typing()
+	await process_frame
+	await process_frame
+	var next: Rect2 = hud.footer.get_child(0).get_global_rect()
+	require(not next.intersects(hud.phase.get_global_rect()) and not next.intersects(hud.inspect.get_global_rect()),
+		"Classic touch dialogue also clears the era switch")
+	var bar := hud.dialog_scroll.get_v_scroll_bar()
+	tap(next.get_center())
+	require(bar.value > 0 and game.dialogue_at == 0, "Continue scrolls a long line before turning the page")
+	bar.value = bar.max_value
+	tap(next.get_center())
+	await process_frame
+	await process_frame
+	tap(next.get_center())
+	require(is_instance_valid(hud.choice_box) and selections[0] == 0, "Rapid reading taps cannot select a dialogue choice")
+	if is_instance_valid(hud.choice_box):
+		var choice: Button = hud.choice_box.get_child(0)
+		tap(choice.get_global_rect().get_center())
+		require(selections[0] == 1 and not hud.dialog, "A deliberate touch selects the choice exactly once")
+
 func capture_grid(name: String) -> void:
 	if not "--capture" in OS.get_cmdline_user_args() or DisplayServer.get_name() == "headless":
 		return
@@ -153,7 +268,9 @@ func run() -> void:
 	require(caption_found, "CG caption remains readable outside the image")
 	await capture_grid("06-cg-caption-touch")
 	if is_instance_valid(cg_button):
-		cg_button.pressed.emit()
+		var cg_target := cg_button.get_global_rect()
+		require(not cg_target.intersects(hud.inspect.get_global_rect()), "Touch CG Continue also clears the exploration target")
+		tap(cg_target.get_center())
 	await process_frame
 	require(not hud.panel_open and hud.stick.is_visible_in_tree(), "Touch CG dismissal restores the exploration controls")
 	hud.set_desktop_mode(true)
@@ -190,5 +307,7 @@ func run() -> void:
 	hud.set_linear_mode(false)
 	require(hud.scene_frame.get_rect().is_equal_approx(explore_rect) and hud.phase.visible,
 		"The original route uses the same fixed frame with its phase button")
+	await check_touch_dialogue(game)
+	await check_touch_choices_and_scroll(game)
 	game.free()
 	quit(1 if failed else 0)
