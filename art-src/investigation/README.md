@@ -15,6 +15,8 @@
 
 ## 内置 ImageGen 提示词
 
+照相馆擦窗后使用 [未指认的街景母版](village-window-unpointed.png)。由原本带手指的旧照定点去手，保留 1672×941 的构图和右下角的日期。运行图位于 `godot/content/investigation/village-window-unpointed.webp`，以原尺寸导出，WebP 质量为 92。玩家指到树下红瓦后才播放原有伸手指认的 CG。
+
 ### 地图纸底
 
 Use case: illustration-story. Production background plate for a Japanese mystery game investigation prop, a single blank vintage Japanese mountain-town foldout guide map SHEET, 4:3 landscape. Straight overhead orthographic flat scan, single entire rectangular sheet fills 87% of image in both axes, pale golden ivory paper, two gentle vertical creases and one subtle horizontal crease, slight asymmetric abrasions in the corners and fibers, restrained faded edge oxidation, fine screen-print paper tooth, clean broad light center suitable for dark hand lettering and fine ink cartography later. Muted cinematic hand-painted anime artifact, tactile antique cellulose, delicate, authentic old tourist ephemera. No graphics whatsoever, no writing or ink stamp, no lines except folds, no coating shine, no shadow outside sheet. Transparent paper exterior.

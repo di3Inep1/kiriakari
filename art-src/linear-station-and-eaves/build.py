@@ -1,7 +1,7 @@
 """Bake the linear railway and veranda sprites. Run with Python and Pillow."""
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 HERE = Path(__file__).resolve().parent
 CONTENT = HERE.parents[1] / "godot" / "content"
@@ -31,13 +31,24 @@ def veranda():
 
 
 def hillside_view():
-    view = Image.open(HERE.parent / "terraces/vista.png").convert("RGBA").resize((720, 240), LANCZOS)
-    mask = Image.new("L", view.size)
-    ImageDraw.Draw(mask).polygon([(28, -12), (690, -12), (728, 5), (728, 230),
-                                  (672, 245), (498, 227), (412, 238), (276, 229),
-                                  (175, 244), (72, 234), (-5, 207), (3, 102), (10, 51)], fill=255)
-    view.putalpha(mask.filter(ImageFilter.GaussianBlur(9)))
+    master = Image.open(HERE / "station-woodland-ground.png").convert("RGB")
+    field = ImageOps.fit(master, (27 * 32, 17 * 32), LANCZOS)
+    # Register the painted gravel shoulders with rows 7..9 of the collision map.
+    view = Image.new("RGB", field.size)
+    for top, bottom, y, end_y in [(0, 212, 0, 224), (212, 302, 224, 320), (302, 544, 320, 544)]:
+        strip = field.crop((0, top, field.width, bottom))
+        view.paste(strip.resize((field.width, end_y - y), LANCZOS), (0, y))
     save(view, "station-slope-vista.png")
+    trees = Image.open(HERE / "station-woodland-trees.png").convert("RGBA")
+    crowns = Image.new("RGBA", (3 * 128, 144))
+    column = trees.width // 3
+    for i in range(3):
+        crown = trees.crop((column * i, 0, column * (i + 1), trees.height))
+        bounds = crown.getchannel("A").point(lambda alpha: 255 if alpha > 60 else 0).getbbox()
+        crown = crown.crop(bounds)
+        crown.thumbnail((126, 141), LANCZOS)
+        crowns.alpha_composite(crown, (i * 128 + (128 - crown.width) // 2, 143 - crown.height))
+    save(crowns, "station-slope-cedars.png")
     # Seen end-on on the upper flight, the iron posts keep their vertical silhouette.
     rail = Image.new("RGBA", (24, 300))
     pen = ImageDraw.Draw(rail)

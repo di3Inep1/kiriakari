@@ -38,7 +38,7 @@ def main():
             if t < 1.9:
                 image = frame(desk, .75 - .035 * t, (.49, .60))
             elif t < 3.65:
-                image = frame(boards, .32, (.84, .38 + .035 * (t - 1.9)))
+                image = frame(boards, .34, (.90, .51 + .04 * (t - 1.9)))
             else:
                 image = frame(hall, min(1, .82 + .055 * (t - 3.65)), (.64, .45))
             encoder.stdin.write(image.tobytes())
