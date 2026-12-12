@@ -16,7 +16,7 @@ pwsh godot/tools/godot.ps1 doctor              # 引擎 / 导出模板 / Android
 pwsh godot/tools/godot.ps1 import              # 无头导入，刷新 .godot/ 与资源索引
 pwsh godot/tools/godot.ps1 run                 # 有窗口运行
 pwsh godot/tools/godot.ps1 editor              # 打开编辑器
-pwsh godot/tools/godot.ps1 test                # 原版、三套线性试玩回归及界面专项，独立用户目录
+pwsh godot/tools/godot.ps1 test                # 十一套回归：流程、触屏、旧档、界面、旧校、入口、保存恢复与地图取景，独立用户目录
 pwsh godot/tools/godot.ps1 export -Preset "Android ARM64"
 node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 ~~~
@@ -24,6 +24,8 @@ node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 `godot/**` 变更时 CI 会跑内容校验、无头导入和端到端流程测试（`.github/workflows/godot.yml`）。VS Code 装好推荐扩展（godot-tools）后，任务面板里也有同样的命令。
 
 线性试玩的范围、验收标准和分发说明见 [线性试玩基线](../docs/LINEAR-PREVIEW-BASELINE.md)。本地 `test` 与 CI 均覆盖原版全流程、照片主线、触屏与跳过可选提示、旧日历兼容路径；每套测试使用独立的用户数据目录。
+
+地图取景专项为 `tests/map_framing.gd`，默认与 `--touch` 均纳入无头回归。窗口验收可加 `--capture --label=after`；截图保存在 `.godot/qa-art-polish/`。该专项要求用户目录位于项目 `.godot/qa-*` 下：Windows 设置隔离 `APPDATA`，Linux 设置隔离 `XDG_DATA_HOME`，不可使用真实玩家目录。素材重建与三项图像回归见 [视觉打磨源稿](../art-src/chapter-polish/README.md)。
 
 ## 运行
 
@@ -33,7 +35,7 @@ node godot/tools/verify-content.cjs            # 不依赖引擎的内容校验
 
 游戏采用独立 1280×720 的 16:9 渲染画布，桌面默认窗口为 1664×960，其他窗口大小等比适配。右侧为地点、角色、背包、手记、存档与选择项，底部固定为探索操作或对白；长对白在底部滚动，触屏摇杆只在外围控制区活动。对话、选项、菜单开关不改变地图镜头与渲染尺寸。日期与雾搜倒计时保留在游戏区，背包与调查资料使用独立页面。
 
-在标题选择「线性章节试玩」进入新路线。日期由剧情与物件触发，分头行动时切换操控人物。第三章章末可进入双子间章《隔窗两声》，读完后在章末选择第四章《门外的人》。旧校章依次操控澪、苍真和纱夜，工单排序、试音和证词核对均可中途存档。线性试玩进度自动保存至独立的 `user://linear-preview.json`。原版的多槽存档、结局收藏及跨设备备份使用独立存储。
+标题的「开始旅程／继续旅程」直接进入新路线；「章节与存档」可查看队伍和重新开始。标题也提供游玩说明、声音和静稳模式设置。日期由剧情与物件触发，分头行动时切换操控人物。第三章章末可进入双子间章《隔窗两声》，读完后在章末选择第四章《门外的人》。旧校章依次操控澪、苍真和纱夜，工单排序、试音和证词核对均可中途存档。章节进度自动保存至独立的 `user://linear-preview.json`。原版的多槽存档、人物资料、结局收藏及跨设备备份归入「原版故事」，使用独立存储。
 
 ## Web 导出
 
@@ -72,7 +74,7 @@ pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 
 旧网页和 WebView 版的存档使用不同的格式。
 
-移动进度会定期保存。进入后台时立即记录最后站稳的位置，重新打开后从这里续玩。每个存档文件保留上一份有效快照，主文件无法读取时会尝试恢复。
+移动进度会定期保存。进入后台时立即记录最后站稳的位置，重新打开后从这里续玩。每个存档文件保留上一份有效快照，主文件无法读取时会尝试恢复。写入失败时，侧栏持续显示未保存警告与「重试存档」按钮；运行中的进度保留并定期重试。返回标题时若仍写入失败，会先要求选择重试、回到游戏或明确放弃未保存进度，不会悄悄退回旧档。
 
 ## 场景和剧情
 
@@ -83,7 +85,13 @@ pwsh godot/tools/godot.ps1 export -Preset "Android ARM64 Release"
 
 默认检出的内容可以直接导入 Godot。场景、素材和规则由本项目维护，Web 构建沿用同一套内容。家具、屋檐、植被和角色以独立层绘制，剧情判定与格子碰撞在 Godot 内执行。
 
-原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。夕阳教室配乐、列车运行声、进隧道音效和普通结局报幕短曲由 `node tools/generate-scene-audio.cjs` 生成，场景与混音由 `scripts/score.gd` 控制。中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
+原版与章节的移动碰撞统一由 `rules.is_open()` 校验。项目使用 `physics/2d/physics_engine="Dummy"`，TileMapLayer 负责绘制，地图实体和日期障碍由网格规则处理。这也避开了当前单线程 Web 模板中空物理任务组持续保留的问题。相关最小对照、完整流程和正常速度演出结果见 [QA](../docs/QA.md)。
+
+原有合成配乐可用 `node tools/generate-audio.cjs` 重新生成。夕阳教室配乐、列车运行声、进隧道音效、普通结局报幕短曲、路过车辆、敲窗、旧校双短音与长音、林地脚步及东岸水声由 `node tools/generate-scene-audio.cjs` 生成，场景与混音由 `scripts/score.gd` 控制。
+
+在 `godot/` 下运行 `node tools/generate-core-sfx.cjs` 可重建雨声、心跳、门锁、划火柴、翻纸、取得道具、电子干扰、石路脚步、木地板脚步和列车汽笛。合成器从固定种子、振荡器和滤波器生成 PCM。命令末尾可指定一个输出目录，用于和 `content/` 内的 WAV 逐字节比对。
+
+中文界面使用基于 Noto Sans SC 的 Kiriakari UI 子集，许可证随字体保存在 `content/NotoSansSC-OFL.txt`。增改文案后，用已安装 FontTools 的 Python 运行 `python tools/subset-font.py <NotoSansSC[wght].ttf 路径>` 更新内置字库。脚本会校验项目文本所用字形。
 
 ## 音乐署名
 

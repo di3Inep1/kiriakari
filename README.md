@@ -4,9 +4,9 @@
 
 [在线试玩](https://di3inep1.github.io/kiriakari/) · [GitHub 仓库](https://github.com/di3Inep1/kiriakari)
 
-一封迟到七年的信，将澪带回被洪水吞没的小镇。这里永远停在灯见祭的前夜，姐姐栞的身影藏在钟声里。
+五名同学乘末班车去往雾灯町。面对突然变化的雨夜和旧镇，他们用照片、录影与随身物件寻找归路。
 
-游戏由 [Godot 项目](godot/)统一维护，支持 Web、Windows 和 Android。在标题选择「线性章节试玩」，可从序章教室玩到第四章《门外的人》。已有第三章存档可以读完双子间章《隔窗两声》，接着去旧校。试玩与原版完整故事分开存档。
+游戏由 [Godot 项目](godot/)统一维护，支持 Web、Windows 和 Android。标题的「开始旅程」直接进入新版序章，可玩到第四章《门外的人》；有进度时选择「继续旅程」。已有第三章存档可以读完双子间章《隔窗两声》，接着去旧校。「章节与存档」用于查看进度或重新开始。原版完整故事、人物资料与结局收藏位于独立的「原版故事」入口，两条路线分别保存。
 
 ## 游玩
 
@@ -19,5 +19,6 @@
 
 - [Godot 运行、操作与导出](godot/README.md)
 - [开发和智能体交接](docs/DEVELOPMENT.md)
+- [当前目标：前四章打磨](docs/CHAPTER-1-4-POLISH.md)
 - [Web 和原生版发布流程](docs/RELEASE.md)
 - [项目总览](docs/COCOON-PROJECT-SUMMARY.md)和[现行故事总纲](docs/LINEAR-STORY-OUTLINE.md)包含剧透。
