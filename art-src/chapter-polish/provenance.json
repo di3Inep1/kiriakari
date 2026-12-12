@@ -1,0 +1,53 @@
+{
+  "paving": {
+    "archived_source": "codex-candidates/paving-flat.png",
+    "status": "withdrawn_by_user",
+    "provider": "openai-codex",
+    "requested_model": "gpt-image-2-high",
+    "returned_model": "gpt-image-2-medium",
+    "reported_quality": "low",
+    "reported_size": "1254x1254",
+    "gallery_id": "cli76f79071c2564e51-0-0",
+    "references_used": 0,
+    "prompt": "paving-flat-prompt.txt",
+    "previous_runtime_output": "../../godot/content/village-lower-cobbles-64.png",
+    "notes": "Withdrawn at the user's request. The original runtime PNG was restored and paving was removed from the active bake. Generation metadata is retained as history."
+  },
+  "workshop_window": {
+    "accepted_source": "codex-candidates/workshop-night.png",
+    "status": "retained",
+    "provider": "openai-codex",
+    "requested_model": "gpt-image-2-medium",
+    "returned_model": "gpt-image-2-medium",
+    "reported_quality": null,
+    "reported_size": "1254x1254",
+    "export_size": [1672, 941],
+    "gallery_id": "cli2e069d976f094c1b-0-0",
+    "references_used": 2,
+    "prompt": "workshop-night-prompt.txt",
+    "mask": "workshop-night-mask.png",
+    "composite_guard": "workshop-composite-guard.png",
+    "merge_changed_share": 0.11,
+    "runtime_output": "../../godot/content/cg-nagi-saya-mio-lantern-workshop.png",
+    "notes": "ImageGen merged the masked edit into the original full-size CG. The local bake applies an additional cast-protection area."
+  },
+  "broadcast_cabinet": {
+    "accepted_source": "broadcast-cabinet-master.png",
+    "status": "retained",
+    "provider": "built-in ImageGen",
+    "generation_id": "call_F4HJsjdYABlkZsvVbLPKSov6",
+    "edit_input": "broadcast-edit-input.png",
+    "map_reference": "broadcast-map-reference.png",
+    "prompt": "broadcast-cabinet-prompt.txt",
+    "export_size": [1672, 941],
+    "runtime_output": "../../godot/content/cg-broadcast-seal.png",
+    "notes": "CG furniture follows the retained cabinet console and wooden chair on the map. Runtime is copied verbatim from this accepted master. Earlier pencil-only edit remains as the exact editing input."
+  },
+  "earlier_candidates": {
+    "provider": "APIKEY.FUN",
+    "requested_model": "gpt-image-2.6-flare",
+    "paving-master.png": "Rejected: retained granular raised-cobble texture.",
+    "paving-flat-master.png": "Superseded by the Codex-auth paving source.",
+    "../school-campus/broadcast-furniture-master.png": "Withdrawn at the user's request. Original furniture restored; generated runtime atlas and active packing step removed. Source, prompt and blueprint retained only as history."
+  }
+}

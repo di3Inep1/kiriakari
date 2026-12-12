@@ -36,7 +36,7 @@ def main():
         for index in range(6 * FPS):
             t = index / FPS
             if t < 1.9:
-                image = frame(desk, .75 - .035 * t, (.49, .60))
+                image = frame(desk, .52 - .025 * t, (.72, .50))
             elif t < 3.65:
                 image = frame(boards, .34, (.90, .51 + .04 * (t - 1.9)))
             else:
