@@ -12,7 +12,7 @@ const CLASSROOM := "school-classroom"
 const INFIRMARY := "school-infirmary"
 const Campus := preload("res://scripts/school_campus.gd")
 const LABELS := {
-	"archive-index": "北墙 · 南巷当夜的登记", "chronology": "值日生的留言", "go-tower-trail": "侧门边的移交牌",
+	"archive-index": "北墙 · 值日登记夹", "chronology": "值日生的留言", "go-tower-trail": "侧门边的移交牌",
 	"cls-shiori-desk": "靠窗旧桌 · 左边的铅槽", "cls-mio-desk": "靠门旧桌 · 右边的笔圈", "cls-blackboard": "黑板角的值日表",
 	"inf-records": "校医的体检登记簿", "inf-medcab": "药柜的借用卡", "cor-speaker": "挂钟下的走廊喇叭",
 	"cor-window": "映着树影的窗", "brd-tapes": "两盒试音带", "brd-console": "广播总控台",
@@ -220,7 +220,10 @@ static func interact(game: Node, action: String) -> bool:
 			if step == "ch4_test": Inquiry.console(game)
 			elif step == "ch4_return": find_glasses(game)
 		"ch4-go-tower-trail":
-			if step == "ch4_report": Inquiry.report(game)
+			if step == "ch4_report":
+				if rules.flag("linearCh4TapeRuledOut") and rules.flag("linearCh4LiveRuledOut"):
+					finish(game)
+				else: Inquiry.report(game)
 			else: game.note("一块翻过去的小木牌挡在侧门前。露出的一角印着钟楼的图样。")
 		"linear-soma", "linear-saya", "linear-mio": companion(game, action)
 		_:
@@ -230,8 +233,18 @@ static func interact(game: Node, action: String) -> bool:
 				if step != "ch4_records":
 					game.note(record[2])
 					return true
+				var seen: bool = rules.flag(record[0])
 				remember(game, record[0])
-				game.talk([["", record[2]], record[3]])
+				var lines: Array = [["", record[2]], record[3]]
+				var desks_ready := key in ["cls-shiori-desk", "cls-mio-desk"] and rules.flag("linearCh4Medical") \
+					and rules.flag("linearCh4WindowDesk") and rules.flag("linearCh4AisleDesk") and not rules.flag("linearCh4Matched")
+				if desks_ready:
+					if seen:
+						Inquiry.ledger(game, "", true)
+						return true
+					lines.append(["纱夜","体检簿上那两行我抄下来了。就在这儿对一下？",
+						[["核对抄下的登记", func(): Inquiry.ledger(game, "", true)], ["先记住桌号", game.hud.close]]])
+				game.talk(lines)
 			else: game.hud.show_notice(rules.objective())
 	return true
 
@@ -273,7 +286,7 @@ static func to_fifteenth(game: Node) -> void:
 	shift(game, "ch4_seal", "0715", HALL, Vector2i(18,3), func():
 		game.talk([["","纸角的裂边在灯下合拢。纱夜来不及缩手，指腹上沾了一点还没干的朱砂。"],
 			["苍真","十五日验收。木板刚钉上，钉头还亮着。我的笔记上，十二日这间屋还在试音。"],
-			["纱夜","把三次看到的都摊开。我们得知道哪一天能进去。"]]), "七月十五日　门外")
+			["纱夜","把两张旧记录也拿出来，跟刚才看到的断线放一块儿。我们得知道哪一天能进去。"]]), "七月十五日　门外")
 
 static func to_twelfth(game: Node) -> void:
 	game.talk([["苍真","井沿的缺口没换，南巷也还是那条南巷。换一天，人站的地方却可能被封死。"],
@@ -284,22 +297,23 @@ static func to_twelfth(game: Node) -> void:
 				["纱夜","我能看见你。别光说一二三，说句只有咱们这会儿才知道的话。"]]), "七月十二日　苍真"),
 		func(_i: int): game.hud.show_dialogue_still(DEDUCTION), true)
 
-static func corridor_film(game: Node, picture: TextureRect) -> void:
+static func corridor_film(game: Node, picture: TextureRect, on_signal := Callable()) -> void:
 	var video := VideoStreamPlayer.new()
 	video.name = "SchoolDoorFilm"
 	video.stream = ECHO_FILM
 	video.hide()
 	picture.add_child(video)
-	var caption: Label = game.hud.text_label("带轮已经停住。", 16, Color.WHITE)
+	var touch_mode: bool = not game.hud.desktop_mode
+	var caption: Label = game.hud.text_label("带轮已经停住。", GameHUD.TOUCH_FONT_SIZE if touch_mode else 16, Color.WHITE)
 	caption.name = "SchoolFilmCaption"
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.add_theme_stylebox_override("normal", GameHUD.skin(Color("#121b24dd"), Color.TRANSPARENT, 3, 4))
 	picture.add_child(caption)
 	caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	caption.offset_left = -119
-	caption.offset_right = 119
-	caption.offset_top = -38
+	caption.offset_left = -155 if touch_mode else -119
+	caption.offset_right = 155 if touch_mode else 119
+	caption.offset_top = -48 if touch_mode else -38
 	caption.offset_bottom = -10
 	video.play()
 	var rang := false
@@ -308,7 +322,10 @@ static func corridor_film(game: Node, picture: TextureRect) -> void:
 		if video.stream_position >= 3.65:
 			caption.text = "断线的喇叭响了两声。"
 			if not rang:
-				game.score.play_sfx("school_double")
+				if on_signal.is_valid():
+					on_signal.call()
+				else:
+					game.score.play_sfx("school_double")
 				rang = true
 		elif video.stream_position >= 1.9: caption.text = "木板挡住门缝。"
 		await game.get_tree().process_frame
@@ -318,6 +335,12 @@ static func corridor_film(game: Node, picture: TextureRect) -> void:
 
 static func witness(game: Node) -> void:
 	var phrase: String = Inquiry.phrase(game)
+	var signal_state := {"played": false}
+	var ring_once := func() -> void:
+		if signal_state.played:
+			return
+		signal_state.played = true
+		game.score.play_sfx("school_double")
 	game.talk([["","纱夜的鞋尖始终压在门槛外沿。她眨了一下眼，门里的人和光一起不见了。"],
 		["纱夜","苍真？我手还在这儿。你碰一下。","worried"],
 		["", "头顶两声短响。喇叭里传出的，正是他刚才那句「" + phrase + "」"],
@@ -325,10 +348,13 @@ static func witness(game: Node) -> void:
 		["纱夜","等等。我问他一句新的。"]],
 		func(): remember(game,"linearCh4SilenceSeen"), func(i: int):
 			var picture: TextureRect = game.hud.show_dialogue_still(SPEAKER)
-			if i == 0 and not game.instant_cinematics(): corridor_film(game, picture)
-			if i == 2: game.score.play_sfx("school_double"), true)
+			if i == 0 and not game.instant_cinematics(): corridor_film(game, picture, ring_once)
+			if i == 2: ring_once.call(), true)
 
 static func find_glasses(game: Node) -> void:
+	if game.rules.flag("linearCh4Glasses"):
+		game.note("镜架仍在台脚。纱夜已经拍下手记，蓝色复写页夹在地图里。先和澪一起退回门外。")
+		return
 	game.talk([["","两截细镜腿压在台脚。一页格纸被台灯烤得卷了边，最后一行字一直写到纸外。"],
 		["纱夜","他折地图的时候总把这一角多折一下。你看，这页也一样。"],
 		["","「有人若认得哪一天的门能开，根本用不着一把钥匙。听见我的话，也先问第二句。」"],
@@ -338,8 +364,9 @@ static func find_glasses(game: Node) -> void:
 
 static func finish(game: Node) -> void:
 	game.talk([["","纱夜用指尖把木牌翻过来。背面写着：十六日避难登记，原册移交钟楼值守。"],
+		["","她把钟楼圈在地图上，又沿着回南巷的路描了一遍。葵的名字还压在指尖底下。"],
 		["纱夜","刚才我问他话，心里其实想好了。他要是嫌我烦，我就信他还在那头。"],
-		["澪","你还可以再问。等找到他。"],
+		["澪","留着那句话。我们去找他，也接着找陆和葵。"],
 		["纱夜","嗯。我来拿地图。你照前面。"]], func():
 			game.linear_preview.advance("ch4_complete")
 			game.changed()
@@ -350,12 +377,15 @@ static func end_card(game: Node) -> void:
 	hud.panel("第四章 · 完", false, false)
 	hud.on_back = game.show_home
 	hud.paragraph("门外的人", GameHUD.GOLD)
-	hud.paragraph("纱夜把地图折回苍真的折痕。书库侧门的另一头，通往钟楼。")
+	hud.paragraph("纱夜把地图折回苍真的折痕。移交牌留下了钟楼的线索，找人的名单上又多了一个名字。")
+	hud.paragraph("序章至第四章的故事到此结束。后续章节尚未开放。")
 	hud.option("回看手记", game.show_journal).grab_focus()
 	hud.option("重玩第四章", func():
 		hud.panel("重玩第四章", false, false)
 		hud.on_back = func(): end_card(game)
 		hud.paragraph("从南巷重新开始第四章。本章的试音、勘查和手记会重新记录。")
 		hud.option("开始重玩", func(): start(game, true))
-		hud.option("返回章末", hud.on_back))
+		hud.option("返回章末", hud.on_back)
+		hud.size_menu_for_touch())
 	hud.option("返回标题", game.show_home)
+	hud.size_menu_for_touch()

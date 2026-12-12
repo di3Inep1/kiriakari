@@ -50,6 +50,7 @@ static func comparison(hud: GameHUD, labels: Array[Label], after: Callable) -> v
 				return
 			explain.call(2 if Rect2(0.44,0.74,0.15,0.23).has_point(uv) else (1 if uv.x > 0.45 and uv.x < 0.55 else 0))
 			picture.accept_event())
+	hud.size_menu_for_touch()
 
 static func journal(game: Node) -> void:
 	var hud: GameHUD = game.hud
@@ -142,6 +143,7 @@ static func journal(game: Node) -> void:
 			func(): preload("res://scripts/linear_chapter3.gd").inspect_art(game, "调查 · 落石下的遗物", "ch3-ribbon-phone.png", "历史观察记录 · 遗物仍在石缝深处。", game.show_journal, true))
 	if rules.state.linear_step not in ["ch3_complete", "ch4_complete"]:
 		hud.option("设置与存档", game.show_pause)
+	hud.size_menu_for_touch()
 
 static func school_journal(game: Node) -> void:
 	var rules: StoryRules = game.rules
@@ -199,13 +201,15 @@ static func entry(game: Node, title: String, source: String, fact: String, art: 
 				review.call()
 				return
 			if recorded_rain:
-				DVViewer.playback(game, title, art, "", Callable(), "暂停 · 街南的井", game.show_journal, source + "\n" + fact)
+				DVViewer.playback(game, title, art, "", Callable(), "暂停 · 街南的井",
+					game.show_journal, "返回手记", source + "　" + fact)
 				return
 			hud.panel(title, false, false)
 			hud.on_back = game.show_journal
 			hud.illustration(art, clampf(hud.root.size.y * 0.50, 140.0, 400.0))
 			hud.paragraph(source + "\n" + fact)
-			hud.option("返回手记", game.show_journal, false, hud.footer), false, row)
+			hud.option("返回手记", game.show_journal, false, hud.footer)
+			hud.size_menu_for_touch(), false, row)
 		replay.tooltip_text = "回看 · " + title
 		replay.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		replay.autowrap_mode = TextServer.AUTOWRAP_OFF

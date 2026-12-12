@@ -70,6 +70,11 @@ jobs:
           XDG_DATA_HOME="$RUNNER_TEMP/linear-legacy-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_preview.gd -- --legacy
           XDG_DATA_HOME="$RUNNER_TEMP/linear-dock-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_dock.gd
           XDG_DATA_HOME="$RUNNER_TEMP/linear-school-user" ~/godot-bin/godot --headless --path godot --script res://tests/linear_school.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/chapter-entry-user" ~/godot-bin/godot --headless --path godot --script res://tests/chapter_entry.gd
+          XDG_DATA_HOME="$RUNNER_TEMP/chapter-entry-touch-user" ~/godot-bin/godot --headless --path godot --script res://tests/chapter_entry.gd -- --touch
+          XDG_DATA_HOME="$RUNNER_TEMP/chapter-polish-user" ~/godot-bin/godot --headless --path godot --script res://tests/chapter_polish.gd
+          XDG_DATA_HOME="$GITHUB_WORKSPACE/godot/.godot/qa-framing" ~/godot-bin/godot --headless --path godot --script res://tests/map_framing.gd
+          XDG_DATA_HOME="$GITHUB_WORKSPACE/godot/.godot/qa-framing-touch" ~/godot-bin/godot --headless --path godot --script res://tests/map_framing.gd -- --touch
 
   build-apk:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_packages }}

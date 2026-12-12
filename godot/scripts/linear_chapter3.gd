@@ -250,7 +250,7 @@ static func interact(game: Node, action: String) -> bool:
 				"ch3_find_aoi": game.note("暗檐下有一角黄色的发带。澪放低灯，看见墙边蜷着一个人。")
 				"ch3_reunited": south_lane(game)
 				"ch3_ascent": game.talk([companion_line(rules, "linear-soma")])
-				"ch3_shop": game.note("葵停在石墙外。先去东南小铺看看存根的另一半。")
+				"ch3_shop": game.note("葵停在石墙外。街口没有人应声，井边还有水响。东南小铺也亮着灯，能拿存根去问问。")
 				"ch3_search": search_rubble(game)
 				_: game.note("这里是街南西侧的旧巷口。")
 		"ch3-ema":
@@ -363,7 +363,7 @@ static func festival_well(game: Node) -> void:
 		["葵","怎么有股味道……澪，把灯往这边挪一点。"],
 		["", "井沿那道缺口还在。水已经涨过，石壁留了一道湿线。随着水面一晃，井里翻上来一股腐败的气味。"],
 		["", "葵把手机手电贴近石沿。下面卡着一截深色袖口，腕上还绕着一圈窄带。两束光扫过去，那只手始终没有动。脸藏在井壁的阴影里。"],
-		["葵","……陆？是你就抓一下绳子，好不好？", "worried"],
+		["葵","……陆？听得见就动一下，好不好？", "worried"],
 		["", "她跪下来，又叫了两声。只有水轻轻拍着石头。澪拉住她的手肘，纱夜朝灯铺那头喊人。"],
 		["苍真","葵，手给我。够不着。有人来了，给他们让个位置。"],
 		["凪婆婆","我守着井口。阿吉！把长绳带来，再去渡口叫人！"],
@@ -572,7 +572,7 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 				"shrine-hall", "village-shrine":
 					match actor:
 						"linear-soma": return ["苍真", "林子里也没留下脚印。别停留了，拿着东南小铺的存根马上下山。", "worried"]
-						"linear-mio": return ["澪", "存根千万收好。下去以后直接进东南小铺，不要在街上乱走。"]
+						"linear-mio": return ["澪", "存根收好。回签上写着街南石井，我们下去找人，沿路再喊喊陆。"]
 						_: return ["纱夜", "我老记着录像最后那句「别分开」……我们挨紧一点下台阶。", "worried"]
 				"village-upper":
 					match actor:
@@ -587,8 +587,8 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 				"town":
 					match actor:
 						"linear-soma": return ["苍真", "前面南排东边那间就是东南小铺，里头亮着灯，去问问收灯的去向。"]
-						"linear-mio": return ["澪", "先别去南巷那边。她说「不要再往里走」，我们先把铺里的存根对清楚。"]
-						_: return ["纱夜", "店里头终于又看到亮灯的人家了……可是怎么一到街南我心就发紧。", "worried"]
+						"linear-mio": return ["澪", "井沿那道缺口就在前面。我把灯带过去，葵，你别探得太深。"]
+						_: return ["纱夜", "婆婆的铺门开着。可以去问她陆回去过没有……也许只是我们走岔了。", "worried"]
 				_:
 					var has_mark := rules.flag("linearCh3PaperMark")
 					var has_pins := rules.flag("linearCh3Pinholes")
@@ -617,14 +617,18 @@ static func companion_line(rules: StoryRules, actor: String) -> Array:
 						_: return ["纱夜", "怎么偏偏又是南巷……我们三个站在街面上陪着你，看一眼就走。", "worried"]
 				"town":
 					match actor:
-						"linear-soma": return ["苍真", "刚才拍的现世照片还在吧？站到石井南边那处街面上，看看祭后巷口是什么样。", "worried"]
-						"linear-mio": return ["澪", "巷口那块大石头好像不见了……别往前凑，就站在街上用手机对比。", "worried"]
-						_: return ["纱夜", "风突然凉了下来。葵，你答应过不进去的，就在这儿看看好不好？", "worried"]
+						"linear-soma": return ["苍真", "收灯的人要从井边过。先在那儿问问，别往巷子里找。", "worried"]
+						"linear-mio": return ["澪", "井沿有动静……葵，手机的手电还能开吗？我这盏灯照不深。", "worried"]
+						_: return ["纱夜", "我朝婆婆的铺门再喊一声。你们留心井边，我跟得上。", "worried"]
 				_:
 					match actor:
-						"linear-soma": return ["苍真", "存根已经查清在街南西巷了，先回下街再说，别再往山上绕。"]
-						"linear-mio": return ["澪", "交接联的去处就在街南，大家赶紧下山，就在南巷外头看一眼。"]
-						_: return ["纱夜", "别再往上跑啦，我们得快点回街上看清南巷那头怎么回事。", "worried"]
+						"linear-soma": return ["苍真", "收灯地点已经查清了。回下街，先去井边找还没散的人。"]
+						"linear-mio": return ["澪", "先沿台阶下去吧。我想再照照那口井，刚才经过时太暗了。"]
+						_: return ["纱夜", "婆婆的铺门还开着。我们下去问问，别再错过人了。", "worried"]
+		"ch3_find_aoi":
+			match actor:
+				"linear-soma": return ["苍真", "她拿走了十五号的存根。沿街找，看见她就叫我们。别往巷子里面钻。", "worried"]
+				_: return ["纱夜", "葵！……她刚才就在我旁边。澪，我们一起沿街找，婆婆会守着井。", "worried"]
 		"ch3_reunited":
 			match actor:
 				"linear-mio": return ["澪","手给我。就站在这儿照，我能看见你手机上的墙角。"]
@@ -683,7 +687,8 @@ static func confirm_date(game: Node) -> void:
 		game.hud.paragraph("灯见祭　河灯交还", GameHUD.GOLD)
 		game.hud.paragraph("七月十六日　收讫")
 		game.hud.paragraph("街南石井　　存根留殿\n签收处只留下半个湿印。")
-		game.hud.option("继续", func(): game.hud.close(); confirm_date_dialogue(game)).grab_focus())
+		game.hud.option("继续", func(): game.hud.close(); confirm_date_dialogue(game)).grab_focus()
+		game.hud.size_menu_for_touch())
 
 static func confirm_date_dialogue(game: Node) -> void:
 	game.talk([
@@ -727,6 +732,7 @@ static func phone_record(game: Node) -> void:
 				game.rules.state.flags.linearCh3WarningRecorded = true
 				game.linear_preview.advance("ch3_share")
 				game.changed(game.rules.objective()))), false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
 static func phone_frame(game: Node, label: String, replay: bool, video: VideoStreamPlayer = null) -> Label:
 	var hud: GameHUD = game.hud
@@ -849,6 +855,7 @@ static func phone_sequence(game: Node, playback: bool, after: Callable, replay :
 	var next := hud.option(return_caption if replay else "继续", func():
 		hud.close()
 		after.call(), true, hud.footer)
+	hud.size_menu_for_touch()
 	if video:
 		replay_btn.pressed.connect(func():
 			if not game.in_cutscene:
@@ -880,6 +887,7 @@ static func warning_review(game: Node, after: Callable, replay := false, return_
 	hud.option(return_caption if replay else "继续", func():
 		hud.close()
 		after.call(), false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
 static func share(game: Node) -> void:
 	game.talk([
@@ -1061,6 +1069,7 @@ static func compare_lane(game: Node, after: Callable, replay := false, present :
 	if is_instance_valid(view):
 		hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer)
 	swap.grab_focus()
+	hud.size_menu_for_touch()
 
 static func inspect_art(game: Node, title: String, name: String, description: String, after: Callable, replay := false, return_caption := "返回手记") -> void:
 	var hud: GameHUD = game.hud
@@ -1071,6 +1080,7 @@ static func inspect_art(game: Node, title: String, name: String, description: St
 	if is_instance_valid(view):
 		hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer)
 	hud.option(return_caption if replay else "继续", func(): hud.close(); after.call(), false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
 static func review_ema(game: Node, aged := false) -> void:
 	var hud: GameHUD = game.hud
@@ -1081,6 +1091,7 @@ static func review_ema(game: Node, aged := false) -> void:
 	hud.paragraph("现世 · 墨迹褪色。" if aged else fresh)
 	hud.option("查看新札" if aged else "对照旧札", func(): review_ema(game, not aged), false, hud.footer)
 	hud.option("返回手记", game.show_journal, false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
 static func end_card(game: Node) -> void:
 	var hud: GameHUD = game.hud
@@ -1111,5 +1122,7 @@ static func end_card(game: Node) -> void:
 						game.rules.state.flags.erase(key)
 				game.rules.state.erase("ch3_lamp_order")
 				start(game))
-			hud.option("返回章末", hud.on_back))
+			hud.option("返回章末", hud.on_back)
+			hud.size_menu_for_touch())
 	hud.option("返回标题", game.show_home)
+	hud.size_menu_for_touch()

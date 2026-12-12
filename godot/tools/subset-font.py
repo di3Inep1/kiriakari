@@ -16,6 +16,9 @@ def main():
     source_paths += sorted((project / "scripts").glob("*.gd"))
     sample = "".join(path.read_text(encoding="utf-8") for path in source_paths)
     characters = {ord(c) for c in sample if c.isprintable() or c == "\u3000"} | set(range(32, 127))
+    # Engine-supplied license text contains accented author names and copyright
+    # symbols. Those strings are available at runtime rather than in scripts.
+    characters |= {code for code in range(0xA0, 0x100) if chr(code).isprintable()}
 
     with TTFont(args.source, recalcTimestamp=False) as original:
         missing = characters - original.getBestCmap().keys()

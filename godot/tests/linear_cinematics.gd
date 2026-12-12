@@ -87,7 +87,7 @@ func saved_state() -> Dictionary:
 
 func resume_preview() -> bool:
 	game.show_home()
-	return press("线性章节试玩") and press("继续试玩")
+	return press("章节与存档") and press("继续试玩")
 
 func closeup_visible() -> bool:
 	return not game.hud.overlay.find_children("InvestigationCloseup", "TextureRect", true, false).is_empty()
@@ -816,7 +816,7 @@ func chapter_end() -> void:
 		"The chapter uses a real blackout beat followed by an overlay fade")
 	if not await wait_for(func(): return is_equal_approx(game.hud.overlay.modulate.a, 1.0), "The chapter end card finishes fading in"):
 		return
-	if not press("返回标题") or not press("线性章节试玩") or not press("继续试玩"):
+	if not press("返回标题") or not press("章节与存档") or not press("继续试玩"):
 		return
 	await process_frame
 	require(rules.state.linear_step == "complete" and rules.flag("linearPendantFound") and game.hud.panel_open
@@ -1156,6 +1156,165 @@ func window_interlude() -> void:
 	if not await drain_dialogue() or not await wait_for(func(): return button("回看手记") != null, "The interlude returns to its own end card"):
 		return
 
+func reading_touch(at: Vector2, down: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = 3
+	event.position = at
+	event.pressed = down
+	Input.parse_input_event(event.xformed_by(root.get_final_transform()))
+	Input.flush_buffered_events()
+
+func tap_reading(at: Vector2) -> void:
+	reading_touch(at, true)
+	reading_touch(at, false)
+	await process_frame
+	await process_frame
+
+func mobile_reading() -> void:
+	root.size = Vector2i(844, 390)
+	await process_frame
+	await process_frame
+	require(root.size == Vector2i(844, 390), "Mobile reading runs in an actual 844x390 window")
+	game.hud.set_desktop_mode(false)
+	var scale: Vector2 = root.get_final_transform().get_scale()
+	print("Mobile reading logical viewport ", game.hud.root.size, ", window scale ", scale)
+	for calm: bool in [false, true]:
+		game.set_reduced_motion(calm)
+		fixture("search_riku", "village-upper", "0716", {"lampFound":true, "lantern":true})
+		var counts := {"dialogue":0, "cg":0, "choice":0}
+		var suffix := " in reduced motion" if calm else " at normal speed"
+		var inspect_at: Vector2 = game.hud.inspect.get_global_rect().get_center()
+		var stick_at: Vector2 = game.hud.stick.get_global_rect().get_center() + Vector2(39, 0)
+		reading_touch(stick_at, true)
+		game.talk([["纱夜", ("雾渐渐散了，车窗外的山影一点一点亮起来。\n").repeat(8)],
+			["澪", "先沿着街找。"]], func(): counts.dialogue += 1)
+		reading_touch(stick_at, false)
+		await process_frame
+		await process_frame
+		var next := button("继续")
+		var next_at := next.get_global_rect().get_center()
+		var scroll: ScrollContainer = game.hud.dialog_scroll
+		var paragraph: Label = game.hud.body.get_child(0)
+		require(game.hud.stick.direction == Vector2i.ZERO and game.hud.pressed.is_empty(),
+			"Opening dialogue clears held movement and touch actions" + suffix)
+		require(next.size.y * scale.y >= 44.0 and next.get_theme_font_size("font_size") == 22
+			and game.hud.footer.get_global_rect().encloses(next.get_global_rect()),
+			"Dialogue Continue is fully visible with a 44px touch target and 22px logical font" + suffix)
+		require(paragraph.get_theme_font_size("font_size") == 22 and scroll.size.y >= 56.0
+			and game.hud.dialog_card.get_rect().is_equal_approx(game.hud.dock_rect)
+			and not game.hud.scene_rect.intersects(game.hud.dialog_card.get_rect()),
+			"Large dialogue text scrolls within the bottom dock without covering the scene" + suffix)
+		for label: Label in game.hud.dialog_card.find_children("*", "Label", true, false):
+			if label.text == "纱夜":
+				require(label.get_theme_font_size("font_size") == 20, "The mobile speaker name uses 20px logical type" + suffix)
+		require(not next.get_global_rect().intersects(game.hud.inspect.get_global_rect()),
+			"Continue keeps clear of the exploration action target" + suffix)
+		await tap_reading(inspect_at)
+		require(game.dialogue_at == 0 and scroll.scroll_vertical == 0,
+			"Tapping the exploration action position cannot advance reading" + suffix)
+		if not calm:
+			require(game.hud.typing, "Normal-speed mobile dialogue retains gradual text reveal")
+			await tap_reading(next_at)
+			require(not game.hud.typing and game.dialogue_at == 0 and scroll.scroll_vertical == 0,
+				"The first mobile tap finishes typing without skipping unread text")
+		await capture_investigation("mobile-dialogue" + ("-calm" if calm else "-normal"))
+		var drag_start := scroll.get_global_rect().get_center()
+		reading_touch(drag_start, true)
+		var drag := InputEventScreenDrag.new()
+		drag.index = 3
+		drag.position = drag_start + Vector2(0, -32)
+		drag.relative = Vector2(0, -32)
+		Input.parse_input_event(drag.xformed_by(root.get_final_transform()))
+		Input.flush_buffered_events()
+		reading_touch(drag.position, false)
+		await process_frame
+		require(game.dialogue_at == 0 and counts.dialogue == 0, "Dragging a long dialogue cannot advance it" + suffix)
+		scroll.scroll_vertical = 0
+		await tap_reading(next_at)
+		require(game.dialogue_at == 0 and scroll.scroll_vertical > 0,
+			"A mobile Continue tap scrolls unread text before the next line" + suffix)
+		for page in range(24):
+			if game.dialogue_at != 0:
+				break
+			await tap_reading(next_at)
+		require(game.hud.dialog and game.dialogue_at == 1 and counts.dialogue == 0,
+			"All long-dialogue pages lead to exactly the next line" + suffix)
+		game.hud.finish_typing()
+		await tap_reading(button("继续").get_global_rect().get_center())
+		await tap_reading(next_at)
+		await tap_reading(next_at)
+		require(not game.hud.panel_open and counts.dialogue == 1,
+			"Repeated taps at the old Continue position cannot reopen the conversation" + suffix)
+		var cg: Array = game.CG.corridorSpeaker
+		game.hud.show_closeup(load("res://content/" + cg[1] + ".png"), func():
+			counts.cg += 1
+			game.hud.close(), cg[0], cg[2])
+		await process_frame
+		await process_frame
+		next = button("继续")
+		require(next.size.y * scale.y >= 44.0
+			and game.hud.closeup_controls.get_global_rect().encloses(next.get_global_rect())
+			and not game.hud.closeup_picture.get_global_rect().intersects(next.get_global_rect()),
+			"Grid CG Continue fits the dock with a 44px touch target" + suffix)
+		for label: Label in game.hud.closeup_controls.find_children("*", "Label", true, false):
+			require(game.hud.closeup_controls.get_global_rect().encloses(label.get_global_rect()),
+				"The mobile CG caption stays inside its reading dock" + suffix)
+		await capture_investigation("mobile-cg" + ("-calm" if calm else "-normal"))
+		await tap_reading(next.get_global_rect().get_center())
+		require(counts.cg == 1 and not game.hud.panel_open, "A touch dismisses the grid CG once" + suffix)
+		game.hud.show_closeup(GameHUD.DEPARTURE_NEWS, func():
+			counts.cg += 1
+			game.hud.close(), "", "", false)
+		await process_frame
+		await process_frame
+		next = button("继续")
+		var fullscreen_picture: TextureRect = game.hud.overlay.find_child("InvestigationCloseup", true, false)
+		require(next.size.y * scale.y >= 44.0
+			and next.get_parent().get_global_rect().encloses(next.get_global_rect())
+			and game.hud.root.get_global_rect().encloses(next.get_global_rect())
+			and not fullscreen_picture.get_global_rect().intersects(next.get_global_rect()),
+			"Fullscreen CG reserves a visible 44px control row below the picture" + suffix)
+		await capture_investigation("mobile-fullscreen-cg" + ("-calm" if calm else "-normal"))
+		await tap_reading(next.get_global_rect().get_center())
+		require(counts.cg == 2 and not game.hud.panel_open, "A touch dismisses the fullscreen CG once" + suffix)
+		game.talk([["澪", "你听见了吗？", [
+			["贴近窗听一听", func(): counts.choice += 1],
+			["回敲两下", func(): counts.choice += 1],
+		]]])
+		await process_frame
+		await process_frame
+		for caption: String in ["贴近窗听一听", "回敲两下"]:
+			var choice := button(caption)
+			require(choice.size.y * scale.y >= 44.0
+				and game.hud.choice_panel.get_global_rect().encloses(choice.get_global_rect()),
+				"Dialogue choice remains fully visible with a 44px touch target: " + caption + suffix)
+		await tap_reading(button("贴近窗听一听").get_global_rect().get_center())
+		require(counts.choice == 1 and not game.hud.dialog, "A mobile dialogue choice resolves once" + suffix)
+		game.hud.panel("调查")
+		game.hud.paragraph("先沿着街找。")
+		await process_frame
+		await process_frame
+		require(game.hud.close_button.size.y * scale.y >= 44.0
+			and game.hud.close_button.get_theme_font_size("font_size") == 22,
+			"A dismissible panel has a 44px Close target" + suffix)
+		await tap_reading(game.hud.close_button.get_global_rect().get_center())
+		require(not game.hud.panel_open, "A real mobile touch closes the ordinary panel" + suffix)
+	game.set_reduced_motion(false)
+	game.hud.set_desktop_mode(true)
+	game.talk([["纱夜", "先沿着街找。"]])
+	await process_frame
+	await process_frame
+	require(button("继续").custom_minimum_size.y == 30
+		and button("继续").get_theme_font_size("font_size") == 13
+		and game.hud.body.get_child(0).get_theme_font_size("font_size") == 16,
+		"Desktop dialogue retains its original sizes")
+	game.hud.close()
+	game.hud.show_closeup(GameHUD.DEPARTURE_NEWS, game.hud.close, "雾灯线")
+	await process_frame
+	await process_frame
+	require(button("继续").custom_minimum_size == Vector2(104, 44), "Desktop CG retains its original Continue size")
+	game.hud.close()
+
 func run() -> void:
 	var user_dir := OS.get_user_data_dir().replace("\\", "/")
 	if not require("/qa-cinematics-" in user_dir and not FileAccess.file_exists(LinearPreview.SAVE_PATH),
@@ -1178,7 +1337,7 @@ func run() -> void:
 		return
 	if is_instance_valid(game.hud.opening):
 		await game.hud.opening.tree_exited
-	var scenarios := {"--south-lane": south_lane_blocking, "--train-seats": train_arrival,
+	var scenarios := {"--south-lane": south_lane_blocking, "--train-seats": train_arrival, "--mobile-reading": mobile_reading,
 		"--forest": slope_and_shrine, "--well": well_handoff}
 	for argument in OS.get_cmdline_user_args():
 		if scenarios.has(argument):
@@ -1214,5 +1373,7 @@ func run() -> void:
 		await crane_interlude()
 	if not failed:
 		await sharing_aoi_recording()
+	if not failed:
+		await mobile_reading()
 	game.free()
 	quit(1 if failed else 0)

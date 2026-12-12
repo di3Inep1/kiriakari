@@ -36,6 +36,52 @@ func playback_controls() -> void:
 	if not require(frame_a != frame_b and video.is_playing() and video.stream_position > 0.0 and tape.playing and viewer.elapsed > 0.0,
 		"Real window renders changing DV picture pixels while playing"):
 		return
+	var cue := {"timer":false, "tween":0.0}
+	game.in_cutscene = true
+	game.wait_beat(0.2, func(): cue.timer = true)
+	game.create_tween().tween_method(func(value: float): cue.tween = value, 0.0, 1.0, 0.25)
+	game.score.play_sfx("school_double")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	var background_time: float = viewer.elapsed
+	var background_position := video.stream_position
+	var background_frame := await rendered_picture()
+	await create_timer(0.4).timeout
+	var background_later := await rendered_picture()
+	require(paused and game.app_paused and is_equal_approx(viewer.elapsed, background_time)
+		and is_equal_approx(video.stream_position, background_position) and background_frame == background_later
+		and tape.stream_paused and not cue.timer and is_zero_approx(cue.tween)
+		and game.score.sfx_pool.all(func(voice: AudioStreamPlayer): return not voice.playing or voice.stream_paused),
+		"Backgrounding freezes the DV image, rain, score, cinematic timers and tweens")
+	game.score.play_sfx("school_long")
+	require(not game.score.sfx_pool.any(func(voice: AudioStreamPlayer):
+		return voice.playing and voice.stream == GameScore.SCHOOL_LONG),
+		"Backgrounded cues cannot create an unpaused sound voice")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await create_timer(0.3).timeout
+	require(not paused and not game.app_paused and viewer.elapsed > background_time
+		and video.stream_position > background_position and not tape.stream_paused
+		and cue.timer and is_equal_approx(cue.tween, 1.0),
+		"Foregrounding resumes the same DV position and pending cinematic cues")
+	game.in_cutscene = false
+	var close_blocker := ProjectSettings.globalize_path(LinearPreview.SAVE_PATH + ".tmp")
+	require(DirAccess.make_dir_recursive_absolute(close_blocker) == OK, "The DV exit fixture blocks only its isolated save")
+	root.close_requested.emit()
+	var close_position := video.stream_position
+	var close_time: float = viewer.elapsed
+	var close_frame := await rendered_picture()
+	await create_timer(0.3).timeout
+	require(paused and is_instance_valid(game.quit_confirmation) and active_viewer() == viewer
+		and tape.stream_paused and video.stream_position == close_position
+		and viewer.elapsed == close_time and close_frame == await rendered_picture(),
+		"The native exit prompt preserves the DV frame, audio and evidence gate")
+	game.quit_confirmation.get_cancel_button().pressed.emit()
+	await create_timer(0.12).timeout
+	require(not paused and active_viewer() == viewer and not tape.stream_paused
+		and video.stream_position > close_position and viewer.elapsed > close_time,
+		"Canceling native exit resumes the same DV playback")
+	require(DirAccess.remove_absolute(close_blocker) == OK, "The DV exit fixture restores writable storage")
+	game.save()
 	if not press("暂停"):
 		return
 	var paused_time: float = viewer.elapsed
@@ -47,6 +93,25 @@ func playback_controls() -> void:
 		and video.paused and is_equal_approx(video.stream_position, paused_position)
 		and not button("对照井口").visible and button("对照井口").disabled,
 		"Pause freezes image, tape and progression gate")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await create_timer(0.2).timeout
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await create_timer(0.2).timeout
+	require(not viewer.playing and tape.stream_paused and video.paused
+		and is_equal_approx(viewer.elapsed, paused_time) and is_equal_approx(video.stream_position, paused_position),
+		"Repeated application notifications preserve a manually paused DV and its rain")
+	require(DirAccess.make_dir_recursive_absolute(close_blocker) == OK, "The paused-DV exit fixture blocks its own save")
+	root.close_requested.emit()
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	game.quit_confirmation.get_cancel_button().pressed.emit()
+	require(not paused and not viewer.playing and tape.stream_paused and video.paused
+		and viewer.elapsed == paused_time and video.stream_position == paused_position,
+		"Exit cancellation and background notifications preserve the user's manual DV pause")
+	require(DirAccess.remove_absolute(close_blocker) == OK, "The paused-DV fixture releases its blocker")
+	game.save()
 	if not press("继续播放"):
 		return
 	await create_timer(0.25).timeout
@@ -184,6 +249,89 @@ func reduced_motion_playback() -> void:
 	game.handle_back()
 	game.reduced_motion = false
 
+func background_story_films() -> void:
+	fixture("ch3_warning", "village-shrine", "0715", {"lampFound":true, "lantern":true})
+	game.score.set_sfx_enabled(true)
+	game.linear_preview.Chapter3.phone_sequence(game, false, game.hud.close)
+	var phone := game.hud.overlay.find_child("Chapter3PhoneVideo", true, false) as VideoStreamPlayer
+	if not await wait_for(func(): return phone.stream_position >= 1.9, "Phone film reaches its first subtitle cue"):
+		return
+	var phone_status: Label = game.hud.overlay.find_child("Chapter3PhoneStatus", true, false)
+	var phone_subtitle: Label = game.hud.overlay.find_child("Chapter3PhoneSubtitle", true, false)
+	var position := phone.stream_position
+	var status := phone_status.text
+	var subtitle := phone_subtitle.text
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await create_timer(0.5).timeout
+	require(game.in_cutscene and phone.is_playing() and is_equal_approx(phone.stream_position, position)
+		and phone_status.text == status and phone_subtitle.text == subtitle and button("继续").disabled,
+		"Backgrounding freezes the phone film, subtitle and completion gate")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	if not await wait_for(func(): return phone.stream_position > position and phone_subtitle.text != subtitle,
+		"Phone film resumes and reaches its next subtitle after foregrounding"):
+		return
+	if not await wait_for(func(): return not game.in_cutscene and not button("继续").disabled,
+		"Resumed phone film completes through its ordinary gate") or not press("继续"):
+		return
+	fixture("ch4_echo", "school-corridor", "present", {"lampFound":true, "lantern":true, "linearCh4Candy":true})
+	var picture: TextureRect = game.hud.closeup_picture
+	var school := picture.get_node("SchoolDoorFilm") as VideoStreamPlayer
+	if not await wait_for(func(): return school.stream_position >= 3.3, "School film reaches the moment before the two-note cue"):
+		return
+	var school_caption := picture.get_node("SchoolFilmCaption") as Label
+	position = school.stream_position
+	subtitle = school_caption.text
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await create_timer(0.6).timeout
+	require(school.is_playing() and is_equal_approx(school.stream_position, position)
+		and school_caption.text == subtitle and game.dialogue_at == 0
+		and not rules.flag("linearCh4SilenceSeen")
+		and not game.score.sfx_pool.any(func(voice: AudioStreamPlayer):
+			return voice.playing and voice.stream == GameScore.SCHOOL_DOUBLE),
+		"Backgrounding holds the school film before its sound cue without completing the witness scene")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	require(await wait_for(func(): return school_caption.text == "断线的喇叭响了两声。",
+		"The school film reaches its sound cue only after foregrounding")
+		and game.score.sfx_pool.any(func(voice: AudioStreamPlayer):
+			return voice.playing and voice.stream == GameScore.SCHOOL_DOUBLE and not voice.stream_paused),
+		"The resumed school film plays its two-note cue")
+	game.hud.close()
+
+func witness_signal_once() -> void:
+	var scenarios := [
+		{"label": "completed film", "reduced": false, "wait": 6.4},
+		{"label": "early film advance", "reduced": false, "wait": 0.1},
+		{"label": "reduced motion", "reduced": true, "wait": 0.1},
+		{"label": "replayed witness", "reduced": false, "wait": 6.4},
+	]
+	game.score.set_sfx_enabled(true)
+	for scenario: Dictionary in scenarios:
+		game.set_reduced_motion(scenario.reduced)
+		game.score._stop_sfx()
+		var signals := {"count": 0, "active": false}
+		var observe := func() -> void:
+			var active: bool = game.score.sfx_pool.any(func(voice: AudioStreamPlayer):
+				return voice.playing and voice.stream == GameScore.SCHOOL_DOUBLE)
+			if active and not signals.active:
+				signals.count += 1
+			signals.active = active
+		process_frame.connect(observe)
+		fixture("ch4_echo", "school-corridor", "present",
+			{"lampFound": true, "lantern": true, "linearCh4Candy": true})
+		await create_timer(scenario.wait).timeout
+		require(signals.count == (1 if scenario.wait > 1.0 else 0),
+			"The witness cue follows the film timing: " + scenario.label)
+		game.next_line()
+		await process_frame
+		game.next_line()
+		await create_timer(0.2).timeout
+		process_frame.disconnect(observe)
+		require(game.dialogue_at == 2 and signals.count == 1,
+			"The same witness plays one two-note cue across film and dialogue: " + scenario.label)
+		game.hud.close()
+		await process_frame
+	game.set_reduced_motion(false)
+
 func run() -> void:
 	var user_dir := OS.get_user_data_dir().replace("\\", "/")
 	if not require("/qa-cinematics-" in user_dir and not FileAccess.file_exists(LinearPreview.SAVE_PATH), "Fresh QA directory: " + user_dir) \
@@ -201,5 +349,9 @@ func run() -> void:
 		await recording_preview()
 	if not failed:
 		await reduced_motion_playback()
+	if not failed:
+		await background_story_films()
+	if not failed:
+		await witness_signal_once()
 	game.free()
 	quit(1 if failed else 0)

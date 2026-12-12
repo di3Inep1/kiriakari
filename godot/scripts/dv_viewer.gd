@@ -164,9 +164,13 @@ static func play_dry_fog_cutoff(game: Node, viewer, hud: GameHUD, after: Callabl
 	game.in_cutscene = false
 	after.call()
 
-static func playback(game: Node, title: String, art: Texture2D, done_caption: String, after: Callable, end_caption := "暂停 · 街南的井", back: Callable = Callable(), fact := "") -> void:
+static func playback(game: Node, title: String, art: Texture2D, done_caption: String, after: Callable,
+		end_caption := "暂停 · 街南的井", back := Callable(), back_caption := "取消", fact := "") -> void:
 	var hud := open(game, title)
-	var viewer = shot(hud, hud.body, art, "暂停 · 街南的井", single_height(hud))
+	var height := single_height(hud)
+	if not hud.desktop_mode and not fact.is_empty():
+		height = maxf(100.0, height - hud.body.get_theme_font("font").get_height(GameHUD.TOUCH_FONT_SIZE))
+	var viewer = shot(hud, hud.body, art, "暂停 · 街南的井", height)
 	viewer.paused_caption = end_caption
 	# Reduced motion keeps the recorded rain on its normal timeline.
 	if not game.instant_cinematics():
@@ -187,7 +191,7 @@ static func playback(game: Node, title: String, art: Texture2D, done_caption: St
 		hud.paragraph(fact)
 	var go_back: Callable = back if back.is_valid() else hud.close
 	hud.on_back = go_back
-	hud.option("返回手记" if back.is_valid() else "取消", go_back, false, hud.footer)
+	hud.option(back_caption, go_back, false, hud.footer)
 	viewer.play_button = hud.option("播放", viewer.start_playback, false, hud.footer)
 	viewer.pause_button = hud.option("暂停", viewer.toggle_pause, false, hud.footer)
 	viewer.pause_button.hide()
@@ -198,6 +202,7 @@ static func playback(game: Node, title: String, art: Texture2D, done_caption: St
 				after.call(), true, hud.footer)
 		viewer.done_button.hide()
 	viewer.play_button.grab_focus()
+	hud.size_menu_for_touch()
 
 func start_playback() -> void:
 	if playing or pause_button.visible:

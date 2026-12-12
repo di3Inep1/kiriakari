@@ -17,13 +17,15 @@ func require(condition: bool, stage: String) -> void:
 		print("PASS: " + stage)
 
 func run() -> void:
+	require(ProjectSettings.get_setting("physics/2d/physics_engine", "") == "Dummy",
+		"Grid-based movement runs without an unused 2D physics solver")
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
 	game.set_process(false)
 	game.score.set_enabled(false)
 	game.gallery.clear()
-	game.show_home()
+	game.show_original_menu()
 	require(game.hud.overlay.get_node("TitleBackground").texture == GameHUD.TITLE,
 		"The title starts with Mio in her school uniform before the true ending")
 	require(not game.score.title_true_ending
@@ -1139,23 +1141,25 @@ func verify_back_navigation_and_touch_feedback() -> void:
 	game.handle_back()
 	require(not game.hud.panel_open, "Back from the save menu resumes gameplay")
 
-	# Title screen back stack: gallery -> title -> quit confirm -> title
-	game.show_home()
+	# Original submenu -> chapter title -> quit confirm -> chapter title.
+	game.show_original_menu()
 	require(game.hud.overlay.get_node("TitleBackground").texture == GameHUD.TITLE_MIKO,
 		"The collected true ending changes the title to Mio in shrine maiden attire")
 	require(game.score.title_true_ending, "The true ending title changes to Gnossienne No. 1")
 	press("结局之书")
 	require(game.hud.on_back.is_valid(), "Gallery sets back target to title")
 	game.handle_back()
-	require(not game.playing and not game.hud.on_back.is_valid(), "Back from gallery returns to title")
+	require(not game.playing and game.hud.on_back == game.show_home, "Back from gallery returns to the original submenu")
 	press("人物档案")
 	require(game.hud.on_back.is_valid(), "Title character profiles sets back target to title")
 	game.hud.close_button.pressed.emit()
-	require(not game.playing and not game.hud.on_back.is_valid(), "Close button from title profiles returns to title")
+	require(not game.playing and game.hud.on_back == game.show_home, "Close button from profiles returns to the original submenu")
 	press("读取存档")
 	require(game.hud.on_back.is_valid(), "Title save list sets back target to title")
 	game.hud.close_button.pressed.emit()
-	require(not game.playing and not game.hud.on_back.is_valid(), "Close button from title save list returns to title")
+	require(not game.playing and game.hud.on_back == game.show_home, "Close button from saves returns to the original submenu")
+	game.handle_back()
+	require(not game.hud.on_back.is_valid(), "Back from the original submenu returns to the chapter title")
 	game.handle_back()
 	require(game.hud.on_back.is_valid(), "Back on title root opens quit confirmation")
 	game.handle_back()

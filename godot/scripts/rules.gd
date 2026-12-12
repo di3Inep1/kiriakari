@@ -266,6 +266,9 @@ func unlock_era(era_id: String) -> bool:
 func flag(key: String) -> bool:
 	return state.flags.get(key, false) == true
 
+func ticket_has_cut_corner() -> bool:
+	return flag("ticketPunched") and active_era() not in ["0715", "0712"]
+
 func has(item: String) -> bool:
 	return item in state.items
 
@@ -731,13 +734,19 @@ func objective() -> String:
 				if not flag("linearCh4File") and (state.zone == "archive" or flag("linearCh4Matched")):
 					return "澪 · 去旧校书库北墙，查南巷封路当晚的登记。"
 				if not flag("linearCh4WindowDesk") or not flag("linearCh4AisleDesk"): return "澪 · 比一比一年甲班靠窗和靠门的两张旧桌。"
-				if not flag("linearCh4Matched"): return "澪 · 用保健室的体检簿核对两张桌子的使用者。"
+				if not flag("linearCh4Matched"):
+					if flag("linearCh4Medical"):
+						return "澪 · 用抄下的体检登记，把名字对回两张课桌。"
+					return "澪 · 用保健室的体检簿核对两张桌子的使用者。"
 				if not flag("linearCh4Wire"): return "澪 · 在长廊挂钟下面，看看喇叭背后的支线。"
 				return "澪 · 把书库抄下的工单与广播室门外的封条对照。"
-			"ch4_seal": return "澪 · 核对十五日的封门联，把三次观察排回对应的日期。"
+			"ch4_seal": return "澪 · 把试音底联、封门联与断线草图对上日期。"
 			"ch4_test": return "苍真 · 进广播室，检查磁带柜，在总控台跟门口的纱夜试音。"
 			"ch4_echo": return "纱夜 · 回到走廊喇叭下，试试刚才听见的声音能不能应答。"
-			"ch4_return": return "纱夜 · 带上苍真的复写页，和澪进十二日的广播室找人。"
+			"ch4_return":
+				if flag("linearCh4Glasses"):
+					return "纱夜 · 带好复写页，走出广播室，回书库查侧门的移交牌。"
+				return "纱夜 · 带上苍真的复写页，和澪进十二日的广播室找人。"
 			"ch4_report": return "纱夜 · 回书库，查东北侧门边的避难交接去向。"
 			"ch4_complete": return "第四章结束。钟楼的避难交接册是下一条线索。"
 			"arrival":
@@ -777,7 +786,10 @@ func objective() -> String:
 				if active_era() == "0715":
 					return "澪 · 在窗边回放陆的 DV。" if not flag("linearRainReplayed") else "澪 · 把 DV 还给陆。"
 				return "澪 · 揭开窗边粘在灯骨上的垫纸。"
-			"search_riku": return "澪 · 和纱夜去北坡的屋檐下找陆（可在手记里问问纱夜）。"
+			"search_riku":
+				if flag("linearWindowWiped") and not flag("linearPhotoTouched"):
+					return "澪 · 看看照相馆的照片里，有没有认得的地方。"
+				return "澪 · 和纱夜去北坡的屋檐下找陆（可在手记里问问纱夜）。"
 			"ask_water": return "陆 · 提着空桶回下街的制灯铺，问问婆婆。"
 			"dry_well": return "陆 · 回到上次拍摄的位置，用 DV 对照井口。"
 			"river_water": return "陆 · 带着木桶沿下街往东，到河边浅水处取水。"
@@ -800,7 +812,7 @@ func objective() -> String:
 			"ch3_confirm": return "葵 · 再查看绘马架上的日期。"
 			"ch3_court": return "葵 · 去手水舍和林边小祠认灯印，进拜殿找井边收灯人的存根。"
 			"ch3_hall": return "葵 · 查看拜殿古卷和衣架上的送灯签，再到神镜前复原四枚灯印。"
-			"ch3_shop": return "葵 · 下山找陆。去下街的石井看看，也可带存根到东南小铺问收灯人。" if state.zone != "town-se-shop" else "葵 · 查纸架和窗边的碗碟，再到柜台核对交接联。"
+			"ch3_shop": return "葵 · 下山找陆。去下街的石井看看，也可带存根到东南小铺问收灯人。" if state.zone != "town-se-shop" else "葵 · 到柜台核对交接联。纸架和窗边的碗碟也许能帮你分辨。"
 			"ch3_warning": return "葵 · 询问神社里出现的红白身影。"
 			"ch3_share": return "葵 · 回到苍真身边，给同伴看手机记录。"
 			"ch3_south": return "葵 · 凪家的铺门还开着，去问问她，沿下街查看石井。"

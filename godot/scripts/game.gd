@@ -94,7 +94,10 @@ var linear_preview: LinearPreview
 var puzzles: PuzzlePanel
 var playing := false
 var app_paused := false
+var paused_audio: Array[AudioStreamPlayer] = []
+var quit_confirmation: ConfirmationDialog
 var reduced_motion := false
+var preferences_save_failed := false
 var from := Vector2i.ZERO
 var destination := Vector2i.ZERO
 var progress := -1.0
@@ -121,6 +124,8 @@ var viewpoint_cover: ColorRect
 var viewpoint_fade: Tween
 
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	get_window().close_requested.connect(request_window_close)
 	content = JSON.parse_string(FileAccess.get_file_as_string("res://content/world.json"))
 	story = content.story
 	preload("res://scripts/village_terraces.gd").install(content.maps, story.zones)
@@ -165,12 +170,13 @@ func set_reduced_motion(value: bool) -> void:
 	hud.reduced_motion = value
 
 func save_preferences() -> bool:
-	return write_json(PREF_PATH, {
+	preferences_save_failed = not write_json(PREF_PATH, {
 		"sound": score.ambience_mode != "off" or score.sfx_enabled,
 		"ambience": score.ambience_mode,
 		"sfx": score.sfx_enabled,
 		"reduced_motion": reduced_motion
 	})
+	return not preferences_save_failed
 
 func load_json(path: String) -> Variant:
 	if PROFILE_FIELDS.has(path):
@@ -197,25 +203,33 @@ func validator_for(path: String) -> Callable:
 func save() -> bool:
 	if not playing:
 		return true
-	if rules.linear_active():
-		walk_save_elapsed = 0.0
-		if not SaveFile.write(LinearPreview.SAVE_PATH, rules.state, linear_preview.valid_save):
-			push_warning("Unable to save linear preview")
-			return false
-		walk_save_dirty = false
-		return true
-	var next := profile.data.duplicate(true)
-	next.journey = rules.state
-	next.endings = gallery
+	var stored: bool
 	walk_save_elapsed = 0.0
-	if not profile.save(next):
-		push_warning("Unable to save player profile")
-		return false
-	walk_save_dirty = false
-	return true
+	if rules.linear_active():
+		stored = SaveFile.write(LinearPreview.SAVE_PATH, rules.state, linear_preview.valid_save)
+	else:
+		var next := profile.data.duplicate(true)
+		next.journey = rules.state
+		next.endings = gallery
+		stored = profile.save(next)
+	walk_save_dirty = not stored
+	if not stored and not hud.save_failed:
+		push_warning("Unable to save progress; keeping the in-memory state for retry")
+	hud.set_save_failed(not stored)
+	return stored
 
-func show_home() -> void:
-	save()
+func show_home(original := false, discard_unsaved := false) -> void:
+	if not discard_unsaved and not save():
+		hud.panel("进度尚未保存", false, false)
+		hud.on_back = resume_after_failed_exit
+		hud.paragraph("刚才的进度还在本次游戏中，但没有写入存档。可以先回到游戏，或重试保存。")
+		hud.option("重试保存并返回标题", func(): show_home(original))
+		hud.option("回到游戏", resume_after_failed_exit).grab_focus()
+		hud.option("放弃未保存的进度", func(): show_home(original, true))
+		return
+	if discard_unsaved:
+		walk_save_dirty = false
+		hud.set_save_failed(false, false)
 	playing = false
 	hud.set_linear_mode(false)
 	hud.set_gameplay_active(false)
@@ -225,12 +239,25 @@ func show_home() -> void:
 	score.set_environment(0.0, 0.0)
 	score.set_scene(GameScore.Scene.TITLE)
 	var loaded: Variant = load_json(SAVE_PATH)
-	var true_ending_unlocked := "seventeenth" in gallery
+	var true_ending_unlocked := original and "seventeenth" in gallery
 	score.set_title_theme(true_ending_unlocked)
 	score.start()
 	score.echo = true_ending_unlocked
 	var current_ending: String = loaded.get("ending", "") if loaded is Dictionary else "seventeenth"
-	hud.title_screen(true_ending_unlocked, current_ending == "seventeenth")
+	hud.title_screen(true_ending_unlocked, current_ending == "seventeenth",
+		"原版故事 · 与章节旅程分别保存" if original else "章节旅程 · 序章至第四章")
+	if not original:
+		var chapter_save: Variant = SaveFile.read(LinearPreview.SAVE_PATH, linear_preview.valid_save)
+		if chapter_save == null:
+			hud.option("开始旅程", linear_preview.start).grab_focus()
+		else:
+			hud.option("继续旅程", linear_preview.continue_saved).grab_focus()
+		hud.option("章节与存档", linear_preview.show_menu)
+		hud.option("游玩说明", show_play_guide)
+		hud.option("设置", show_settings)
+		hud.option("原版故事", show_original_menu)
+		return
+	hud.on_back = show_home
 	if loaded != null:
 		hud.option("继续旅程", func():
 			if rules.restore(loaded):
@@ -243,14 +270,83 @@ func show_home() -> void:
 			start_fresh()
 		else:
 			hud.panel("重新踏入雾中", false, false)
-			hud.on_back = show_home
+			hud.on_back = show_original_menu
 			hud.paragraph("重新开始会替换自动存档，已收录的结局会保留。")
 			hud.option("开始新旅程", start_fresh)
-			hud.option("返回标题", show_home))
+			hud.option("返回标题", show_original_menu))
 	hud.option("结局之书", show_gallery)
 	hud.option("人物档案", func(): show_profiles(false))
-	hud.option("线性章节试玩", linear_preview.show_menu)
 	hud.option("存档备份", show_backup_menu)
+	hud.option("返回章节旅程", show_home)
+
+func show_original_menu() -> void:
+	show_home(true)
+
+func resume_after_failed_exit() -> void:
+	if rules.linear_active() and rules.state.ending == "fog_consumed":
+		linear_preview.fog_timeout()
+	elif not rules.state.ending.is_empty():
+		show_ending_page(rules.state.ending)
+	elif rules.linear_active() and rules.state.linear_step in ["complete", "ch3_complete", "ch4_complete"]:
+		linear_preview.show_complete()
+	else:
+		hud.close()
+
+func show_play_guide() -> void:
+	hud.panel("游玩说明", false, false)
+	hud.on_back = show_home
+	hud.paragraph("从放学后的教室开始，游玩序章至第四章与两段童年间章。", GameHUD.GOLD)
+	hud.paragraph("方向键或 WASD 移动，面向人或物件按 E 调查；对白用 E 或空格继续。触屏使用摇杆与「调查」「继续」按钮。")
+	hud.paragraph("背包按同伴分开。调查时，能用的物品会出现使用按钮。手记只记已经见到的事实，能回看照片、录影与调查资料。")
+	hud.paragraph("日期随剧情改变，不用手动切换。探索时可按 Esc 暂停；进度会自动保存，也可点「存档」。下次从标题继续旅程。")
+	hud.paragraph("含失踪、惊吓与死亡暗示。可以在设置中关闭声音，或将「动画与光雾」设为静稳。原版故事有独立的剧情、资料与存档。")
+	hud.option("返回标题", show_home, false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
+
+func show_settings() -> void:
+	hud.panel("设置", false, false)
+	hud.on_back = show_home
+	settings_options(show_settings)
+	hud.option("返回标题", show_home, false, hud.footer)
+	hud.size_menu_for_touch()
+
+func show_credits(return_to: Callable) -> void:
+	hud.panel("制作与许可", false, false)
+	hud.on_back = return_to
+	hud.paragraph("音乐", GameHUD.GOLD)
+	hud.paragraph("德彪西《亚麻色头发的少女》\n钢琴演奏 Patrizia Prati · CC BY-SA 4.0\n萨蒂《第一号格诺西安舞曲》\n钢琴演奏 La Pianista · CC BY-SA 3.0")
+	hud.paragraph("两首录音按原样收录，播放时由游戏调整音量。项目同时使用脚本生成的配乐与场景环境声。")
+	for entry: Array in [
+		["德彪西录音来源", "https://commons.wikimedia.org/wiki/File:Claude_Debussy_-_I_Livre_Prelude_VIII..._(...La_fille_aux_cheveux_de_lin)_-_Patrizia_Prati.ogg"],
+		["CC BY-SA 4.0 许可", "https://creativecommons.org/licenses/by-sa/4.0/"],
+		["萨蒂录音来源", "https://commons.wikimedia.org/wiki/File:Satie_-_Gnossienne_1.ogg"],
+		["CC BY-SA 3.0 许可", "https://creativecommons.org/licenses/by-sa/3.0/"],
+	]:
+		var url: String = entry[1]
+		hud.option(str(entry[0]) + " ↗", func(): OS.shell_open(url))
+	hud.paragraph("字体与引擎", GameHUD.GOLD)
+	hud.paragraph("Kiriakari UI 基于 Noto Sans SC 制作字形子集，使用 SIL Open Font License 1.1。游戏使用 Godot Engine。")
+	var back := func(): show_credits(return_to)
+	hud.option("字体许可全文", func(): show_license_text("字体许可", FileAccess.get_file_as_string("res://content/NotoSansSC-OFL.txt"), back))
+	hud.option("引擎与第三方许可", func():
+		var sections: PackedStringArray = [Engine.get_license_text()]
+		for component: Dictionary in Engine.get_copyright_info():
+			sections.append("\n" + str(component.name))
+			for part: Dictionary in component.parts:
+				sections.append("\n".join(part.copyright) + "\n" + str(part.license))
+		var licenses := Engine.get_license_info()
+		for license_name: String in licenses:
+			sections.append("\n" + license_name + "\n" + str(licenses[license_name]))
+		show_license_text("引擎与第三方许可", "\n\n".join(sections), back))
+	hud.option("返回", return_to, false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
+
+func show_license_text(title: String, text: String, return_to: Callable) -> void:
+	hud.panel(title, false, false)
+	hud.on_back = return_to
+	hud.paragraph(text)
+	hud.option("返回", return_to, false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
 func show_quit_confirm() -> void:
 	hud.panel("离开雾灯町", false, false)
@@ -259,8 +355,64 @@ func show_quit_confirm() -> void:
 	hud.option("退出", func(): get_tree().quit())
 	hud.option("留下来", show_home)
 
+func request_window_close() -> void:
+	if is_instance_valid(quit_confirmation):
+		quit_confirmation.grab_focus()
+		return
+	if save():
+		get_tree().quit()
+		return
+	# Keep the active dialogue, investigation or film intact while the player
+	# decides what to do with progress that could not be written.
+	clear_input()
+	quit_confirmation = ConfirmationDialog.new()
+	quit_confirmation.title = "进度尚未保存"
+	quit_confirmation.dialog_text = "刚才的进度还在本次游戏中，但没有写入存档。\n可以回到游戏，或重试保存后退出。"
+	quit_confirmation.ok_button_text = "重试保存并退出"
+	quit_confirmation.cancel_button_text = "回到游戏"
+	quit_confirmation.dialog_hide_on_ok = false
+	quit_confirmation.process_mode = Node.PROCESS_MODE_ALWAYS
+	quit_confirmation.theme = hud.root.theme.duplicate()
+	quit_confirmation.theme.set_stylebox("panel", "AcceptDialog", GameHUD.ink_surface(20, 20))
+	quit_confirmation.add_button("放弃未保存的进度", true, "discard")
+	quit_confirmation.confirmed.connect(func():
+		if save():
+			get_tree().quit())
+	quit_confirmation.custom_action.connect(func(action: StringName):
+		if action == "discard":
+			get_tree().quit())
+	quit_confirmation.canceled.connect(func():
+		var dismissed := quit_confirmation
+		quit_confirmation = null
+		dismissed.hide()
+		dismissed.queue_free()
+		update_pause_state())
+	add_child(quit_confirmation)
+	update_pause_state()
+	quit_confirmation.popup_centered(Vector2i(600, 180))
+	quit_confirmation.get_cancel_button().grab_focus()
+
+func update_pause_state() -> void:
+	var should_pause := app_paused or is_instance_valid(quit_confirmation)
+	if should_pause == get_tree().paused:
+		return
+	if should_pause:
+		paused_audio.clear()
+		for player: AudioStreamPlayer in find_children("*", "AudioStreamPlayer", true, false):
+			if player.stream_paused:
+				paused_audio.append(player)
+		get_tree().paused = true
+	else:
+		get_tree().paused = false
+		# SceneTree resumes audio players automatically, including tapes the
+		# player had paused before opening the exit prompt or going away.
+		for player: AudioStreamPlayer in paused_audio:
+			if is_instance_valid(player):
+				player.stream_paused = true
+		paused_audio.clear()
+
 func show_backup_menu() -> void:
-	var return_to: Callable = show_save_menu if playing else show_home
+	var return_to: Callable = show_save_menu if playing else show_original_menu
 	hud.panel("存档备份", false, false)
 	hud.on_back = return_to
 	hud.paragraph("把备份复制到剪贴板。你可以把文字保存在备忘录，也可以在新版游戏中读取。")
@@ -296,7 +448,7 @@ func confirm_backup_import(incoming: Dictionary) -> void:
 			return
 		gallery.assign(profile.data.endings)
 		playing = false
-		show_home())
+		show_original_menu())
 	hud.option("取消", show_backup_menu)
 
 func start_fresh() -> void:
@@ -366,7 +518,7 @@ func wait_beat(seconds: float, callback: Callable) -> void:
 		callback.call()
 		return
 	var token := cutscene_token
-	get_tree().create_timer(seconds).timeout.connect(func():
+	get_tree().create_timer(seconds, false).timeout.connect(func():
 		if token == cutscene_token and playing:
 			callback.call())
 
@@ -841,12 +993,12 @@ func handle_back() -> void:
 		on_action("pause")
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED:
+	if what == NOTIFICATION_APPLICATION_PAUSED and not app_paused:
 		app_paused = true
-		score.set_suspended(true)
-	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		update_pause_state()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and app_paused:
 		app_paused = false
-		score.set_suspended(false)
+		update_pause_state()
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
 		handle_back()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT] and playing:
@@ -895,7 +1047,9 @@ func on_action(name: String) -> void:
 		"phase": toggle_phase()
 		"bag": show_bag()
 		"journal": show_journal()
-		"saves": show_save_menu()
+		"saves":
+			if hud.save_failed: save()
+			else: show_save_menu()
 		"pause": show_pause()
 
 func change_zone(id: String, arrival_tile := Vector2i(-1, -1), under_cover := false) -> void:
@@ -1187,7 +1341,7 @@ func add_bag_item(grid: GridContainer, item: String) -> void:
 	if item == "guideLamp":
 		detail += " · " + ("已点亮" if rules.flag("lantern") else "熄灭")
 	elif item == "ticket0716" and rules.flag("ticketPunched"):
-		detail += " · " + ("完好" if rules.active_era() in ["0715", "0712"] else "已剪角")
+		detail += " · " + ("已剪角" if rules.ticket_has_cut_corner() else "完好")
 	hud.item_slot(grid, detail, item_art(index), func(): show_item(item))
 
 func show_item(id: String) -> void:
@@ -1200,7 +1354,7 @@ func show_item(id: String) -> void:
 	var item_desc: String = BAG_DESCRIPTIONS[id]
 	var intact_pre_punch := false
 	if id == "ticket0716" and rules.flag("ticketPunched"):
-		if rules.active_era() in ["0715", "0712"]:
+		if not rules.ticket_has_cut_corner():
 			intact_pre_punch = true
 			item_title = "尚未检票的 0716 车票"
 			item_desc = "在七月十六日检票之前的夜色里，这张车票右下角的缺口竟完好如初。原本被剪掉的那一角背面，似乎有一行极淡的铅笔小字。"
@@ -1217,9 +1371,9 @@ func show_item(id: String) -> void:
 		elif id == "lockerKey":
 			item_desc = "从站务室矮柜铜钩上取下的黄铜小钥匙，柄上刻着「保线」。"
 		elif id == "ticket0716" and rules.flag("ticketPunched"):
-			item_desc = "莲剪掉的那一角又回来了。" if rules.active_era() == "0715" else "右下角留着检票钳剪出的缺口。"
+			item_desc = "右下角留着检票钳剪出的缺口。" if rules.ticket_has_cut_corner() else "莲剪掉的那一角又回来了。"
 		if id == "ticket0716":
-			var punched := rules.flag("ticketPunched") and rules.active_era() != "0715"
+			var punched := rules.ticket_has_cut_corner()
 			var viewer := preload("res://scripts/investigation_viewer.gd")
 			var image := viewer.preview(self, item_title, "ticket", "ticket-0716-punched" if punched else "ticket-0716-intact")
 			image.punched = punched
@@ -1257,6 +1411,7 @@ func show_item(id: String) -> void:
 		hud.option("使用", func():
 			hud.close()
 			actions.use_item(id), false, hud.footer)
+	hud.size_menu_for_touch()
 
 func item_art(index: int) -> AtlasTexture:
 	return MapView.cropped(load("res://content/item-icons-48.png"), 4, 3, index % 4, floori(index / 4.0))
@@ -1391,7 +1546,7 @@ func show_profile_details(spread: Container, target: Dictionary, truth_unlocked:
 
 func show_profile_index(from_journal: bool) -> void:
 	hud.panel("人物档案")
-	hud.on_back = (func(): show_journal("journey")) if from_journal else show_home
+	hud.on_back = (func(): show_journal("journey")) if from_journal else show_original_menu
 	if from_journal:
 		var bar := HFlowContainer.new()
 		hud.body.add_child(bar)
@@ -1535,7 +1690,7 @@ func show_save_menu(save_point: Dictionary = {}) -> void:
 		hud.option("回到游戏", hud.close, false, hud.footer).grab_focus()
 		return
 	hud.panel("选择存档位置" if not save_point.is_empty() else "读取存档")
-	var return_to: Callable = hud.close if playing else show_home
+	var return_to: Callable = hud.close if playing else show_original_menu
 	hud.on_back = return_to
 	if not save_point.is_empty():
 		hud.paragraph(str(save_point.get("sceneText", "在灯下记下此刻的旅途。")), GameHUD.GOLD)
@@ -1584,19 +1739,28 @@ func show_pause() -> void:
 	hud.panel("暂停")
 	hud.option("回到游戏", hud.close)
 	hud.option("保存试玩进度" if rules.linear_active() else "读取存档", show_save_menu)
+	settings_options(show_pause)
+	hud.option("返回标题", show_home if rules.linear_active() else show_original_menu)
+
+func settings_options(on_change: Callable) -> void:
 	hud.option("声音 · " + score.ambience_label(), func():
 		score.cycle_ambience_mode()
 		save_preferences()
-		show_pause())
+		on_change.call())
 	hud.option("提示音 · " + ("开启" if score.sfx_enabled else "关闭"), func():
 		score.set_sfx_enabled(not score.sfx_enabled)
 		save_preferences()
-		show_pause())
+		on_change.call())
 	hud.option("动画与光雾 · " + ("静稳" if reduced_motion else "正常"), func():
 		set_reduced_motion(not reduced_motion)
 		save_preferences()
-		show_pause())
-	hud.option("返回标题", show_home)
+		on_change.call())
+	if preferences_save_failed:
+		hud.paragraph("设置已在本次游玩中生效，但未能保存。关闭游戏后将恢复上次保存的设置。", GameHUD.GOLD)
+		hud.option("重试保存设置", func():
+			save_preferences()
+			on_change.call())
+	hud.option("制作与许可", func(): show_credits(on_change))
 
 func finale() -> void:
 	if rules.can_end("seventeenth"):
@@ -1668,15 +1832,18 @@ func show_ending(id: String) -> void:
 			score.set_scene(GameScore.Scene.END_CARD)
 			var card := hud.show_normal_end_card(story.endings.departure.name)
 			if DisplayServer.get_name() == "headless" or not is_processing():
-				show_home()
+				show_original_menu()
 				return
-			get_tree().create_timer(3.8).timeout.connect(func():
+			get_tree().create_timer(3.8, false).timeout.connect(func():
 				if is_instance_valid(card) and card.get_parent() == hud.overlay:
-					hud.fade_out_overlay(0.0 if reduced_motion else 0.55, show_home)))
+					hud.fade_out_overlay(0.0 if reduced_motion else 0.55, show_original_menu)))
 		return
 	score.set_scene(GameScore.Scene.ENDING)
 	if id == "fog_consumed":
 		score.play_sfx("whisper", -7.0)
+	show_ending_page(id)
+
+func show_ending_page(id: String) -> void:
 	ending_text(id)
 	var latest_slot := profile.most_recent_slot()
 	if latest_slot >= 0:
@@ -1694,7 +1861,7 @@ func show_ending(id: String) -> void:
 			begin_play(false))
 		if latest_slot < 0:
 			retry_button.grab_focus()
-	hud.option("返回标题", show_home)
+	hud.option("返回标题", show_original_menu)
 
 func ending_text(id: String) -> void:
 	var ending: Dictionary = story.endings[id]
@@ -1706,7 +1873,7 @@ func ending_text(id: String) -> void:
 
 func show_gallery() -> void:
 	hud.panel("结局之书", false, false)
-	hud.on_back = show_home
+	hud.on_back = show_original_menu
 	for id: String in StoryRules.ENDINGS:
 		if id in ["seventeenth", "fog_consumed"] and id not in gallery:
 			continue
@@ -1715,4 +1882,4 @@ func show_gallery() -> void:
 			ending_text(id)
 			hud.on_back = show_gallery
 			hud.option("返回结局之书", show_gallery), id not in gallery)
-	hud.option("返回标题", show_home)
+	hud.option("返回标题", show_original_menu)

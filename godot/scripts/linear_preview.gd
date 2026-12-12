@@ -82,14 +82,12 @@ func valid_save(raw: Variant) -> bool:
 
 func show_menu() -> void:
 	var saved: Variant = SaveFile.read(SAVE_PATH, valid_save)
-	game.hud.panel("线性章节试玩", false, false)
+	game.hud.panel("章节与存档", false, false)
 	game.hud.on_back = game.show_home
 	game.hud.paragraph("从放学后的约定玩到第四章《门外的人》。日期随剧情推进，分头行动时会接手同伴。")
 	if saved != null:
 		game.LinearInventory.save_card(game, saved)
-		game.hud.option("继续试玩", func():
-			if rules.restore(saved):
-				game.begin_play(false))
+		game.hud.option("继续试玩", continue_saved)
 	game.hud.option("开始试玩" if saved == null else "重新试玩", func():
 		if saved == null:
 			start()
@@ -100,6 +98,14 @@ func show_menu() -> void:
 		game.hud.option("确认重新开始", start)
 		game.hud.option("返回", show_menu))
 	game.hud.option("返回标题", game.show_home)
+
+func continue_saved() -> void:
+	var saved: Variant = SaveFile.read(SAVE_PATH, valid_save)
+	if saved != null and rules.restore(saved):
+		game.begin_play(false)
+	else:
+		show_menu()
+		game.hud.paragraph("无法读取这份存档，可以开始新的旅程。")
 
 func start() -> void:
 	rules.reset()
@@ -439,9 +445,12 @@ func terrace_arrival(destination: String) -> void:
 		game.talk([["纱夜","刚才上面那家店，窗里好像有张这条坡的照片。你看见了吗？"]])
 
 func ask_saya() -> void:
-	var hint := "陆说要找个桶。北坡有几户人家，去那边的屋檐下看看吧。"
+	if rules.flag("linearWindowWiped"):
+		game.talk([["纱夜", "玻璃已经擦清了。回照相馆看看？照片里的石阶，就是咱们刚走过的那段。"]])
+		return
+	var hint := "陆还没回来。北坡有几户人家，去那边问问吧。"
 	match rules.state.zone:
-		"village-lane": hint = "这几户门都关着。东头还有段台阶，陆会不会去上面找桶了？"
+		"village-lane": hint = "这几户门都关着。东头还有段台阶，要不要再往上找找？"
 		"village-upper": hint = "参道上听不见人声。去右边照相馆的屋檐下看看吧。" if rules.flag("linearShrineFogHeard") else "右边那间照相馆，好像还挂着以前的街景。"
 	game.talk([["纱夜",hint]])
 
@@ -467,10 +476,12 @@ func street_photo(freshly_wiped := false) -> void:
 		hud.illustration(stairs, clampf(hud.root.size.y * .30, 90, 200))
 		hud.paragraph("檐下的雨水顺着玻璃往下淌。只有贴近窗台的几级石阶看得清。")
 		if searching:
-			hud.paragraph("纱夜摸出炉边那块干布。「你刚才就在看这张吧？」" if rules.flag("linearWindowSeen") else "纱夜从口袋里拿出干布。「这段台阶眼熟吗？我帮你擦擦。」")
+			hud.paragraph("澪敲了敲门，叫了两声陆。店里没有回应，隔着玻璃只看得见陈列的旧照片。")
+			hud.paragraph("纱夜摸出炉边的干布。「先在檐下等一等。你刚才看的就是这张？我擦开一点。」" if rules.flag("linearWindowSeen") else "纱夜摸出炉边的干布。「先在檐下等一等。这照片上的石阶，像不像咱们刚走过的？」")
 			hud.option("请纱夜擦开玻璃", wipe_photo, false, hud.footer).grab_focus()
 	var leave := hud.option("离开橱窗", hud.close, false, hud.footer)
 	if not searching: leave.grab_focus()
+	hud.size_menu_for_touch()
 
 func inspect_window_picture(hud: GameHUD, photo: Texture2D, freshly_wiped: bool) -> void:
 	var frame := AspectRatioContainer.new()
@@ -489,7 +500,7 @@ func inspect_window_picture(hud: GameHUD, photo: Texture2D, freshly_wiped: bool)
 		var wipe := picture.create_tween()
 		wipe.tween_method(func(t: float): glass.set_shader_parameter("cleared",t), 0.0,1.0,.75)
 		wipe.tween_callback(func(): picture.material = null)
-	var note := hud.text_label("纱夜把布挪开。澪凑近玻璃，想找找自己认得的地方。", 16)
+	var note := hud.text_label("玻璃擦清了。照片里的石阶通向树后，澪凑近一些，想认出坡上的屋子。", 16)
 	hud.body.add_child(note)
 	var tree := photo_spot(picture, "树梢", Rect2(.25,.10,.30,.33), func():
 		note.text = "澪记得这棵树。小时候，雨落在树叶上的声音，比落在瓦上轻。")
@@ -498,6 +509,11 @@ func inspect_window_picture(hud: GameHUD, photo: Texture2D, freshly_wiped: bool)
 			game.show_cg("linearPhoto", recognize_photo, true))
 	var stairs := photo_spot(picture, "石阶", Rect2(.34,.69,.39,.23), func():
 		note.text = "石阶右边缺了一小块。她们刚刚就是从这里走上来的。")
+	for spot: Button in [tree, roof, stairs]:
+		# Text entries use the same observation and recognition callbacks as the picture.
+		var entry := hud.option(spot.tooltip_text, func(): spot.pressed.emit(), false, hud.footer)
+		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		entry.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tree.focus_neighbor_bottom = tree.get_path_to(roof)
 	roof.focus_neighbor_top = roof.get_path_to(tree)
 	roof.focus_neighbor_bottom = roof.get_path_to(stairs)
@@ -608,10 +624,12 @@ func reunite_at_workshop() -> void:
 		["陆","街南。……你们那儿也是一下就停的？"],
 	] + bridge_recollection() + [
 		["澪","你袖口还在滴水。"],
-		["陆","桶是从干井里提上来的，水却是去河里打的。婆婆也不记得我了。", "worried"],
-		["纱夜","怎么会？她还给我……"],
+		["陆","桶是从干井里提上来的，水却是去河里打的。婆婆也不记得我了，说今天十五号，明晚才放灯。", "worried"],
+		["纱夜","十五号？可她刚才说今晚放灯……连这块布都是她递给我的。", "worried"],
+		["澪","先别急着认这个日期。会不会是她记岔了？"],
+		["陆","我也这么想。可井水和绳子一起变了，DV 里刚拍的那段还在。"],
 		["纱夜","葵和苍真从桥头回来，得有人在这儿接他们。"],
-		["陆","刚才那段录像还在。我只去街南的井，拍同一个位置，就回来。"],
+		["陆","我只去街南的井，拍同一个位置，就回来。两段放在一起，等大家回来一块儿看。"],
 		["澪","我提灯到街角。你站到井沿上，我一抬头就看得见。"],
 		["纱夜","好，我守铺门。陆，你拍完记得朝灯挥一下手。"],
 		["陆","嗯。你看着我，我看着灯。"],
@@ -620,7 +638,7 @@ func reunite_at_workshop() -> void:
 		offer_return_to_well(), func(line: int):
 		if line == 0:
 			game.map.walk_actor("linear-mio", [Vector2i(8,10)], 1, 0, true)
-		elif line == 8 + bridge_recollection().size():
+		elif line == 10 + bridge_recollection().size():
 			game.map.walk_actor("linear-mio", [Vector2i(8,10),Vector2i(8,13),Vector2i(13,13),StoryRules.MIO_AT_FILM_CORNER], 0, 1.7, game.instant_cinematics()))
 
 func classroom_agreement() -> void:
@@ -798,7 +816,7 @@ func interact(action: String) -> bool:
 			if step() == "bucket_search" and rules.flag("linearFirstRecording"):
 				return_with_recording()
 			elif step() == "bucket_search":
-				game.talk([["澪", "你的手机还在炉边充着电呢。拍完了早点回来。"]])
+				game.talk([["澪", "你的手机还在炉边充着电呢。打完水早点回来。"]])
 			elif step() == "film":
 				game.talk([["澪", "我就在这儿举着灯。陆，站到缺口边上的时候，回头看看我。" if rules.flag("linearPhotoTouched") else "我们就在铺门口，绝不走开。一拍完那个缺口就立刻回来，听见喊声也别多留。"]])
 			else:
@@ -827,7 +845,7 @@ func interact(action: String) -> bool:
 				else:
 					game.talk([["纱夜", "先跟人家打声招呼吧。咱们这么多人进来，别吓着她。"]])
 			elif step() == "bucket_search":
-				game.talk([["纱夜", "外头雨还没小，拿好提梁，别滑倒了。"]])
+				game.talk([["纱夜", "外头雨还没小，路上慢点，别滑倒了。"]])
 			elif step() == "film":
 				game.talk([["纱夜", "我看着铺门。葵和苍真一回来，我就带他们去找你俩。" if rules.flag("linearPhotoTouched") else "我把铺门开着一点。真的只拍这一段就好，不许再去别的地方找人。", "worried"]])
 			elif step() == "discovery":
@@ -1431,6 +1449,7 @@ func viewfinder_panel(title: String, shots: Array) -> Array[Label]:
 
 func show_viewfinder(title: String, shots: Array, button: String, after: Callable) -> void:
 	preload("res://scripts/dv_viewer.gd").recording(game, title, shots[0][0], shots[0][1], button, after)
+	game.hud.size_menu_for_touch()
 
 func record_full_well() -> void:
 	game.score.play_sfx("tick")
@@ -1443,13 +1462,14 @@ func record_full_well() -> void:
 			game.map.update_view(Vector2(game.from),0,-1,rules,0.0),
 			func(): game.talk([
 				["纱夜","灯纸都贴完一圈了，陆还没回来。出去看看？"],
-				["澪","嗯。他说去找桶，附近屋檐下说不定有。先去北边那几户看看。"],
+				["澪","嗯。北边有几户人家，去问问有没有人见过他。"],
 				["纱夜","正好是你说的那段坡。我们一起去，找不到就回井边。"],
 			],func(): game.hud.show_notice("澪 · 制灯铺门外"))))
 
 func well_comparison() -> void:
 	var labels := viewfinder_panel("DV · 画面对照", [["上一段 · 井里有水", FULL_WELL], ["现在 · 井底干了", DRY_WELL]])
 	Evidence.comparison(game.hud, labels, compare_well)
+	game.hud.size_menu_for_touch()
 
 func compare_well() -> void:
 	if rules.flag("linearPhotoTouched"):
@@ -1628,7 +1648,8 @@ func finish_fog() -> void:
 		["", "灯火稳了。四个人挤在一小圈光里。雾退过街口，檐下挂灯的铁钩锈得发黑。"],
 		["苍真", "澪、纱夜、葵……陆呢？", "worried"],
 		["", "没人回答。苍真举起手，又数了一遍。"],
-		["纱夜", "他去井边补拍了。", "worried"],
+		["纱夜", "刚才在铺门口，陆说婆婆告诉他今天十五号。他打水回来，又去补拍那口干井了。" if rules.flag("linearPhotoTouched")
+			else "刚才铺里的日历已经是十五号。陆打水回来，又去补拍那口干井了。", "worried"],
 		["葵", "可他怎么还没回来？陆！你在哪儿？", "worried"],
 		["澪", "陆说过把手机放在灯铺。他要是回去找呢？挨着我走。", "worried"],
 		["葵", "要是他那边也起雾了呢？他说过认得回车站的灯。咱们要不要回站台找找？"],

@@ -6,6 +6,7 @@ const JOINED := preload("res://content/investigation/school-docket-joined.webp")
 const DESK := preload("res://content/investigation/school-audio-desk.webp")
 const DATES := ["七月十二日", "七月十五日", "现世"]
 const CARDS := ["在开着的门里试音", "从走廊钉上封板", "亲眼见到支线已断"]
+const RECORDS := ["书库的试音底联", "门外的验收联", "纱夜当场画的草图"]
 const SOURCES := ["白圈带", "蓝圈带", "台式话筒"]
 const OUTPUTS := ["监听耳机", "走廊喇叭"]
 
@@ -25,13 +26,19 @@ static func picture(hud: GameHUD, texture: Texture2D) -> void:
 	hud.option("放大 / 还原", func(): view.set_zoom(2.2 if view.zoom == 1.0 else 1.0), false, hud.footer)
 
 static func file(game: Node, replay := false) -> void:
+	var before_rockslide: bool = not replay and game.rules.active_era() == "0715"
 	var back: Callable = game.show_journal if replay else game.hud.close
-	var hud := folio(game, "旧校书库 · 南巷卷", back)
+	var hud := folio(game, "手记 · 南巷封路登记" if replay else "旧校书库 · 值日登记夹", back)
 	picture(hud, FILE)
-	hud.paragraph("七月十六日夜，南巷西口落石，步行者请从东口小桥来校。登记页只列封路地点，避难人的名字归在另一本册子里。")
-	hud.paragraph("附页 · 乙三广播室　七月十二日　开门试音。走廊收双音，值日签收。纸的右下角缺了一块，只剩半圈校印。", GameHUD.GOLD)
+	if before_rockslide:
+		hud.paragraph("纱夜翻到试音底联下面。再往后都是空表，「封路地点」那一栏还没有人填。")
+	else:
+		hud.paragraph("七月十六日夜，南巷西口落石，步行者请从东口小桥来校。登记页只列封路地点，避难人的名字归在另一本册子里。")
+	hud.paragraph("乙三广播室　七月十二日　开门试音。走廊收双音，值日签收。纸的右下角缺了一块，只剩半圈校印。", GameHUD.GOLD)
 	if replay:
 		hud.option("返回手记", back, false, hud.footer)
+	elif before_rockslide:
+		hud.option("合上登记夹", back, false, hud.footer).grab_focus()
 	else:
 		hud.option("抄下登记", func():
 			var first: bool = not game.rules.flag("linearCh4File")
@@ -42,7 +49,8 @@ static func file(game: Node, replay := false) -> void:
 				if game.rules.flag("linearCh4Matched"):
 					next = "十七号是栞，二十一号是澪。这一页我认得了。走，去看看工单上写的乙三。"
 				elif game.rules.flag("linearCh4WindowDesk") and game.rules.flag("linearCh4AisleDesk"):
-					next = "号数跟那两张桌子一样。保健室里也许登记过名字。"
+					next = "号数跟那两张桌子一样。回教室，用抄下的体检登记核对名字。" if game.rules.flag("linearCh4Medical") \
+						else "号数跟那两张桌子一样。保健室里也许登记过名字。"
 				elif game.rules.flag("linearCh4Medical"):
 					next = "这两个号，体检簿上也有。回教室看看，哪张桌子还挂着牌。"
 				elif game.rules.flag("linearCh4WindowDesk") or game.rules.flag("linearCh4AisleDesk"):
@@ -50,31 +58,33 @@ static func file(game: Node, replay := false) -> void:
 				game.talk([["苍真","我们看到的就是十六号夜里那次落石。这一页没记井边那个人的名字，也没写葵去了哪儿。" if game.rules.flag("linearCh3WellWitness") else "南巷落石的日子对上了，可登记里没提葵。"],
 					["纱夜","后面夹着一年甲班的单子……你看，这里写了两个借物号。"],
 					["澪",next]]), false, hud.footer).grab_focus()
+	hud.size_menu_for_touch()
 
-static func ledger(game: Node, feedback := "") -> void:
+static func ledger(game: Node, feedback := "", copied := false) -> void:
 	var rules: StoryRules = game.rules
-	var hud := folio(game, "保健室 · 七月十一日", game.hud.close)
+	var hud := folio(game, "手记 · 体检登记摘录" if copied else "保健室 · 七月十一日", game.hud.close)
 	if not rules.flag("linearCh4Medical"):
 		rules.state.flags.linearCh4Medical = true
 		game.save()
-	hud.paragraph("一年甲班体检　校医 守屋签记", GameHUD.GOLD)
+	hud.paragraph("七月十一日　一年甲班体检　校医 守屋签记", GameHUD.GOLD)
 	hud.paragraph("十七号　栞　用左手写名。左腕内侧有旧月牙疤。\n二十一号　澪　用右手写名。未见同样的疤。")
 	if rules.flag("linearCh4Matched"):
 		hud.paragraph("窗边是栞的桌子，门边是澪的。校医记下的是当年来体检的两个孩子。")
 	elif not rules.flag("linearCh4WindowDesk") or not rules.flag("linearCh4AisleDesk"):
-		hud.paragraph("登记照借物号排，没写谁坐在哪儿。教室里两张旧桌的借物牌还没看全。")
+		hud.paragraph("纱夜把这两行抄进手记。登记照借物号排，没写谁坐在哪儿，带到教室就能挨着桌子核对。")
 	else:
-		hud.paragraph("纱夜把你看到的两张桌画在簿子旁。把两个名字标回原位。")
+		hud.paragraph("纱夜把抄下的两行摊在课桌旁。把两个名字标回原位。" if copied else "纱夜把你看到的两张桌画在簿子旁。把两个名字标回原位。")
 		hud.paragraph("窗边 · 十七号，左边是铅槽。　门边 · 二十一号，右边是笔圈。")
 		if not feedback.is_empty(): hud.paragraph(feedback, GameHUD.GOLD)
-		hud.option("窗边写澪，门边写栞", func(): ledger(game, "纱夜把铅笔翻了个头：先看铜牌号。体检时用左手签名的是十七号。"))
+		hud.option("窗边写澪，门边写栞", func(): ledger(game, "纱夜把铅笔翻了个头：先看铜牌号。体检时用左手签名的是十七号。", copied))
 		hud.option("窗边写栞，门边写澪", func():
 			hud.close()
 			game.linear_preview.Chapter4.remember(game, "linearCh4Matched")
 			game.talk([["纱夜","你看。两个都来上过学，两个都各有一张桌子。"],
 				["澪","七月十一日。我能认出来的只有这页上的字。"],
 				["苍真","那就先写到这儿。走廊里还有间连门都封起来的屋子。"]]))
-	hud.option("合上登记簿", hud.close, false, hud.footer)
+	hud.option("收起摘录" if copied else "合上登记簿", hud.close, false, hud.footer)
+	hud.size_menu_for_touch()
 
 static func seal(game: Node) -> void:
 	var hud := folio(game, "广播室 · 跨纸的校印", game.hud.close)
@@ -82,6 +92,7 @@ static func seal(game: Node) -> void:
 	hud.paragraph("纱夜没有揭门上的纸角。她照着缺口把形状描进笔记，跟工单摆到一起。斜口处的朱线能接成同一圈，底联上露出「验收」的反写。")
 	hud.option("沿印口照过去", func(): game.linear_preview.Chapter4.to_fifteenth(game), false, hud.footer).grab_focus()
 	hud.option("收起", hud.close, false, hud.footer)
+	hud.size_menu_for_touch()
 
 static func card_order(value: Variant) -> Array:
 	var order: Array[int] = []
@@ -97,17 +108,18 @@ static func card_order(value: Variant) -> Array:
 static func timeline(game: Node, feedback := "") -> void:
 	var hud := folio(game, "乙三 · 三次勘查", game.hud.close)
 	var order := card_order(game.rules.state.get("ch4_order"))
-	hud.paragraph("验收联写着「七月十五日，门外封板」。苍真把书库的底联、门框上的纸和今天在走廊画的草图摊在一起。")
+	hud.paragraph("两份旧记录、一张断线草图。对上日期，找门还开着的那天。")
 	for i in DATES.size():
 		var card := PanelContainer.new()
 		card.add_theme_stylebox_override("panel", GameHUD.skin(Color("#24302e"), Color("#ae956950"), 4, 9))
 		hud.body.add_child(card)
 		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 12)
 		card.add_child(line)
 		var date := hud.text_label(DATES[i], 15, GameHUD.GOLD)
 		date.custom_minimum_size.x = 110
 		line.add_child(date)
-		hud.paragraph(CARDS[order[i]], GameHUD.IVORY, line)
+		hud.paragraph(CARDS[order[i]] + " · " + RECORDS[order[i]], GameHUD.IVORY, line)
 	var row := HBoxContainer.new()
 	hud.body.add_child(row)
 	for i in 2:
@@ -121,22 +133,15 @@ static func timeline(game: Node, feedback := "") -> void:
 		swap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		swap.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not feedback.is_empty(): hud.paragraph(feedback)
-	hud.option("翻看三份原始记录", func(): timeline(game, "底联：十二日，门内试音，走廊收到两声。\n门上的验收联：十五日，从门外封板。\n纱夜的草图：七年后的两截断线。哪一天拆线，纸上没写。"))
-	hud.option("核对记录", func():
+	hud.option("翻看三份原始记录", func(): timeline(game, "底联：十二日，门内试音，走廊收到两声。\n门上的验收联：十五日，从门外封板。\n纱夜的草图：现世亲眼看到的两截断线。哪一天拆线，纸上没写。"))
+	var ordered := order == [0, 1, 2]
+	hud.option("十二日进门，分别试磁带和话筒" if ordered else "核对记录", func():
 		if order != [0, 1, 2]:
 			timeline(game, "封板以后还要从门里试音，日期对得上吗？" if order.find(0) > order.find(1) else "纱夜画的是亲眼见到断线的日子。没人见到实际拆线的那天。")
 			return
-		prediction(game), false, hud.footer).grab_focus()
+		game.linear_preview.Chapter4.to_twelfth(game), false, hud.footer).grab_focus()
 	hud.option("暂时收起", hud.close, false, hud.footer)
-
-static func prediction(game: Node, feedback := "") -> void:
-	var hud := folio(game, "苍真的笔记 · 下一次查什么", func(): timeline(game))
-	hud.paragraph("三条记录都能对上同一扇门。苍真把铅笔递给你，指了指空白的一行。")
-	if not feedback.is_empty(): hud.paragraph(feedback, GameHUD.GOLD)
-	hud.option("十五日从屋里打开封板", func(): prediction(game, "钉头在走廊这面。十五日屋里的人碰不到它们。"))
-	hud.option("十二日进门，分别试磁带和话筒", func(): game.linear_preview.Chapter4.to_twelfth(game))
-	hud.option("断线足以确定声音是谁发出的", func(): prediction(game, "断线只能排除一种传声的办法。去门还开着的那天，留下这台机器自己的对照。"))
-	hud.option("再看记录", hud.on_back, false, hud.footer)
+	hud.size_menu_for_touch()
 
 static func tapes(game: Node) -> void:
 	var first: bool = not game.rules.flag("linearCh4Reels")
@@ -219,11 +224,12 @@ static func console(game: Node, feedback := "") -> void:
 		var uv: Vector2 = (event.position - (display.size - fitted) / 2.0) / fitted
 		if Rect2(.10,.43,.17,.14).has_point(uv): choose.call("ch4_source", 0)
 		elif Rect2(.10,.58,.17,.15).has_point(uv): choose.call("ch4_source", 1)
-		elif Rect2(.69,.15,.22,.45).has_point(uv): choose.call("ch4_source", 2)
+		elif Rect2(.69,.15,.22,.33).has_point(uv): choose.call("ch4_source", 2)
 		elif Rect2(.70,.62,.28,.37).has_point(uv): choose.call("ch4_output", 0)
-		elif Rect2(.65,.35,.05,.12).has_point(uv): choose.call("ch4_output", 1))
+		elif Rect2(.62,.38,.05,.10).has_point(uv): choose.call("ch4_output", 1))
 	hud.option("试送信号", func(): audition(game), false, hud.footer).grab_focus()
 	hud.option("离开调音台", hud.close, false, hud.footer)
+	hud.size_menu_for_touch()
 
 static func audition(game: Node) -> void:
 	var rules: StoryRules = game.rules
@@ -296,38 +302,29 @@ static func echo(game: Node, feedback := "") -> void:
 				func(): game.linear_preview.Chapter4.shift(game,"ch4_return","0712","school-corridor",Vector2i(18,3), func():
 					game.talk([["","两人一起把复写页贴近门框。门板退去，桌灯还亮着，空椅子歪向一边。"]]), "七月十二日　门内")), false, hud.footer)
 	hud.option("退到一旁", hud.close, false, hud.footer)
+	hud.size_menu_for_touch()
 
-static func report(game: Node, claim := "", feedback := "") -> void:
+static func report(game: Node) -> void:
 	var rules: StoryRules = game.rules
-	var hud := folio(game, "纱夜的复写页 · 哪些话能写下来", game.hud.close)
-	hud.paragraph("纱夜在苍真的折痕下面补了两行。每划掉一种说法，她都要留下一条别人也能复查的理由。")
-	if not feedback.is_empty(): hud.paragraph(feedback, GameHUD.GOLD)
-	if claim.is_empty():
-		for pair in [["带子事先录好了一整句话","tape","linearCh4TapeRuledOut"],["苍真正隔着门同我对话","live","linearCh4LiveRuledOut"]]:
-			if rules.flag(pair[2]):
-				hud.paragraph("已核对 · " + str(pair[0]) + ("　带轮早已停住。" if pair[1] == "tape" else "　第二个问题没有得到回答。"))
-			else:
-				hud.option(pair[0], func(): report(game, pair[1]))
-		if rules.flag("linearCh4TapeRuledOut") and rules.flag("linearCh4LiveRuledOut"):
-			hud.paragraph("能够确认的是一段有条件重复的旧声。镜架的主人身在何处，纸上仍空了一行。")
-			if game.focused.get("action", "") == "ch4-go-tower-trail":
-				hud.option("翻过侧门的移交牌", func(): game.linear_preview.Chapter4.finish(game), false, hud.footer).grab_focus()
-			else:
-				hud.option("去查侧门的移交牌", hud.close, false, hud.footer).grab_focus()
+	var hud := folio(game, "复写页 · 两个人见到的事", game.hud.close)
+	hud.paragraph("纱夜在苍真留下的折痕下面续写。澪守着灯，把自己看到的补在旁边。")
+	hud.paragraph("纱夜记 · 十二日，门槛外\n我看着带轮停下，他才临时选了那句话。走廊后来重复的，就是他停带以后说的话。")
+	hud.paragraph("澪补 · 现世，喇叭下\n我把灯移开，声音就断了。照回朱印以后又从头响，纱夜问的新问题始终没有得到回答。")
+	hud.paragraph("能留下的判断 · 试音带没有预录那句临时选的话。灯下的旧声反复重来，仍未回答新的问题。", GameHUD.GOLD)
+	hud.paragraph("两人一起看到的镜架和半页手记，记在下一行。苍真去了哪里，仍留着空白。")
+	var at_plaque: bool = game.focused.get("action", "") == "ch4-go-tower-trail"
+	var confirmed := rules.flag("linearCh4TapeRuledOut") and rules.flag("linearCh4LiveRuledOut")
+	if confirmed:
+		hud.paragraph("两人的观察已经记好。页脚指向书库侧门的移交牌。")
+		hud.option("翻过侧门的移交牌" if at_plaque else "去查侧门的移交牌", func():
+			if at_plaque: game.linear_preview.Chapter4.finish(game)
+			else: hud.close(), false, hud.footer).grab_focus()
 	else:
-		hud.paragraph("要检验「%s」，该拿哪条观察作依据？" % ("这句话预先录在试音带里" if claim == "tape" else "他在门后听见并回答了我"), GameHUD.GOLD)
-		for key in ["stopped","question","hiss","glasses"]:
-			var labels := {"stopped":"带轮停后，苍真才临时挑了一句话","question":"对着朱印问新问题，只有原句重来","hiss":"母带和门外都听得到末尾的沙声","glasses":"十二日的台脚有他的眼镜"}
-			hud.option(labels[key], func():
-				if claim == "tape" and key == "stopped" or claim == "live" and key == "question":
-					rules.state.flags["linearCh4TapeRuledOut" if claim == "tape" else "linearCh4LiveRuledOut"] = true
-					game.save()
-					report(game)
-				else:
-					var reason := {"hiss":"沙声认得出试音带。带子停以后那句话是从哪儿来的，还得另外查。",
-						"glasses":"镜架能确认他来过，说明不了一句话是在当时说的还是事先录的。",
-						"stopped":"停带排除了预录。要认出对方是不是正在听你说话，得拿你的新问题试。",
-						"question":"没有应答，能检验对面是否正在听。判断声音有没有录进磁带，要看当时的机器。"}
-					report(game, claim, reason[key]))
-		hud.option("先核对另一行", func(): report(game), false, hud.footer)
+		hud.option("记下观察，翻过移交牌" if at_plaque else "记下观察，去查侧门", func():
+			rules.state.flags.linearCh4TapeRuledOut = true
+			rules.state.flags.linearCh4LiveRuledOut = true
+			game.save()
+			if at_plaque: game.linear_preview.Chapter4.finish(game)
+			else: hud.close(), false, hud.footer).grab_focus()
 	hud.option("收起复写页", hud.close, false, hud.footer)
+	hud.size_menu_for_touch()

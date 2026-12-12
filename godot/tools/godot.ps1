@@ -263,7 +263,12 @@ switch ($Command) {
             @{ Name = 'linear-touch'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--skip-notice') },
             @{ Name = 'linear-legacy'; Script = 'res://tests/linear_preview.gd'; Args = @('--', '--legacy') },
             @{ Name = 'linear-dock'; Script = 'res://tests/linear_dock.gd'; Args = @() },
-            @{ Name = 'linear-school'; Script = 'res://tests/linear_school.gd'; Args = @() }
+            @{ Name = 'linear-school'; Script = 'res://tests/linear_school.gd'; Args = @() },
+            @{ Name = 'chapter-entry'; Script = 'res://tests/chapter_entry.gd'; Args = @() },
+            @{ Name = 'chapter-entry-touch'; Script = 'res://tests/chapter_entry.gd'; Args = @('--', '--touch') },
+            @{ Name = 'chapter-polish'; Script = 'res://tests/chapter_polish.gd'; Args = @() },
+            @{ Name = 'map-framing'; Script = 'res://tests/map_framing.gd'; Args = @() },
+            @{ Name = 'map-framing-touch'; Script = 'res://tests/map_framing.gd'; Args = @('--', '--touch') }
         )
         $previousAppData = $env:APPDATA
         $previousXdg = $env:XDG_DATA_HOME
@@ -283,7 +288,7 @@ switch ($Command) {
             $env:APPDATA = $previousAppData
             $env:XDG_DATA_HOME = $previousXdg
         }
-        Write-Host '原版、线性章节、触屏、旧档、界面及旧校专项测试通过。' -ForegroundColor Green
+        Write-Host '原版、章节、触屏、旧档、界面、旧校、入口、存档恢复与地图取景测试通过。' -ForegroundColor Green
         exit 0
     }
     'export' {

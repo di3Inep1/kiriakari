@@ -16,7 +16,8 @@ static func leader(state: Dictionary) -> int:
 	return MIO
 
 static func memory(state: Dictionary) -> bool:
-	return state.get("linear_step") in ["interlude", "ch3_interlude"]
+	var stage: String = state.get("linear_step", "")
+	return stage == "interlude" or (stage == "ch3_interlude" and not state.get("flags", {}).get("linearCh3WindowMemory", false))
 
 static func missing(state: Dictionary, actor: int) -> bool:
 	var stage: String = state.get("linear_step", "")

@@ -12,7 +12,7 @@ func run() -> void:
 	var classic := JSON.stringify(game.profile.data.journey)
 	var endings := JSON.stringify(game.gallery)
 
-	press("线性章节试玩")
+	press("章节与存档")
 	# Reset in memory so the test also works in a QA directory with an older preview.
 	game.linear_preview.start()
 	drain()
@@ -65,14 +65,14 @@ func run() -> void:
 			inspect(rider)
 		require(not rules.flag("linearTrainFogLine"), "Talking to every commuter including the developer never advances the journey")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(game.map.world.has_node("CityPassengers") and not object("trn-laptop").is_empty(), "The occupied carriage survives reloading")
 	inspect("trn-saya" if "--skip-notice" in OS.get_cmdline_user_args() else "trn-window")
 	require(rules.flag("linearTrainFogLine") and not rules.flag("linearTrainArrived") and not game.map.world.has_node("CityPassengers")
 		and object("trn-laptop").is_empty(), "The city stop empties the seats and unlocks the playable fog-line phase")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(not game.map.world.has_node("CityPassengers") and not object("trn-empty-seat").is_empty(), "The empty carriage survives reloading")
 	require(rules.is_open("prologue-train",Vector2i(11,6)), "The strap rider leaves a walkable space by the door")
@@ -84,7 +84,7 @@ func run() -> void:
 	check_refresh_pose()
 	await screenshot("linear-02-train")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(not game.hud.panel_open and game.score.train_muffled and game.map.carriage_air != null
 		and game.map.carriage_air.material.get_shader_parameter("arrival")==1.0,
@@ -147,7 +147,7 @@ func run() -> void:
 	require(object("ticket-0716").mark == "scenery" and not game.map.markers.has(object("ticket-0716").id),
 		"Collecting the ticket leaves the stamper without a pickup marker")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(rules.active_era() == "0716" and rules.state.zone == "station-office",
 		"Resuming preserves the ticket resonance even before ignition")
@@ -314,6 +314,14 @@ func run() -> void:
 		and "cg-linearWorkshop" in rules.state.seen and object("linear-riku").is_empty(),
 		"The workshop scene hands control to Riku")
 	await screenshot("linear-06-workshop")
+	inspect("linear-mio", false)
+	require("打完水" in game.active_dialogue[0][1] and "拍完" not in game.active_dialogue[0][1],
+		"Mio refers to the water errand before Riku decides to film the well")
+	drain()
+	inspect("linear-saya", false)
+	require("路上慢点" in game.active_dialogue[0][1] and not rules.has("wellBucket"),
+		"Saya warns about the rain without referring to a bucket Riku has not obtained")
+	drain()
 	check_walk("Riku")
 	inspect("go-town")
 	require(rules.is_open("town", Vector2i(17, 19)) and rules.is_open("town", Vector2i(19, 13))
@@ -336,12 +344,27 @@ func run() -> void:
 		check_legacy()
 	else:
 		press("录制")
+		await process_frame
+		require(game.active_dialogue.size() == 1 and game.active_dialogue[0][0] == "陆",
+			"Riku's private plan is shown before the viewpoint changes")
+		game.next_line()
+		require(game.active_dialogue.any(func(line: Array): return line[0] == "澪" and "见过他" in line[1])
+			and not game.active_dialogue.any(func(line: Array): return "找桶" in line[1]),
+			"Mio and Saya search for Riku without knowing his private plan at the well")
 		drain()
 		require(rules.controlled_actor() == 0 and rules.flag("linearFirstRecording") and not rules.has("wellBucket"),
 			"The full well recording cuts to Mio and Saya outside the workshop")
+		game.linear_preview.ask_saya()
+		require("陆还没回来" in game.active_dialogue[0][1] and "桶" not in game.active_dialogue[0][1],
+			"Saya's first search hint uses only the information she has witnessed")
+		drain()
 		if "--skip-notice" not in OS.get_cmdline_user_args():
 			inspect("well")
 		inspect("go-village-lane")
+		game.linear_preview.ask_saya()
+		require("再往上找找" in game.active_dialogue[0][1] and "桶" not in game.active_dialogue[0][1],
+			"The lane hint stays valid even when the party has not inspected the broken rope")
+		drain()
 		require(StoryRules.Party.members(rules.state) == [0,7] and game.map.actors.is_empty() and game.from == Vector2i(5,14) and game.facing == 3,
 			"Saya travels with Mio without a follower on the landing")
 		var lane_floor: TileMapLayer = game.map.world.get_node("TileLayer_LaneGravel")
@@ -395,13 +418,14 @@ func run() -> void:
 			require(game.map.studio_glimpse == null, "Approaching the window dispels the glimpse")
 			game.save()
 		game.show_home()
-		press("线性章节试玩")
+		press("章节与存档")
 		press("继续试玩")
 		require(rules.state.zone == "village-upper", "Resuming preserves the upper street")
 		require((game.map.studio_glimpse == null) == rules.flag("linearStudioGlimpsed"),
 			"Reloading remembers whether the glimpse already appeared")
 		inspect("village-photo")
 		require(not rules.flag("linearWindowWiped") and rules.active_era() == "0716", "Reaching the window while searching does not change the date")
+		require(photo_text_entries().is_empty(), "The wet window does not offer the three cleared-photo text entries")
 		press("离开橱窗")
 		game.on_action("bag")
 		press("纱夜")
@@ -410,11 +434,19 @@ func run() -> void:
 		press("擦开橱窗的水痕")
 		drain()
 		require(rules.flag("linearWindowWiped") and not rules.flag("linearPhotoTouched"), "The cloth clears the window before recognition")
+		require(photo_text_entries().size() == 3, "Wiping exposes three visible photo text entries without recognizing the roof")
+		if failed: return
 		press("离开橱窗")
+		game.linear_preview.ask_saya()
+		require(game.active_dialogue[0][1].contains("玻璃已经擦清") and not rules.flag("linearPhotoTouched"),
+			"Saya's hint acknowledges the wiped window without recognizing the photograph for the player")
+		drain()
 		game.show_home()
-		press("线性章节试玩")
+		press("章节与存档")
 		press("继续试玩")
 		inspect("village-photo")
+		await check_photo_text_entries()
+		if failed: return
 		await screenshot("party-window-recognize")
 		press("树梢")
 		press("石阶")
@@ -453,6 +485,8 @@ func run() -> void:
 		require(rules.state.zone == "town" and rules.controlled_actor() == 5 and rules.active_era()=="0715"
 			and "cg-linearPhoto" in rules.state.seen and "cg-linearCalendar" not in rules.state.seen,
 			"The photo shifts the whole village and returns to Riku by the well")
+		check_dv_reviews()
+		if failed: return
 		inspect("well")
 		await screenshot("linear-08-dv")
 		press("播放")
@@ -486,6 +520,14 @@ func run() -> void:
 	if rules.flag("linearPhotoTouched"):
 		for line in game.active_dialogue.size():
 			game.next_line()
+		require(game.active_dialogue.any(func(line: Array): return line[0] == "陆" and "婆婆" in line[1] and "十五号" in line[1] and "明晚" in line[1]),
+			"Riku tells Mio and Saya Nagi's July 15 date at the photo-route reunion")
+		require(not game.active_dialogue.any(func(line: Array): return line[0] in ["葵", "苍真"]),
+			"Aoi and Soma are not present to hear Riku's first date report")
+		require(game.active_dialogue.any(func(line: Array): return line[0] == "澪" and "记岔" in line[1])
+			and game.active_dialogue.any(func(line: Array): return line[0] == "陆" and "同一个位置" in line[1] and "一块儿看" in line[1]),
+			"Mio questions the reported date and Riku proposes a matching recording for the whole group")
+		if failed: return
 	require(game.active_dialogue.any(func(line: Array): return "桥头喊" in line[1]) == rules.flag("linearBridgeChecked"),
 		"Riku asks about the unanswered call only if he visited the bridge")
 	drain()
@@ -545,9 +587,11 @@ func run() -> void:
 	if touch:
 		check_touch_search()
 	for action: String in ([] if touch else ["town-saya", "town-aoi", "town-soma"]):
-		inspect(action)
+		inspect(action, false)
+		finish_fog_greeting()
 		if action == "town-saya":
 			require(rules.is_open("town", Vector2i(11, 11)), "A rescued companion frees the fog tile")
+	if failed: return
 	require(rules.active_era() == "present" and not rules.in_fog_hunt() and object("nagi").is_empty(),
 		"The search ends in the present with Nagi absent")
 	if not touch and "--legacy" not in OS.get_cmdline_user_args():
@@ -560,7 +604,7 @@ func run() -> void:
 	else:
 		inspect(first)
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(rules.controlled_actor()==0 and rules.flag("linearShutterSearched" if touch else "linearWellSearched"),
 		"Resuming after one search keeps Mio and remembers the first location")
@@ -590,7 +634,7 @@ func run() -> void:
 		"Mio stays in control through the end of Chapter 2")
 	await screenshot("linear-11-complete")
 	press("返回标题")
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(game.linear_preview.step() == "complete" and not rules.flag("linearCraneMemory"), "Existing Chapter 2 checkpoint can enter the interlude without replaying discovery")
 	var before_memory := JSON.stringify(rules.state.memories)
@@ -632,7 +676,7 @@ func run() -> void:
 	require(JSON.stringify(rules.state) == interlude_checkpoint, "Reviewing the crane keeps the search checkpoint")
 	await screenshot("linear-12-interlude")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(game.linear_preview.step() == "interlude_search" and not game.hud.panel_open, "Returning to the game resumes the search")
 	inspect("linear-aoi", false)
@@ -703,7 +747,7 @@ func run() -> void:
 		rules.state.flags.linearCh3WarningShared = true
 		game.save()
 		game.show_home()
-		press("线性章节试玩")
+		press("章节与存档")
 		press("继续试玩")
 		require(rules.state.zone == "village-shrine" and game.linear_preview.step() == "ch3_court" and rules.active_era() == "0716" and not rules.flag("linearCh3WellWitness") and rules.flag("linearCh3WarningShared"), "An old shared recording survives migration to the expanded shrine investigation")
 	inspect("village-hall")
@@ -739,7 +783,7 @@ func run() -> void:
 	var sash_first := "--skip-notice" in OS.get_cmdline_user_args()
 	inspect("sh-miko-stand" if sash_first else "sh-scrolls")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(rules.state.zone == "shrine-hall" and rules.flag("linearCh3Scroll") == (not sash_first)
 		and rules.flag("linearCh3Sash") == sash_first, "Either first hall clue survives reloading")
@@ -761,10 +805,14 @@ func run() -> void:
 	for symbol in ["舟","月","山","川","按下灯印"]:
 		press(symbol)
 	require(not rules.flag("linearCh3RiteSolved") and prop_sprite("sh-altar") != null, "An incorrect order keeps the drawer closed for a retry")
+	require(rules.state.get("ch3_lamp_order", []) == ["boat","moon","mountain","river"]
+		and game.hud.body.find_children("*", "Label", true, false).any(func(label: Label): return "川后面得留一个灯座" in label.text),
+		"An incorrect order preserves the arrangement and names the conflicting position")
+	press("全部取下")
 	press("月")
 	game.hud.close()
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	inspect("sh-altar", false)
 	require(rules.state.get("ch3_lamp_order", []) == ["moon"], "A partly placed stamp survives closing and loading the game")
@@ -776,7 +824,7 @@ func run() -> void:
 		"Seating the four stamps opens the drawer on the altar")
 	await screenshot("linear-13b-shrine-drawer")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(prop_sprite("sh-altar", true) != null, "Resuming the hall preserves the open drawer")
 	inspect("go-village-shrine")
@@ -841,7 +889,7 @@ func run() -> void:
 		"Mio lights the lip, Saya can call the workshop and Soma reaches Aoi from the opposite side")
 	if touch:
 		game.show_home()
-		press("线性章节试玩")
+		press("章节与存档")
 		press("继续试玩")
 		require(rules.state.linear_step == "ch3_well" and game.hud.dialog and not rules.flag("linearCh3WellWitness"), "Closing at the well replays the observation before recording it")
 	require(game.active_dialogue.any(func(line: Array): return "腐败的气味" in line[1])
@@ -860,11 +908,15 @@ func run() -> void:
 	require(rules.state.linear_step == "ch3_find_aoi" and rules.flag("linearCh3WellWitness")
 		and StoryRules.Party.members(rules.state) == [0,7,6] and not StoryRules.Party.missing(rules.state,8)
 		and StoryRules.Party.gear(rules.state,8).is_empty(), "Aoi takes her phone when she leaves the well; the others look for her")
+	for actor: String in ["linear-soma","linear-saya"]:
+		var search_line: Array = LinearPreview.Chapter3.companion_line(rules, actor)
+		require("沿街找" in search_line[1] and "旧校" not in search_line[1],
+			"The companion searches the street for Aoi before suggesting later destinations: " + actor)
 	game.show_save_menu()
 	await screenshot("party-save-portraits")
 	press("回到游戏")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(rules.state.linear_step == "ch3_find_aoi" and rules.active_era() == "0716", "Reload preserves the real search for Aoi")
 	inspect("linear-nagi")
@@ -920,7 +972,7 @@ func run() -> void:
 	press("返回章末")
 	require(JSON.stringify(rules.state) == ch3_checkpoint, "Warning replay remains read-only")
 	press("返回标题")
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(game.linear_preview.step() == "ch3_complete" and game.hud.panel_open, "Chapter 3 end card resumes directly")
 	press("进入间章 · 隔窗两声")
@@ -933,17 +985,27 @@ func run() -> void:
 		require(not rules.flag("linearCh3WindowAnswered"), "Listening leaves the knock for the player")
 	press("回敲两下")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
+	require(game.hud.body.find_children("*", "Label", true, false).any(func(l): return l.text == "东檐民居 · 童年")
+		and game.hud.body.find_children("*", "TextureRect", true, false).is_empty(),
+		"The childhood checkpoint identifies the twins' window without a present-day party")
 	press("继续试玩")
 	require(game.hud.dialog and rules.flag("linearCh3WindowAnswered") and "窗里的影子" in game.active_dialogue[0][1],
 		"A save after the knock resumes at the elder sister's reply")
 	for line in game.active_dialogue.size():
 		game.next_line()
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
+	var lane_portraits := ["澪 · 领队", "纱夜 · 同行", "苍真 · 同行", "陆 · 失踪", "葵 · 失踪"]
+	require(game.hud.body.find_children("*", "Label", true, false).any(func(l): return l.text == "南巷 · 存档时的队伍")
+		and game.hud.body.find_children("*", "TextureRect", true, false).map(func(face): return face.tooltip_text) == lane_portraits,
+		"The lane save card shows the three witnesses and the two missing friends")
 	press("继续试玩")
 	require(rules.flag("linearCh3WindowMemory") and "南巷" in game.active_dialogue[0][1] and rules.controlled_actor() == 0,
 		"The return checkpoint keeps Mio in the lane with Saya and Soma")
+	require(StoryRules.Party.members(rules.state) == [0,7,6]
+		and game.hud.party_strip.find_children("*", "TextureRect", true, false).map(func(face): return face.tooltip_text) == lane_portraits,
+		"Continuing the real-world reply restores the same roster to the HUD")
 	drain()
 	press("回看手记")
 	var interlude_end := JSON.stringify(rules.state)
@@ -980,6 +1042,7 @@ func check_south_shop() -> void:
 		"Asumi greets the group before the shop clues are inspected")
 	drain()
 	inspect("shopMemo")
+	game.hud.close()
 	inspect("se-window-dishes")
 	inspect("linear-mio", false)
 	require(game.active_dialogue[0][0] == "澪" and "纸架" in game.active_dialogue[0][1],
@@ -1055,7 +1118,7 @@ func check_search_orders() -> void:
 						game.hud.finish_typing()
 						game.on_action("inspect")
 					game.show_home()
-					press("线性章节试玩")
+					press("章节与存档")
 					press("继续试玩")
 					require(rules.flag("linearAoiByWell") and game.hud.dialog and "镜头盖" in game.active_dialogue[0][1],
 						"A save during Aoi's lead resumes the conversation where the last search ended")
@@ -1109,7 +1172,7 @@ func check_mio_room() -> void:
 	require(game.active_dialogue[0][0] == "纱夜 · 短信" and not rules.flag("linearRoomTextRead"), "Saya texts from outside the apartment")
 	drain()
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	require(rules.state.zone == room and rules.flag("linearRoomTextRead") and not rules.flag("linearRoomPacked")
 		and not game.hud.panel_open and object("room-phone").mark == "scenery"
@@ -1135,7 +1198,7 @@ func check_mio_room() -> void:
 				and resumed.flag("linearRoomPacked") and resumed.flag("linearRoomTextRead"),
 				"A save on removed floor or under the new bed resumes with the bag packed")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	inspect("room-bag", false)
 	require(game.active_dialogue.size() == 1 and not is_instance_valid(game.hud.closeup_picture)
@@ -1220,6 +1283,26 @@ func check_fog_edge(landing: Vector2i, action: String) -> void:
 	require(game.from == landing and game.progress < 0.0 and game.focused.get("action") == action,
 		"Holding towards the fog keeps the inspection in focus without slipping through: " + action)
 
+func finish_fog_greeting() -> void:
+	for line in game.active_dialogue.size():
+		game.next_line()
+	if not rules.in_fog_hunt():
+		var relay := ""
+		for line: Array in game.active_dialogue:
+			if line[0] == "纱夜": relay += str(line[1])
+		require(StoryRules.Party.members(rules.state) == [0,7,8,6]
+			and "十五号" in relay and "打水" in relay and "井" in relay,
+			"Saya relays July 15 and Riku's water errand with Aoi and Soma present after the fog")
+		if rules.flag("linearPhotoTouched"):
+			require("陆说" in relay and "婆婆" in relay and "日历" not in relay,
+				"The photo-route relay attributes the date to Riku and Nagi, not an unseen calendar")
+		else:
+			require("日历" in relay and "婆婆" not in relay,
+				"Legacy Saya cites the calendar she witnessed instead of the photo-route conversation")
+		require("录像" not in relay and "DV" not in relay,
+			"The date relay does not claim the reunited party watched Riku's footage")
+	if not failed: drain()
+
 func check_touch_search() -> void:
 	game.hud.set_desktop_mode(false)
 	var stick: ThumbStick = game.hud.stick
@@ -1237,7 +1320,7 @@ func check_touch_search() -> void:
 			game.update_focus()
 			require(rules.is_fog_target(game.focused.get("action","")), "Adjacent companion offers talk even from behind")
 			game.hud.action.emit("inspect")
-			drain()
+			finish_fog_greeting()
 			continue
 		var tap := InputEventScreenTouch.new()
 		tap.position = stick.get_global_transform_with_canvas() * (stick.home()+Vector2(axis)*stick.size.x*0.3)
@@ -1252,6 +1335,55 @@ func check_touch_search() -> void:
 			return
 	require(not rules.in_fog_hunt() and rules.flag("fogFoundSoma1"), "Simulated touch inputs reach all three companions via the north stairs")
 	game.hud.set_desktop_mode(true)
+
+func photo_text_entries() -> Dictionary:
+	var entries := {}
+	for button: Button in game.hud.overlay.find_children("*", "Button", true, false):
+		if button.text in ["树梢", "树下", "石阶"] and button.is_visible_in_tree() and not button.disabled:
+			entries[button.text] = button
+	return entries
+
+func check_photo_text_entries() -> void:
+	var was_desktop: bool = game.hud.desktop_mode
+	game.hud.set_desktop_mode(false)
+	game.linear_preview.street_photo()
+	await process_frame
+	await process_frame
+	var entries := photo_text_entries()
+	require(entries.size() == 3, "Reloading the wiped photo retains all three visible text entries")
+	if failed: return
+	var checkpoint := rules.state.duplicate(true)
+	for label: String in entries:
+		var button: Button = entries[label]
+		require(button.focus_mode == Control.FOCUS_ALL and button.size.x >= 68 and button.size.y >= 68,
+			"The photo text entry is focusable and touch-sized: " + label)
+		require(game.hud.footer.get_global_rect().encloses(button.get_global_rect())
+			and game.hud.root.get_global_rect().encloses(button.get_global_rect()),
+			"The photo observation remains fully visible in the fixed action row: " + label)
+		if DisplayServer.get_name() != "headless":
+			require(button.size.y * root.get_final_transform().get_scale().y >= 44,
+				"The photo text entry remains at least 44 window pixels tall: " + label)
+	await screenshot("photo-touch-observations")
+	var details := {"树梢":"雨落在树叶上的声音", "石阶":"石阶右边缺了一小块"}
+	for label: String in details:
+		entries[label].pressed.emit()
+		var copy: Array = game.hud.body.find_children("*", "Label", true, false)
+		require(copy.any(func(line: Label): return details[label] in line.text),
+			"The photo text entry uses the existing observation: " + label)
+		require(rules.active_era() == "0716" and not rules.flag("linearPhotoTouched") and "cg-linearPhoto" not in rules.state.seen,
+			"An ordinary photo text entry does not recognize the roof: " + label)
+	if failed: return
+	entries["树下"].pressed.emit()
+	require(is_instance_valid(game.hud.closeup_picture) and not rules.flag("linearPhotoTouched") and rules.active_era() == "0716",
+		"The tree-base text entry opens the original pointing CG before changing dates")
+	drain()
+	require(rules.state.zone == "town" and rules.controlled_actor() == 5 and rules.active_era() == "0715" and rules.flag("linearPhotoTouched"),
+		"Completing the text entry's CG follows the existing handover to Riku")
+	if failed: return
+	game.hud.set_desktop_mode(was_desktop)
+	require(rules.restore(checkpoint), "The wiped-photo checkpoint restores before checking the original picture hotspots")
+	game.begin_play(false)
+	inspect("village-photo")
 
 func check_legacy() -> void:
 	require(rules.controlled_actor() == 5 and rules.flag("linearFirstRecording") and not rules.has("wellBucket"),
@@ -1271,7 +1403,7 @@ func check_legacy() -> void:
 	game.handle_back()
 	require(not rules.flag("linearRainReplayed"), "Backing out does not count as hearing the recording")
 	game.show_home()
-	press("线性章节试玩")
+	press("章节与存档")
 	press("继续试玩")
 	inspect("linear-calendar")
 	press("播放")
@@ -1285,6 +1417,45 @@ func check_legacy() -> void:
 	inspect("well")
 	check_evidence_comparison()
 	drain()
+
+func check_dv_reviews() -> void:
+	var before := JSON.stringify(rules.state)
+	var desktop: bool = game.hud.desktop_mode
+	game.hud.set_desktop_mode(false)
+	game.on_action("bag")
+	press("便携 DV")
+	for complete: bool in [false, true]:
+		press("查看已录的满井片段")
+		var viewer = game.hud.body.find_child("DVViewer", true, false)
+		require(viewer != null and viewer.caption.get_theme_font_size("font_size") == GameHUD.TOUCH_FONT_SIZE
+			and viewer.done_button == null, "The personal DV review has a readable caption and no story action")
+		if failed: return
+		if complete:
+			press("播放")
+			require(viewer.finished, "The personal copy can play through before the required investigation")
+			game.handle_back()
+		else:
+			press("返回 DV 详情")
+		require(game.hud.body.find_children("*", "Button", true, false).any(func(b): return b.text == "查看已录的满井片段"),
+			"Leaving the DV review returns to its item details")
+	press("返回背包")
+	require(game.hud.body.find_children("*", "Label", true, false).any(func(l): return l.text == "陆的随身物品"),
+		"Leaving the item details returns to Riku's own bag")
+	game.handle_back()
+	game.show_journal()
+	press("回看 · 涨水的井 · DV")
+	var journal_view = game.hud.body.find_child("DVViewer", true, false)
+	require(journal_view != null and journal_view.clock.get_theme_font_size("font_size") == GameHUD.TOUCH_FONT_SIZE
+		and journal_view.caption.get_theme_font_size("font_size") == GameHUD.TOUCH_FONT_SIZE,
+		"The journal uses the same touch-sized timecode and caption")
+	if failed: return
+	press("播放")
+	press("返回手记")
+	require(game.hud.body.find_children("*", "Button", true, false).any(func(b): return b.tooltip_text == "回看 · 涨水的井 · DV")
+		and JSON.stringify(rules.state) == before and not rules.flag("linearRainReplayed"),
+		"Both optional reviews leave the story evidence pending and return to their own source")
+	game.handle_back()
+	game.hud.set_desktop_mode(desktop)
 
 func check_evidence_comparison() -> void:
 	require(not rules.flag("linearComparedWell"), "Opening the comparison does not confirm evidence")

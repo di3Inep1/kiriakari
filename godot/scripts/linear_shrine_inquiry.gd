@@ -1,5 +1,5 @@
 extends RefCounted
-## The July 15 ceremonial register is independent of the classic shrine lock.
+## The festival register is independent of the classic shrine lock.
 
 const NOTES := {
 	"village-basin": ["linearCh3Basin", "手水舍的石刻", "月印在川印之前。", "澪", "看水槽边，月亮的刻痕在上游。顺着刻线摸过去，才是川。"],
@@ -53,12 +53,6 @@ static func interact(game: Node, action: String) -> bool:
 		"shopMemo":
 			if rules.flag("linearCh3DeliveryMatched"):
 				game.note("两联的水印和针孔都合上了。去处一栏写的是「南巷西口，石墙外收灯」。")
-			elif rules.flag("linearCh3PaperMark") and not rules.flag("linearCh3Pinholes"):
-				game.note("三张单子里有不止一张印着半月。窗边的蓝边碟下还压着东西。")
-			elif rules.flag("linearCh3Pinholes") and not rules.flag("linearCh3PaperMark"):
-				game.note("光对上孔眼还分不出来。纸架上也有这批灯纸，拿起来透光看看。")
-			elif not rules.flag("linearCh3PaperMark") or not rules.flag("linearCh3Pinholes"):
-				game.note("三张交接联的日期完全一样。葵看了看纸架，又望向窗边那只蓝边碟。")
 			else:
 				slips(game)
 		"asumi":
@@ -81,6 +75,15 @@ static func saved_order(rules: StoryRules) -> Array:
 				return []
 			valid.append(key)
 	return valid
+
+static func ritual_feedback(order: Array) -> String:
+	if order.find("moon") > order.find("river"):
+		return "水槽的刻线先经过月，再到川。这两枚的先后反了。"
+	if order.find("moon") > order.find("mountain"):
+		return "小祠写着先送月灯，再送山灯。先调换这两枚的顺序。"
+	if order.find("mountain") != order.find("moon") + 1:
+		return "古卷把月灯和山灯连在一起。两枚之间还隔着别的灯印。"
+	return "送灯签写着川灯还要交给下一位。川后面得留一个灯座。"
 
 static func ritual(game: Node, order: Array, feedback := "") -> void:
 	var hud: GameHUD = game.hud
@@ -108,11 +111,13 @@ static func ritual(game: Node, order: Array, feedback := "") -> void:
 	if not feedback.is_empty():
 		hud.paragraph(feedback)
 	hud.option("撤回一枚", func(): ritual(game, order.slice(0, order.size()-1)), order.is_empty(), hud.footer)
+	hud.option("全部取下", func(): ritual(game, []), order.is_empty(), hud.footer)
 	hud.option("按下灯印", func():
 		if order == RITE:
 			complete_ritual(game)
 		else:
-			ritual(game, [], "木屉只动了一下。葵把灯印放回手边，重新对照四条记录。"), order.size() != RITE.size(), hud.footer)
+			ritual(game, order, ritual_feedback(order)), order.size() != RITE.size(), hud.footer)
+	hud.size_menu_for_touch()
 
 static func complete_ritual(game: Node) -> void:
 	var rules: StoryRules = game.rules
@@ -151,3 +156,4 @@ static func slips(game: Node, feedback := "") -> void:
 				["葵", "是我拍到的那个墙角。要是陆问过路，收灯的人也许见过他。"],
 				["纱夜", "路过石井再喊一声吧。散场的人都走光了，现在该听得见了。"]]))
 	hud.option("问问纱夜", func(): slips(game, "纱夜把灯挪近了些。「你看，透出半个月亮。再把边沿合起来，看两个针眼能不能一起对上。」"))
+	hud.size_menu_for_touch()

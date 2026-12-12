@@ -55,6 +55,8 @@ const SMOKED_BRONZE := preload("res://content/ui-smoked-bronze.webp")
 const GRID_GAP := 8.0
 const GRID_DOCK_HEIGHT := 126.0
 const GRID_SIDE_MIN := 208.0
+const TOUCH_BUTTON_HEIGHT := 68.0
+const TOUCH_FONT_SIZE := 22
 const READ_TAP_SLOP := 12
 const NO_READING_POINTER := -2
 
@@ -108,16 +110,21 @@ var actor_label: Label
 var party_strip := VBoxContainer.new()
 var era_bar: PanelContainer
 var era_row: HFlowContainer
+var era_scroll := ScrollContainer.new()
 var hint: Label
 var hint_plate: PanelContainer
 var dock_text_box: VBoxContainer
 var dock_status: Label
+var dock_status_scroll := ScrollContainer.new()
 var play_dock: Panel
 var toast: Label
 var toast_plate: Panel
+var toast_scroll := ScrollContainer.new()
 var phase: Button
 var inspect: Button
 var toast_timer := Timer.new()
+var save_failed := false
+var notice_message := ""
 var body: Container
 var title_cast_frames: Array[Texture2D] = []
 var title_cast_index := -1
@@ -230,6 +237,8 @@ func _ready() -> void:
 	party_strip.name = "PartyStrip"
 	party_strip.hide()
 	side_panel.add_child(party_strip)
+	party_strip.child_entered_tree.connect(func(_child: Node): update_dock_layout.call_deferred())
+	party_strip.visibility_changed.connect(func(): update_dock_layout.call_deferred())
 	area = text_label("", 13, GOLD_BRIGHT)
 	area.autowrap_mode = TextServer.AUTOWRAP_OFF
 	area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -252,7 +261,10 @@ func _ready() -> void:
 	era_row = HFlowContainer.new()
 	era_row.add_theme_constant_override("h_separation", 4)
 	era_row.add_theme_constant_override("v_separation", 4)
-	era_bar.add_child(era_row)
+	era_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	era_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	era_bar.add_child(era_scroll)
+	era_scroll.add_child(era_row)
 	era_bar.hide()
 
 	# Secondary utility actions.
@@ -333,6 +345,10 @@ func _ready() -> void:
 	dock_status.add_theme_constant_override("line_spacing", 2)
 	dock_status.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dock_text_box.add_child(dock_status)
+	dock_status_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	dock_status_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	dock_status_scroll.hide()
+	dock_text_box.add_child(dock_status_scroll)
 
 	# Primary actions in the dedicated reading deck.
 	phase = button_on(play_dock, "引灯", "phase", Vector2(62, 62), Vector2(-162, -36), Control.PRESET_CENTER_RIGHT)
@@ -345,7 +361,6 @@ func _ready() -> void:
 	inspect_badge = add_key_badge(inspect, "E", Vector2(0, 8))
 	set_phase_visual(false, false)
 	set_inspect_visual(false, "调查")
-	set_desktop_mode(is_desktop_platform())
 
 	# Non-blocking notification ribbon.
 	toast_plate = Panel.new()
@@ -361,17 +376,22 @@ func _ready() -> void:
 	toast.max_lines_visible = 5
 	toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fill(toast_plate, toast)
-	toast.offset_left = 10
-	toast.offset_right = -10
-	toast.offset_top = 6
-	toast.offset_bottom = -6
+	fill(toast_plate, toast_scroll)
+	toast_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	toast_scroll.offset_left = 10
+	toast_scroll.offset_right = -10
+	toast_scroll.offset_top = 6
+	toast_scroll.offset_bottom = -6
+	toast.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toast.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	toast_scroll.add_child(toast)
+	set_desktop_mode(is_desktop_platform())
 
 	add_child(toast_timer)
 	toast_timer.one_shot = true
 	toast_timer.timeout.connect(func():
-		toast.text = ""
-		toast_plate.hide())
+		notice_message = ""
+		update_notice())
 	fill(root, overlay)
 	overlay.hide()
 	root.resized.connect(update_dock_layout)
@@ -403,6 +423,14 @@ func set_desktop_mode(enabled: bool) -> void:
 	stick.visible = not enabled and not panel_open
 	if is_instance_valid(dock_text_box):
 		dock_text_box.offset_left = 22 if enabled else 124
+		var status_parent: Control = dock_text_box if enabled else dock_status_scroll
+		if dock_status.get_parent() != status_parent:
+			dock_status.reparent(status_parent)
+		dock_status_scroll.visible = not enabled
+		dock_status_scroll.scroll_vertical = 0
+		toast_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if enabled else ScrollContainer.SCROLL_MODE_AUTO
+		toast_scroll.mouse_filter = Control.MOUSE_FILTER_IGNORE if enabled else Control.MOUSE_FILTER_STOP
+		era_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if enabled else ScrollContainer.SCROLL_MODE_AUTO
 	if enabled:
 		stick.clear()
 	for badge: Control in key_badges:
@@ -458,10 +486,52 @@ func update_dock_layout() -> void:
 	place_rect(play_dock, dock_rect)
 	place_rect(location_title, Rect2(14, 12, side_rect.size.x - 28, 32))
 	place_rect(actor_label, Rect2(14, 46, side_rect.size.x - 28, 22))
+	location_title.add_theme_font_size_override("font_size", 16 if desktop_mode else TOUCH_FONT_SIZE)
+	location_title.max_lines_visible = -1 if desktop_mode else 2
+	location_title.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if desktop_mode else TextServer.OVERRUN_TRIM_ELLIPSIS
+	actor_label.add_theme_font_size_override("font_size", 13 if desktop_mode else TOUCH_FONT_SIZE)
+	area.add_theme_font_size_override("font_size", 13 if desktop_mode else TOUCH_FONT_SIZE)
+	area_plate.reset_size()
+	fog_label.add_theme_font_size_override("font_size", 16 if desktop_mode else TOUCH_FONT_SIZE)
 	for i in utility_buttons.size():
 		place_rect(utility_buttons[i], Rect2(12, 78 + i * 44, side_rect.size.x - 24, 38))
+		utility_buttons[i].add_theme_font_size_override("font_size", 14 if desktop_mode else TOUCH_FONT_SIZE)
 	place_rect(era_bar, Rect2(12, 214, side_rect.size.x - 24, 0))
 	place_rect(party_strip, Rect2(14, 214, side_rect.size.x - 28, 56))
+	var sidebar_bottom := 302.0
+	if not desktop_mode:
+		var heading_height := maxf(32.0, location_title.get_minimum_size().y)
+		place_rect(location_title, Rect2(14, 12, side_rect.size.x - 28, heading_height))
+		place_rect(actor_label, Rect2(14, 16 + heading_height, side_rect.size.x - 28, 30))
+		var tools_top := 58.0 + heading_height
+		var columns := 3 if side_rect.size.x >= 240.0 else 2
+		var button_gap := 8.0 if side_rect.size.x >= 352.0 else 6.0
+		var button_width := (side_rect.size.x - 24.0 - (columns - 1) * button_gap) / columns
+		for i in utility_buttons.size():
+			var width := side_rect.size.x - 24.0 if columns == 2 and i == 2 else button_width
+			var button_row := floori(float(i) / columns)
+			place_rect(utility_buttons[i], Rect2(12 + (i % columns) * (button_width + button_gap), tools_top + button_row * (TOUCH_BUTTON_HEIGHT + 8), width, TOUCH_BUTTON_HEIGHT))
+		utility_buttons[2].text = ("重试" if columns == 3 and side_rect.size.x < 352.0 else "重试存档") if save_failed else "存档"
+		var roster_top := utility_buttons[-1].get_rect().end.y + 14.0
+		for label: Label in party_strip.find_children("*", "Label", true, false):
+			label.size.x = side_rect.size.x - 28.0
+			label.add_theme_font_size_override("font_size", TOUCH_FONT_SIZE)
+		for face: TextureRect in party_strip.find_children("*", "TextureRect", true, false):
+			face.custom_minimum_size = Vector2.ONE * minf(40.0, (side_rect.size.x - 40.0) / 5.0)
+		place_rect(party_strip, Rect2(14, roster_top, side_rect.size.x - 28, 0))
+		var era_height := minf(148.0, side_rect.size.y - roster_top - 84.0)
+		place_rect(era_bar, Rect2(12, roster_top, side_rect.size.x - 24, era_height))
+		sidebar_bottom = roster_top
+		if party_strip.visible:
+			sidebar_bottom += party_strip.get_combined_minimum_size().y + 12.0
+		if era_bar.visible:
+			sidebar_bottom += era_height + 12.0
+	else:
+		utility_buttons[2].text = "重试存档" if save_failed else "存档"
+		for label: Label in party_strip.find_children("*", "Label", true, false):
+			label.add_theme_font_size_override("font_size", 14 if label.text == "童年回忆" else 12)
+		for face: TextureRect in party_strip.find_children("*", "TextureRect", true, false):
+			face.custom_minimum_size = Vector2(26, 26)
 	area_plate.position = scene_rect.position + Vector2(10, 10)
 	if is_instance_valid(fog_plate):
 		fog_plate.position = Vector2(scene_rect.end.x - fog_plate.size.x - 10.0, scene_rect.position.y + 10.0)
@@ -477,18 +547,31 @@ func update_dock_layout() -> void:
 	dock_text_box.add_theme_constant_override("separation", 6)
 	hint_plate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	dock_status.add_theme_font_size_override("font_size", 14)
-	dock_status.max_lines_visible = 3
-	dock_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hint.add_theme_font_size_override("font_size", 14 if desktop_mode else TOUCH_FONT_SIZE)
+	dock_status.add_theme_font_size_override("font_size", 14 if desktop_mode else TOUCH_FONT_SIZE)
+	dock_status.max_lines_visible = 3 if desktop_mode else -1
+	dock_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if desktop_mode else TextServer.OVERRUN_NO_TRIMMING
 	inspect.offset_left = -104
 	inspect.offset_right = -16
-	inspect.offset_top = -30
-	inspect.offset_bottom = 30
-	phase.offset_left = -180
+	inspect.offset_top = -30 if desktop_mode else -TOUCH_BUTTON_HEIGHT / 2
+	inspect.offset_bottom = 30 if desktop_mode else TOUCH_BUTTON_HEIGHT / 2
+	inspect.add_theme_font_size_override("font_size", 16 if desktop_mode else TOUCH_FONT_SIZE)
+	phase.offset_left = -180 if desktop_mode else -182
 	phase.offset_right = -114
+	phase.offset_top = -36 if desktop_mode else -TOUCH_BUTTON_HEIGHT / 2
+	phase.offset_bottom = 26 if desktop_mode else TOUCH_BUTTON_HEIGHT / 2
+	phase.add_theme_font_size_override("font_size", 14 if desktop_mode else TOUCH_FONT_SIZE)
 	if is_instance_valid(toast_plate):
 		var notice_height := minf(116.0, maxf(60.0, side_rect.size.y - 314.0))
-		place_rect(toast_plate, Rect2(12, side_rect.size.y - notice_height - 12, side_rect.size.x - 24, notice_height))
+		var notice_top := side_rect.size.y - notice_height - 12
+		if not desktop_mode:
+			notice_top = sidebar_bottom
+			notice_height = maxf(44.0, side_rect.size.y - notice_top - 12.0)
+		place_rect(toast_plate, Rect2(12, notice_top, side_rect.size.x - 24, notice_height))
+		toast.add_theme_font_size_override("font_size", 13 if desktop_mode else TOUCH_FONT_SIZE)
+		toast.clip_text = desktop_mode
+		toast.max_lines_visible = 5 if desktop_mode else -1
+		toast.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS if desktop_mode else TextServer.OVERRUN_NO_TRIMMING
 	if dialog and is_instance_valid(dialog_card):
 		place_rect(dialog_card, dock_rect)
 	if is_instance_valid(choice_panel):
@@ -507,6 +590,7 @@ func set_location(place: String, full_label := "", actor_name := "") -> void:
 	area.visible = not area.text.is_empty() and area.text != place
 	area_plate.visible = area.visible
 	area_plate.reset_size()
+	update_dock_layout()
 
 func set_fog_timer(seconds: float) -> void:
 	fog_plate.visible = seconds >= 0.0
@@ -525,6 +609,7 @@ func set_dock_status(text: String) -> void:
 	if is_instance_valid(dock_status):
 		dock_status.text = text
 		dock_status.tooltip_text = text if linear_mode else ""
+		dock_status_scroll.scroll_vertical = 0
 
 func set_phase_visual(lit: bool, is_echo: bool, era_id := "present") -> void:
 	phase.disabled = false
@@ -555,9 +640,9 @@ func set_era_bar(lit: bool, eras: Array[String], current_era: String) -> void:
 		var short_txt: String = StoryRules.ERA_INFO.get(eid, {}).get("short", eid)
 		var btn := Button.new()
 		btn.text = ("%d·%s" % [i + 1, short_txt]) if desktop_mode else short_txt
-		btn.custom_minimum_size = Vector2(56, 26)
+		btn.custom_minimum_size = Vector2(56, 26) if desktop_mode else Vector2(68, TOUCH_BUTTON_HEIGHT)
 		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 12)
+		btn.add_theme_font_size_override("font_size", 12 if desktop_mode else TOUCH_FONT_SIZE)
 		var is_cur := eid == current_era
 		btn.add_theme_color_override("font_color", Color("#fff6de") if is_cur else Color("#c9d4dc"))
 		btn.add_theme_stylebox_override("normal", button_skin("normal", is_cur, 8, 3))
@@ -565,6 +650,7 @@ func set_era_bar(lit: bool, eras: Array[String], current_era: String) -> void:
 		btn.add_theme_stylebox_override("pressed", button_skin("pressed", is_cur, 8, 3))
 		btn.pressed.connect(func(): era_selected.emit(eid))
 		era_row.add_child(btn)
+	update_dock_layout.call_deferred()
 
 func set_inspect_visual(active: bool, label_text: String) -> void:
 	inspect.text = label_text
@@ -764,12 +850,30 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func show_notice(message: String, duration := 3.8) -> void:
-	toast.text = message
-	toast.tooltip_text = message
-	toast_plate.visible = not message.is_empty()
+	notice_message = message
+	update_notice()
+	toast_timer.stop()
 	if not message.is_empty():
-		update_dock_layout()
 		toast_timer.start(duration)
+
+func update_notice() -> void:
+	toast.text = ("存档失败 · 进度未保存" + ("\n" if not notice_message.is_empty() else "")) if save_failed else ""
+	toast.text += notice_message
+	toast_scroll.scroll_vertical = 0
+	toast.tooltip_text = toast.text
+	toast_plate.visible = not toast.text.is_empty()
+	if toast_plate.visible:
+		update_dock_layout()
+
+func set_save_failed(active: bool, recovered := true) -> void:
+	if save_failed == active: return
+	save_failed = active
+	utility_buttons[2].text = "重试存档" if active else "存档"
+	toast.add_theme_color_override("font_color", Color("#ffb98c") if active else GOLD_BRIGHT)
+	if active:
+		update_notice()
+	else:
+		show_notice("进度已保存。" if recovered else "")
 
 func fade_in_overlay(duration := 0.32) -> void:
 	if DisplayServer.get_name() == "headless" or duration <= 0.0:
@@ -861,7 +965,7 @@ func close() -> void:
 	play_dock.show()
 	stick.visible = not desktop_mode
 
-func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
+func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool, scope := "") -> void:
 	close()
 	play.hide()
 	panel_open = true
@@ -941,24 +1045,36 @@ func title_screen(true_ending_unlocked: bool, saya_fate_revealed: bool) -> void:
 	logo.anchor_bottom = .77
 
 	var menu_bar := Panel.new()
+	var menu_height := 62 if desktop_mode else 88
 	var menu_ink := ink_surface()
 	menu_ink.edge = Color(accent, .54)
 	menu_bar.add_theme_stylebox_override("panel", menu_ink)
 	menu_bar.self_modulate.a = .92
 	overlay.add_child(menu_bar)
 	menu_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	menu_bar.offset_top = -62
+	menu_bar.offset_top = -menu_height
 	menu_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body = HBoxContainer.new()
 	overlay.add_child(body)
 	body.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	body.offset_top = -57
+	body.offset_top = -menu_height + 5
 	body.offset_bottom = -9
 	body.offset_left = 18
 	body.offset_right = -18
 	(body as HBoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_theme_constant_override("separation", 6)
 	body.set_meta("title_actions", true)
+	var scope_label := text_label(scope, 16, IVORY)
+	scope_label.name = "TitleScope"
+	scope_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	scope_label.add_theme_color_override("font_shadow_color", Color("#050a12"))
+	scope_label.add_theme_constant_override("shadow_offset_x", 1)
+	scope_label.add_theme_constant_override("shadow_offset_y", 2)
+	scope_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.add_child(scope_label)
+	scope_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	scope_label.offset_top = -menu_height - 36
+	scope_label.offset_bottom = -menu_height - 8
 
 func show_departure_news(advance: Callable) -> void:
 	show_closeup(DEPARTURE_NEWS, advance, "", "", false)
@@ -1027,16 +1143,16 @@ func show_closeup(art: Texture2D, advance: Callable, title := "", description :=
 		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		caption.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.add_child(caption)
-		caption.add_child(text_label(title if not title.is_empty() else "剧情插画", 16, GOLD_BRIGHT))
+		caption.add_child(text_label(title if not title.is_empty() else "剧情插画", 16 if desktop_mode else 20, GOLD_BRIGHT))
 		if not description.is_empty():
-			caption.add_child(text_label(description, 15))
+			caption.add_child(text_label(description, 15 if desktop_mode else TOUCH_FONT_SIZE))
 		var actions := VBoxContainer.new()
 		actions.alignment = BoxContainer.ALIGNMENT_CENTER
 		actions.add_theme_constant_override("separation", 4)
 		row.add_child(actions)
 		var next := option("继续", advance, false, actions)
 		next.name = "CGContinue"
-		next.custom_minimum_size = Vector2(104, 44)
+		next.custom_minimum_size = Vector2(104, 44 if desktop_mode else TOUCH_BUTTON_HEIGHT)
 		next.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		next.mouse_filter = Control.MOUSE_FILTER_STOP
 		next.add_theme_stylebox_override("normal", button_skin("normal", true))
@@ -1046,7 +1162,7 @@ func show_closeup(art: Texture2D, advance: Callable, title := "", description :=
 			key_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			actions.add_child(key_tip)
 	else:
-		picture.offset_bottom = -57
+		picture.offset_bottom = -57 if desktop_mode else -92
 		ending_continue(stage, advance)
 	return picture
 
@@ -1054,7 +1170,7 @@ func ending_continue(stage: Control, advance: Callable) -> void:
 	var controls := HBoxContainer.new()
 	stage.add_child(controls)
 	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	controls.offset_top = -54
+	controls.offset_top = -54 if desktop_mode else -(TOUCH_BUTTON_HEIGHT + 14.0)
 	controls.offset_bottom = -14
 	controls.alignment = BoxContainer.ALIGNMENT_CENTER
 	var next := option("继续", advance, false, controls)
@@ -1195,15 +1311,16 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 			avatar.custom_minimum_size = Vector2(44, 44)
 			avatar.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			header.add_child(avatar)
-		var heading := text_label(title, 15 if dialogue else 22, GOLD_BRIGHT)
+		var heading_size := (15 if desktop_mode else 20) if dialogue else 22
+		var heading := text_label(title, heading_size, GOLD_BRIGHT)
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(heading)
 		if dismissible:
 			close_button = Button.new()
 			close_button.text = "关闭"
-			close_button.custom_minimum_size = Vector2(64, 32)
-			close_button.add_theme_font_size_override("font_size", 15)
+			close_button.custom_minimum_size = Vector2(64, 32) if desktop_mode else Vector2(88, TOUCH_BUTTON_HEIGHT)
+			close_button.add_theme_font_size_override("font_size", 15 if desktop_mode else TOUCH_FONT_SIZE)
 			close_button.pressed.connect(func(): action.emit("close"))
 			header.add_child(close_button)
 
@@ -1214,6 +1331,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 
 	var scroll := ScrollContainer.new()
 	dialog_scroll = scroll
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = READ_TAP_SLOP
 	if dialogue and not has_choices:
@@ -1257,6 +1375,7 @@ func panel(title: String, dialogue := false, dismissible := true, bottom_sheet :
 		choice_panel.add_child(column)
 		column.add_child(text_label("选择", 16, GOLD_BRIGHT))
 		var choices_scroll := ScrollContainer.new()
+		choices_scroll.follow_focus = true
 		choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		choices_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(choices_scroll)
@@ -1274,7 +1393,7 @@ func scroll_dialogue_forward() -> bool:
 	return true
 
 func paragraph(content: String, color := IVORY, host: Container = null) -> void:
-	var lbl := text_label(content, 16, color)
+	var lbl := text_label(content, 16 if desktop_mode else TOUCH_FONT_SIZE, color)
 	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lbl.custom_minimum_size.x = 1
 	lbl.add_theme_constant_override("line_spacing", 4)
@@ -1299,6 +1418,9 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	if destination == choice_box:
 		result.custom_minimum_size.y = 42
 		result.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if not desktop_mode:
+		result.custom_minimum_size.y = maxf(result.custom_minimum_size.y, TOUCH_BUTTON_HEIGHT)
+		result.add_theme_font_size_override("font_size", TOUCH_FONT_SIZE)
 	if not dialog and not destination.get_meta("title_actions", false) and destination != footer:
 		result.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	result.disabled = disabled
@@ -1306,9 +1428,7 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 	if destination != footer and not destination.get_meta("title_actions", false):
 		result.mouse_filter = Control.MOUSE_FILTER_PASS
 	if destination == footer:
-		result.custom_minimum_size.x = 88 if dialog else 110
-		if dialog and not desktop_mode:
-			result.custom_minimum_size.y = 44
+		result.custom_minimum_size.x = 88 if dialog else (110 if desktop_mode else 140)
 		footer.show()
 		if caption in ["继续", "确认", "使用"]:
 			var py := 4 if dialog else 7
@@ -1324,6 +1444,7 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 			footer.add_child(key_tip)
 		return result
 	if destination.get_meta("title_actions", false):
+		result.add_theme_font_size_override("font_size", 16 if desktop_mode else 22)
 		var selected := StyleBoxFlat.new()
 		selected.bg_color = Color("#8f704b30")
 		selected.border_color = GOLD
@@ -1336,6 +1457,16 @@ func option(caption: String, on_press: Callable, disabled := false, host: Contai
 		result.add_theme_stylebox_override("disabled", StyleBoxEmpty.new())
 	destination.add_child(result)
 	return result
+
+func size_menu_for_touch() -> void:
+	if desktop_mode: return
+	for label: Label in body.find_children("*", "Label", true, false):
+		label.add_theme_font_size_override("font_size", TOUCH_FONT_SIZE)
+	for button: Button in overlay.find_children("*", "Button", true, false):
+		button.custom_minimum_size.y = maxf(button.custom_minimum_size.y, TOUCH_BUTTON_HEIGHT)
+		button.add_theme_font_size_override("font_size", TOUCH_FONT_SIZE)
+		if button.get_parent() == footer:
+			button.autowrap_mode = TextServer.AUTOWRAP_OFF
 
 func illustration(art: Texture2D, height: float) -> void:
 	var painting := TextureRect.new()

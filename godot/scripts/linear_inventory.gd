@@ -87,8 +87,13 @@ static func sidebar(game: Node) -> void:
 static func save_card(game: Node, state: Dictionary) -> void:
 	var zone: Dictionary = game.story.zones.get(state.zone, {})
 	var area := "下街" if state.zone == "town" else str(zone.get("name", "雾灯町"))
-	game.hud.paragraph(area + " · " + ("童年" if Party.memory(state) else "存档时的队伍"), GameHUD.GOLD)
-	strip(game, game.hud.body, state)
+	var childhood := Party.memory(state)
+	if state.get("linear_step") == "ch3_interlude":
+		area = "东檐民居" if childhood else "南巷"
+	game.hud.paragraph(area + " · " + ("童年" if childhood else "存档时的队伍"), GameHUD.GOLD)
+	if not childhood:
+		strip(game, game.hud.body, state)
+	game.hud.size_menu_for_touch()
 
 static func bag(game: Node, actor: int) -> void:
 	var state: Dictionary = game.rules.state
@@ -123,6 +128,7 @@ static func bag(game: Node, actor: int) -> void:
 			game.add_bag_item(grid, item)
 	if actor == Party.MIO and game.rules.flag("shelteredFlame"):
 		hud.paragraph("学会护火 · 在屋外试火后，独自于室内点亮引灯。", GameHUD.GOLD)
+	hud.size_menu_for_touch()
 
 static func detail(game: Node, item: String) -> void:
 	var state: Dictionary = game.rules.state
@@ -148,7 +154,8 @@ static func detail(game: Node, item: String) -> void:
 			elif step == "film": use_text = "架好 DV 补录"
 		if game.rules.flag("linearFirstRecording"):
 			hud.option("查看已录的满井片段", func():
-				preload("res://scripts/dv_viewer.gd").playback(game, "DV · 已录片段", game.linear_preview.FULL_WELL, "收起回放", back, "暂停 · 井沿的缺口", back))
+				preload("res://scripts/dv_viewer.gd").playback(game, "DV · 已录片段", game.linear_preview.FULL_WELL,
+					"", Callable(), "暂停 · 井沿的缺口", func(): detail(game, item), "返回 DV 详情"))
 	elif item == "aoiPhone":
 		if action == "ch3-south-west" and step in ["ch3_route","ch3_reunited"]: use_text = "拍摄巷口"
 		elif action == "well" and step in ["ch3_shop","ch3_south"]: use_text = "打开手电照井壁"

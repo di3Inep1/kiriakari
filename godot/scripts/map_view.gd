@@ -1733,6 +1733,13 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	var frame_class := current_zone_id == "prologue-school" and rules.linear_active() and not cam_override_active
 	var frame_station := rules.linear_active() and not cam_override_active and current_zone_id in ["station","station-office","station-shed"]
 	var frame_workshop := current_zone_id == "town-workshop" and rules.linear_active() and not cam_override_active
+	var frame_broadcast := current_zone_id == "school-broadcast" and rules.linear_active() and not cam_override_active
+	# The workshop's outer half-tile is dark padding, not playable floor. Fit
+	# the room plus an 8px safety gutter; never crop the south doorway to fill width.
+	var room_frame := Rect2(Vector2.ONE * 16.0, map_size - Vector2.ONE * TILE).grow(8.0) if frame_workshop else Rect2()
+	if frame_broadcast:
+		# Witnesses stand on the last row, so retain the entire corridor sill.
+		room_frame = Rect2(Vector2.ZERO, map_size).grow(8.0)
 	if frame_class:
 		camera.zoom = Vector2.ONE * minf(1.06, logical_height / 310.0) * pixel_scale
 	elif current_zone_id == StoryRules.MioRoom.ID and not cam_override_active:
@@ -1744,8 +1751,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 			"station": camera.zoom = Vector2.ONE * minf(1.05,REFERENCE_WIDTH/785.0) * pixel_scale
 			"station-office": camera.zoom = Vector2.ONE * minf(1.06,logical_height/340.0) * pixel_scale
 			"station-shed": camera.zoom = Vector2.ONE * minf(1.16,logical_height/282.0) * pixel_scale
-	elif frame_workshop:
-		camera.zoom = Vector2.ONE * minf(1.09,logical_height/322.0) * pixel_scale
+	elif room_frame.has_area():
+		camera.zoom = Vector2.ONE * minf(1.30, minf(REFERENCE_WIDTH / room_frame.size.x, logical_height / room_frame.size.y)) * pixel_scale
 	var half := Vector2(view_size.x * 0.5, stage_h * 0.5) / camera.zoom
 	var focus := (cam_override if cam_override_active else anchor) - Vector2(0, 14)
 	if frame_station and current_zone_id == "station":
@@ -1758,8 +1765,8 @@ func update_view(cell: Vector2, facing: int, step: float, rules: StoryRules, dt:
 	focus.y = map_size.y / 2.0 if half.y * 2.0 > map_size.y else clampf(focus.y, half.y, map_size.y - half.y)
 	if frame_station and current_zone_id != "station":
 		focus.y = (164.0 if current_zone_id == "station-office" else 135.0) + 6.0*smoothstep(6.0,9.0,cell.y)
-	if frame_workshop:
-		focus.y = 163.0 + 6.0*smoothstep(6.0,9.0,cell.y)
+	if room_frame.has_area():
+		focus = room_frame.get_center()
 	if frame_class and half.y * 2.0 < map_size.y:
 		# Keep the windows in frame while talking. Pan only for the rear aisle.
 		focus.y = minf(map_size.y - half.y, half.y - 36.0 + maxf(cell.y - 7.0, 0.0) * TILE)

@@ -124,18 +124,6 @@ func start() -> void:
 	if scene == Scene.TITLE and not title_player.playing:
 		title_player.play()
 
-func set_suspended(suspended: bool) -> void:
-	for player: AudioStreamPlayer in beds:
-		if player.playing:
-			player.stream_paused = suspended
-	if departure_player.playing:
-		departure_player.stream_paused = suspended
-	if title_player.playing:
-		title_player.stream_paused = suspended
-	for player: AudioStreamPlayer in sfx_pool:
-		if player.playing:
-			player.stream_paused = suspended
-
 func set_enabled(value: bool) -> void:
 	ambience_mode = "normal" if value else "off"
 	sfx_enabled = value
@@ -216,7 +204,7 @@ func stop_school_signal() -> void:
 			player.stop()
 
 func play_sfx(kind: String, volume_offset_db := 0.0, pitch_jitter := -1.0) -> void:
-	if not sfx_enabled or sfx_pool.is_empty():
+	if not sfx_enabled or sfx_pool.is_empty() or get_tree().paused:
 		return
 	var stream: AudioStreamWAV = CHIME
 	var base_db := 0.0
